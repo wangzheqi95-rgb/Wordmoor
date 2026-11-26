@@ -4,3 +4,10 @@ dist/
 *.log
 .DS_Store
 coverage/
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+packages/server/.data/
