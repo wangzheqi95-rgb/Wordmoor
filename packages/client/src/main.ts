@@ -12,10 +12,13 @@ import { LeaderboardScene } from "./scenes/LeaderboardScene";
 import { SettingsScene } from "./scenes/SettingsScene";
 import { TownScene } from "./scenes/TownScene";
 
-// Pick a landscape or portrait virtual resolution once, from the device shape.
+// Pick a landscape or portrait virtual resolution once, from the device shape. The short side is
+// fixed (540) and the long side follows the screen's aspect ratio (within limits) to avoid letterboxing.
 const portrait = window.innerHeight > window.innerWidth * 1.1;
-const width = portrait ? 540 : 960;
-const height = portrait ? 960 : 540;
+const aspect = Math.max(window.innerWidth, window.innerHeight) / Math.max(1, Math.min(window.innerWidth, window.innerHeight));
+const long = Math.round(Math.min(1200, Math.max(960, 540 * aspect)));
+const width = portrait ? 540 : long;
+const height = portrait ? long : 540;
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,

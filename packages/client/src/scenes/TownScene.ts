@@ -92,7 +92,8 @@ export class TownScene extends Phaser.Scene {
     bar.fillStyle(UI.bg, 0.85).fillRect(0, H - 56, W, 56).fillRect(0, 0, W, 40);
     this.ui(bar);
     this.ui(text(this, 12, 20, t("menu.town"), 18, { origin: [0, 0.5], color: UI.accentText, bold: true }));
-    this.ui(text(this, W / 2, 20, t("town.hint"), 12, { origin: 0.5, color: UI.textDim }));
+    if (!isPortrait(this)) this.ui(text(this, W / 2, 20, t("town.hint"), 13, { origin: 0.5, color: UI.textDim }));
+    else this.ui(text(this, W / 2, 54, t("town.hint"), 15, { origin: 0.5, color: UI.textDim, wrap: W - 30, align: "center" }));
     const back = button(this, W - 60, 20, 100, 30, t("common.back"), () => this.scene.start("Menu"), 14);
     this.ui(back.container);
     const items: [string, () => void][] = [

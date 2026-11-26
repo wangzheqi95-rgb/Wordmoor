@@ -94,7 +94,7 @@ try {
   await mp.goto(`http://localhost:${PORT}/`);
   await waitScene(mp, "Language");
   const w = await mp.evaluate(() => [window.__game.scale.width, window.__game.scale.height]);
-  assert(w[0] === 540 && w[1] === 960, "portrait virtual resolution on phones");
+  assert(w[0] === 540 && w[1] === Math.round(Math.min(1200, Math.max(960, 540 * 844 / 390))), `portrait virtual resolution follows the phone aspect (${w.join("x")})`);
   assert((await sceneTexts(mp)).includes("Elige tu idioma"), "Spanish UI on es-ES phone");
   await mp.screenshot({ path: `${outDir}/7-mobile-language.png` });
 

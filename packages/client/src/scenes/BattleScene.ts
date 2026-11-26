@@ -25,7 +25,7 @@ class HpBar {
   private shown: number;
   constructor(private scene: Phaser.Scene, private x: number, private y: number, private w: number, private max: number) {
     this.g = scene.add.graphics();
-    this.label = text(scene, x + w + 10, y - 3, "", 14, { color: UI.textDim });
+    this.label = text(scene, x + w + 8, y - 2, "", 12, { color: UI.textDim });
     this.shown = max;
     this.draw(max);
   }
@@ -113,10 +113,11 @@ export class BattleScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     if (isPortrait(this)) {
       const ow = W - 40, oh = 64, top = H - 4 * (oh + 14) - 20;
+      const promptH = 100, promptY = top - promptH - 30; // field fills whatever height is left
       return {
-        oppInfo: [20, 20], youInfo: [W - 300, 380], infoW: 280,
-        oppSprite: [W * 0.7, 210], youSprite: [W * 0.28, 400],
-        promptY: 500, promptH: 100,
+        oppInfo: [20, 20], youInfo: [W - 300, Math.round(promptY * 0.66) - 40], infoW: 280,
+        oppSprite: [W * 0.7, Math.round(promptY * 0.36)], youSprite: [W * 0.28, Math.round(promptY * 0.72)],
+        promptY, promptH,
         options: [0, 1, 2, 3].map((i) => ({ x: W / 2, y: top + i * (oh + 14) + oh / 2, w: ow, h: oh })),
       };
     }
@@ -160,11 +161,11 @@ export class BattleScene extends Phaser.Scene {
 
     panel(this, L.oppInfo[0], L.oppInfo[1], L.infoW, 58);
     this.oppName = text(this, L.oppInfo[0] + 12, L.oppInfo[1] + 8, "", 18, { bold: true });
-    this.oppHp = new HpBar(this, L.oppInfo[0] + 12, L.oppInfo[1] + 36, L.infoW - 110, 100);
+    this.oppHp = new HpBar(this, L.oppInfo[0] + 12, L.oppInfo[1] + 36, L.infoW - 118, 100);
 
     panel(this, L.youInfo[0], L.youInfo[1], L.infoW, 58);
     this.youName = text(this, L.youInfo[0] + 12, L.youInfo[1] + 8, "", 18, { bold: true });
-    this.youHp = new HpBar(this, L.youInfo[0] + 12, L.youInfo[1] + 36, L.infoW - 110, 100);
+    this.youHp = new HpBar(this, L.youInfo[0] + 12, L.youInfo[1] + 36, L.infoW - 118, 100);
 
     panel(this, 20, L.promptY, W - 40, L.promptH);
     this.roundText = text(this, 32, L.promptY + 6, "", 14, { color: UI.textDim });
@@ -208,8 +209,8 @@ export class BattleScene extends Phaser.Scene {
     fitSprite(this.youSprite.setTexture(m.you.sprite), SPRITE_BOX).setVisible(true);
     this.oppName.setText(`${this.displayName(m.opponent)}${m.opponent.isBot ? "" : `  · ${m.opponent.rating}`}`);
     this.youName.setText(`${m.you.name}${this.mode !== "ai" ? ` · ${m.you.rating}` : ""}`);
-    this.oppHp = new HpBar(this, this.L.oppInfo[0] + 12, this.L.oppInfo[1] + 36, this.L.infoW - 110, m.maxHp);
-    this.youHp = new HpBar(this, this.L.youInfo[0] + 12, this.L.youInfo[1] + 36, this.L.infoW - 110, m.maxHp);
+    this.oppHp = new HpBar(this, this.L.oppInfo[0] + 12, this.L.oppInfo[1] + 36, this.L.infoW - 118, m.maxHp);
+    this.youHp = new HpBar(this, this.L.youInfo[0] + 12, this.L.youInfo[1] + 36, this.L.infoW - 118, m.maxHp);
     if (m.resume) {
       this.oppHp.set(m.resume.hp.opponent);
       this.youHp.set(m.resume.hp.you);
