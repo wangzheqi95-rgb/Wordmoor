@@ -15,3 +15,4 @@ export * from "./progression.js";
 export * from "./placement.js";
 export * from "./chat.js";
 export * from "./palette.js";
+export * from "./housing.js";

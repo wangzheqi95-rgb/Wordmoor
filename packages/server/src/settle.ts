@@ -4,6 +4,7 @@ import {
 } from "@lingo/shared";
 import { randomUUID } from "node:crypto";
 import { ratingOf, rollDaily } from "./auth.js";
+import { withUserLock } from "./locks.js";
 import type { Repository, UserRecord } from "./repo/types.js";
 
 const DAY = 24 * 3600_000;
@@ -23,7 +24,11 @@ export interface SettleInput {
  * Authoritative end-of-battle bookkeeping: rewards (with anti-farming), ELO,
  * XP, daily counters, match history. Returns the battleEnd message per side.
  */
-export async function settleBattle(repo: Repository, inp: SettleInput): Promise<[BattleEndMsg | null, BattleEndMsg | null]> {
+export function settleBattle(repo: Repository, inp: SettleInput): Promise<[BattleEndMsg | null, BattleEndMsg | null]> {
+  return withUserLock(inp.userIds.filter((x): x is string => !!x), () => settleLocked(repo, inp));
+}
+
+async function settleLocked(repo: Repository, inp: SettleInput): Promise<[BattleEndMsg | null, BattleEndMsg | null]> {
   const now = inp.now ?? Date.now();
   const { summary, learning } = inp;
   const users = await Promise.all(inp.userIds.map((id) => (id ? repo.getUser(id) : Promise.resolve(null)))) as [UserRecord | null, UserRecord | null];

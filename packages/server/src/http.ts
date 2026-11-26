@@ -5,6 +5,7 @@ import {
 } from "@lingo/shared";
 import { createGuest, rollDaily, userFromToken } from "./auth.js";
 import type { AppContext } from "./context.js";
+import { mountShopRoutes } from "./shopRoutes.js";
 
 export function createHttpApp(c: AppContext): express.Express {
   const app = express();
@@ -38,7 +39,7 @@ export function createHttpApp(c: AppContext): express.Express {
     rollDaily(u, Date.now());
     const body: ProfileResponse = {
       userId: u.id, name: u.name, coins: u.coins, ratings: u.ratings, gamesPlayed: u.gamesPlayed,
-      earnedToday: u.daily.earned, dailyCap: ECONOMY.dailyCap, xp: u.xp, level: levelForXp(u.xp), bands: u.bands,
+      earnedToday: u.daily.earned, dailyCap: ECONOMY.dailyCap, xp: u.xp, level: levelForXp(u.xp), bands: u.bands, house: u.house,
     };
     res.json(body);
   });
@@ -61,6 +62,8 @@ export function createHttpApp(c: AppContext): express.Express {
     if (!isLearningLang(lang)) { res.status(400).json({ error: "bad-lang" }); return; }
     res.json({ lang, rows: await c.repo.leaderboard(lang, 50) });
   });
+
+  mountShopRoutes(app, c, auth);
 
   return app;
 }

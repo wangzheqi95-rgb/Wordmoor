@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import type { LearningLang } from "@lingo/shared";
-import type { LeaderboardRow, MatchRecord, Repository, UserRecord } from "./types.js";
+import { withDefaults, type LeaderboardRow, type MatchRecord, type Repository, type UserRecord } from "./types.js";
 
 interface DbFile {
   version: 1;
@@ -52,7 +52,7 @@ export class LocalJsonRepository implements Repository {
 
   async getUser(id: string): Promise<UserRecord | null> {
     const u = this.db.users[id];
-    return u ? this.clone(u) : null;
+    return u ? withDefaults(this.clone(u)) : null;
   }
 
   async findUserByTokenHash(hash: string): Promise<UserRecord | null> {

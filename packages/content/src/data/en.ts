@@ -161,4 +161,66 @@ however||adv|B1|然而|然而|but still|しかし|sin embargo
 suddenly||adv|B1|突然|突然|all at once|突然|de repente
 eventually||adv|B1|最後|最后|in the end|結局|finalmente
 thousand||num|B1|一千|一千|ten hundreds|千|mil
+
+potion||noun|B1|藥水|药水|magic drink|水薬|poción
+merchant||noun|B1|商人|商人|person who sells goods|商人|comerciante
+tower||noun|B1|塔|塔|tall narrow building|塔|torre
+desert||noun|B1|沙漠|沙漠|dry sandy land|砂漠|desierto
+candle||noun|B1|蠟燭|蜡烛|wax light|ろうそく|vela
+monster||noun|B1|怪物|怪物|scary creature|怪物|monstruo
+skill||noun|B1|技能|技能|ability from practice|技能|habilidad
+advice||noun|B1|建議|建议|helpful suggestion|助言|consejo
+neighbor||noun|B1|鄰居|邻居|person living next door|隣人|vecino
+luggage||noun|B1|行李|行李|bags for a trip|荷物|equipaje
+invitation||noun|B1|邀請|邀请|request to come|招待|invitación
+ceremony||noun|B1|典禮|典礼|formal event|儀式|ceremonia
+guard||noun|B1|守衛|守卫|person on watch|警備員|guardia
+celebrate||verb|B1|慶祝|庆祝|mark a happy event|祝う|celebrar
+collect||verb|B1|收集|收集|gather together|集める|coleccionar
+argue||verb|B1|爭吵|争吵|disagree loudly|言い争う|discutir
+decide||verb|B1|決定|决定|make a choice|決める|decidir
+prepare||verb|B1|準備|准备|get ready|準備する|preparar
+repair||verb|B1|修理|修理|fix something broken|修理する|reparar
+warn||verb|B1|警告|警告|tell of danger|警告する|advertir
+magical||adj|B1|神奇|神奇|having special powers|魔法の|mágico
+lazy||adj|B1|懶惰|懒惰|not wanting to work|怠惰な|perezoso
+polite||adj|B1|有禮貌|有礼貌|showing good manners|礼儀正しい|educado
+dirty||adj|B1|髒|脏|not clean|汚い|sucio
+tired||adj|B1|疲倦|疲倦|needing rest|疲れた|cansado
+rich||adj|B1|富有|富有|having much money|裕福な|rico
+narrow||adj|B1|狹窄|狭窄|not wide|狭い|estrecho
+perhaps||adv|B1|也許|也许|maybe|もしかすると|quizás
+unless||conj|B1|除非|除非|except if|〜でない限り|a menos que
+among||prep|B1|在…之中|在…之中|in the middle of a group|〜の間で|entre
+
+prophecy||noun|B2|預言|预言|prediction of the future|予言|profecía
+alliance||noun|B2|聯盟|联盟|union of groups|同盟|alianza
+relic||noun|B2|遺物|遗物|old sacred object|遺物|reliquia
+ambition||noun|B2|野心|野心|strong wish to succeed|野心|ambición
+consequence||noun|B2|後果|后果|result of an action|結果|consecuencia
+evidence||noun|B2|證據|证据|proof of facts|証拠|prueba
+landscape||noun|B2|風景|风景|view of the land|風景|paisaje
+negotiation||noun|B2|談判|谈判|talks to reach a deal|交渉|negociación
+reputation||noun|B2|名聲|名声|what others think of you|評判|reputación
+shelter||noun|B2|避難所|避难所|place of safety|避難所|refugio
+volunteer||noun|B2|志工|志愿者|unpaid helper|ボランティア|voluntario
+equipment||noun|B2|裝備|装备|tools needed for a task|装備|equipo
+riddle||noun|B2|謎語|谜语|puzzling question|なぞなぞ|acertijo
+abandon||verb|B2|拋棄|抛弃|leave behind forever|見捨てる|abandonar
+persuade||verb|B2|說服|说服|convince someone|説得する|persuadir
+summon||verb|B2|召喚|召唤|call forth by magic|召喚する|invocar
+reveal||verb|B2|揭露|揭露|make known|明かす|revelar
+acknowledge||verb|B2|承認|承认|accept as true|認める|reconocer
+sacrifice||verb|B2|犧牲|牺牲|give up for others|犠牲にする|sacrificar
+overcome||verb|B2|克服|克服|get past a difficulty|克服する|superar
+reluctant||adj|B2|不情願|不情愿|not willing|気が進まない|reacio
+fierce||adj|B2|兇猛|凶猛|wild and violent|獰猛な|feroz
+fragile||adj|B2|易碎|易碎|easily broken|壊れやすい|frágil
+obvious||adj|B2|明顯|明显|easy to see|明らかな|obvio
+invisible||adj|B2|隱形的|隐形的|cannot be seen|目に見えない|invisible
+sufficient||adj|B2|足夠|足够|as much as needed|十分な|suficiente
+cautious||adj|B2|謹慎|谨慎|careful about risks|慎重な|cauteloso
+otherwise||adv|B2|否則|否则|if not|さもないと|de lo contrario
+therefore||adv|B2|因此|因此|as a result|したがって|por lo tanto
+throughout||prep|B2|自始至終|自始至终|all the way through|〜の間ずっと|durante todo
 `;

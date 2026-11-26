@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { ELO, isNativeLang, utcDayKey, type NativeLang } from "@lingo/shared";
+import { ELO, isNativeLang, newHouse, utcDayKey, type NativeLang } from "@lingo/shared";
 import type { Repository, UserRecord } from "./repo/types.js";
 
 export function newToken(): string {
@@ -36,6 +36,10 @@ export async function createGuest(repo: Repository, native: unknown): Promise<{ 
     bands: {},
     daily: { day: utcDayKey(now), earned: 0, earnedFromBots: 0, hadHumanWin: false },
     flags: { fastAnswers: 0, reviewed: false },
+    house: newHouse(),
+    social: { friends: [], requests: [], blocked: [], likesReceived: 0, likesGiven: { day: "", ids: [] } },
+    settings: { chatFreeText: true },
+    season: 1,
   };
   await repo.createUser(user);
   return { user, token };

@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { UI } from "./art/palette";
+import { sound } from "./sound";
 
 export const FONT =
   '"Noto Sans TC","Noto Sans JP","PingFang TC","PingFang SC","Hiragino Sans","Microsoft JhengHei","Microsoft YaHei",system-ui,sans-serif';
@@ -65,7 +66,7 @@ export function button(
   c.add(zone);
   zone.on("pointerover", () => { hover = true; redraw(); });
   zone.on("pointerout", () => { hover = false; redraw(); });
-  zone.on("pointerup", () => { if (enabled) onClick(); });
+  zone.on("pointerup", () => { if (enabled) { sound.play("click"); onClick(); } });
   redraw();
   return {
     container: c,

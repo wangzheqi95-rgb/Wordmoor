@@ -73,8 +73,26 @@ export function generatePlaceholder(scene: Phaser.Scene, e: ManifestEntry): void
     });
   } else if (PAINTERS[e.key]) {
     PAINTERS[e.key](ctx, e.frameWidth, e.frameHeight);
+  } else if (e.kind === "furniture") {
+    genericFurniture(ctx, e.key, e.frameWidth, e.frameHeight);
   } else {
     px(ctx, "p", 0, 0, e.frameWidth, e.frameHeight); // obvious "missing art" magenta
   }
   tex.refresh();
+}
+
+/** Simple boxy furniture in a colour derived from the key, for items without a painter yet. */
+function genericFurniture(c: CanvasRenderingContext2D, key: string, w: number, h: number): void {
+  const fills = ["k", "j", "6", "f", "u", "o", "8", "s"];
+  let hsh = 0;
+  for (const ch of key) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+  const body = fills[hsh % fills.length];
+  px(c, "0", 1, 3, w - 2, h - 4);
+  px(c, body, 2, 4, w - 4, h - 6);
+  px(c, "4", 3, 5, Math.max(1, (w - 6) / 3), 1);
+  px(c, "0", 2, h - 2, 2, 2);
+  px(c, "0", w - 4, h - 2, 2, 2);
+  if (key.includes("lamp") || key.includes("candle")) px(c, "9", w / 2 - 1, 1, 2, 3);
+  if (key.includes("banner")) px(c, "9", w / 2 - 2, 6, 4, 4);
+  if (key.includes("egg")) { px(c, "c", w / 2 - 3, 2, 6, 7); px(c, "d", w / 2 - 2, 3, 2, 2); }
 }

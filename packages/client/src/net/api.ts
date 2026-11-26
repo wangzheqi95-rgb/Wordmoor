@@ -50,3 +50,46 @@ export async function sendPlacement(learning: LearningLang, band: Cefr): Promise
     /* best effort; the band is also sent when queueing */
   }
 }
+
+// ---- shop & house -------------------------------------------------------
+import type { FurnitureItem, HouseState, HouseTier } from "@lingo/shared";
+
+export interface ShopResponse { day: string; items: FurnitureItem[]; houses: HouseTier[]; sellBackRate: number }
+export interface HouseMutation { coins: number; house: HouseState; refund?: number; error?: string }
+export interface HouseView { userId: string; name: string; house: HouseState; likes: number; level: number }
+
+export async function fetchShop(): Promise<ShopResponse | null> {
+  try { return await req<ShopResponse>("/api/shop", {}, 3000); } catch { return null; }
+}
+
+async function mutate(path: string, body: object): Promise<HouseMutation> {
+  try {
+    return await req<HouseMutation>(path, { method: "POST", body: JSON.stringify(body) });
+  } catch (e) {
+    return { coins: 0, house: { tier: "hut", items: [] }, error: e instanceof Error ? e.message : "error" };
+  }
+}
+
+/** POST helper that surfaces the server's error code (req() throws on non-2xx). */
+async function post<T>(path: string, body: object): Promise<T & { error?: string }> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (state.account) headers.authorization = `Bearer ${state.account.token}`;
+  try {
+    const res = await fetch(`${serverHttpUrl()}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+    return (await res.json()) as T & { error?: string };
+  } catch {
+    return { error: "offline" } as T & { error?: string };
+  }
+}
+
+export const shopApi = {
+  buy: (itemId: string) => post<HouseMutation>("/api/shop/buy", { itemId }),
+  sell: (uid: string) => post<HouseMutation>("/api/shop/sell", { uid }),
+  upgrade: (tier: string) => post<HouseMutation>("/api/house/upgrade", { tier }),
+  place: (uid: string, at: { x: number; y: number } | null) => post<HouseMutation>("/api/house/place", { uid, at }),
+};
+void mutate;
+
+export async function fetchHouse(userId: string): Promise<HouseView | null> {
+  try { return await req<HouseView>(`/api/house/${encodeURIComponent(userId)}`, {}, 3000); } catch { return null; }
+}

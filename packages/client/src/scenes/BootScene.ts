@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { generatePlaceholder, type ManifestEntry } from "../art/placeholders";
 import { state } from "../state";
+import { sound } from "../sound";
 import { t } from "../i18n";
 import { text } from "../ui";
 
@@ -15,8 +16,11 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    const manifest = this.cache.json.get("asset-manifest") as { entries: ManifestEntry[] } | undefined;
+    const manifest = this.cache.json.get("asset-manifest") as
+      | { entries: ManifestEntry[]; sounds?: Record<string, { file: string; provided: boolean }> }
+      | undefined;
     this.entries = manifest?.entries ?? [];
+    sound.register(manifest?.sounds);
     const failed = new Set<string>();
     for (const e of this.entries) {
       if (e.provided) this.load.spritesheet(e.key, `assets/${e.file}`, { frameWidth: e.frameWidth, frameHeight: e.frameHeight });

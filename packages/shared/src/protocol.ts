@@ -1,6 +1,7 @@
 import type { RoundResult } from "./battle.js";
 import type { PlayerQuestion } from "./quiz.js";
 import type { Cefr, LearningLang, NativeLang } from "./types.js";
+import type { HouseState } from "./housing.js";
 
 /** Messages shared by the offline engine and the network protocol. */
 export interface PlayerCard {
@@ -90,6 +91,7 @@ export interface ProfileResponse {
   xp: number;
   level: number;
   bands: Partial<Record<LearningLang, Cefr>>;
+  house: HouseState;
 }
 
 export const MSG = {

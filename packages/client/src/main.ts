@@ -6,7 +6,8 @@ import { MenuScene } from "./scenes/MenuScene";
 import { BattleScene } from "./scenes/BattleScene";
 import { ResultScene } from "./scenes/ResultScene";
 import { ReviewScene } from "./scenes/ReviewScene";
-import { RoomScene } from "./scenes/RoomScene";
+import { HouseScene } from "./scenes/HouseScene";
+import { ShopScene } from "./scenes/ShopScene";
 
 // Pick a landscape or portrait virtual resolution once, from the device shape.
 const portrait = window.innerHeight > window.innerWidth * 1.1;
@@ -22,7 +23,7 @@ const game = new Phaser.Game({
   pixelArt: true,
   roundPixels: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, LanguageScene, PlacementScene, MenuScene, BattleScene, ResultScene, ReviewScene, RoomScene],
+  scene: [BootScene, LanguageScene, PlacementScene, MenuScene, BattleScene, ResultScene, ReviewScene, HouseScene, ShopScene],
 });
 
 // Expose for automated browser tests / debugging.

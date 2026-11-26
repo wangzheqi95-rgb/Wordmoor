@@ -23,7 +23,8 @@ export class MenuScene extends Phaser.Scene {
       [t("menu.playAi"), () => this.scene.start("Battle", { mode: "ai" })],
       [t("menu.playOnline"), () => this.scene.start("Battle", { mode: "online" })],
       [`${t("menu.review")}${dueCount(reviewList(lang), Date.now()) ? ` (${dueCount(reviewList(lang), Date.now())})` : ""}`, () => this.scene.start("Review")],
-      [t("menu.room"), () => this.scene.start("Room")],
+      [t("menu.room"), () => this.scene.start("House")],
+      [t("menu.shop"), () => this.scene.start("Shop")],
       [t("menu.language"), () => this.scene.start("Language")],
     ];
     const bw = Math.min(420, W - 60);

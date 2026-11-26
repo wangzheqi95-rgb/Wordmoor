@@ -7,6 +7,7 @@ import { LocalDriver } from "../battle/localDriver";
 import { t } from "../i18n";
 import { OnlineDriver } from "../net/onlineDriver";
 import { state } from "../state";
+import { sound } from "../sound";
 import { button, drawFrame, fitSprite, isPortrait, panel, text, type Button } from "../ui";
 
 const SPRITE_BOX = 128;
@@ -225,7 +226,7 @@ export class BattleScene extends Phaser.Scene {
     this.chosen = null;
     this.roundText.setText(t("battle.round", { n: m.round, total: m.totalRounds }));
     this.lemma.setText(m.question.lemma);
-    this.reading.setText(m.question.reading ?? t("battle.prompt"));
+    this.reading.setText(m.question.reading && state.settings.showReading ? m.question.reading : t("battle.prompt"));
     this.message.setText("");
     m.question.options.forEach((o, i) => {
       const b = this.buttons[i];
@@ -269,6 +270,7 @@ export class BattleScene extends Phaser.Scene {
       this.buttons[m.yourChoice].setTint("bad");
       this.buttons[m.yourChoice].setEnabled(true);
     }
+    sound.play(m.you.outcome === "correct" ? "correct" : "wrong");
     const line = this.outcomeLine(m.you);
     this.say(line.text, line.color);
     // You attack first, then the opponent.
@@ -293,6 +295,7 @@ export class BattleScene extends Phaser.Scene {
       targets: from, x: from.x + dx, y: from.y + dy, duration: 140, yoyo: true, delay, ease: "Quad.easeOut",
       onYoyo: () => {
         after();
+        sound.play("hit");
         this.tweens.add({ targets: to, alpha: 0.2, duration: 70, yoyo: true, repeat: 2 });
         const n = text(this, to.x, to.y - 60, `-${dmg}`, 26, { origin: 0.5, color: "#e0703a", bold: true }).setDepth(50);
         this.tweens.add({ targets: n, y: n.y - 40, alpha: 0, duration: 900, onComplete: () => n.destroy() });
@@ -306,6 +309,7 @@ export class BattleScene extends Phaser.Scene {
 
   private onBattleEnd(m: BattleEndMsg): void {
     this.timerTween?.stop();
+    if (m.result === "win") sound.play("fanfare");
     const loser = m.result === "win" ? this.oppSprite : m.result === "loss" ? this.youSprite : null;
     if (loser) this.tweens.add({ targets: loser, alpha: 0, y: loser.y + 20, duration: 600 });
     this.time.delayedCall(1100, () =>

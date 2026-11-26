@@ -1,4 +1,4 @@
-import type { Cefr, LearningLang, NativeLang } from "@lingo/shared";
+import { newHouse, type Cefr, type HouseState, type LearningLang, type NativeLang } from "@lingo/shared";
 
 export interface DailyCounters {
   /** UTC day key YYYY-MM-DD */
@@ -25,6 +25,35 @@ export interface UserRecord {
   daily: DailyCounters;
   /** Anti-cheat counters (inhumanly fast answers etc.). */
   flags: { fastAnswers: number; reviewed: boolean };
+  house: HouseState;
+  social: SocialState;
+  settings: UserSettings;
+  /** Season id the ratings belong to (ratings reset softly at season change). */
+  season: number;
+}
+
+export interface SocialState {
+  friends: string[];
+  /** Pending friend requests received (user ids). */
+  requests: string[];
+  blocked: string[];
+  likesReceived: number;
+  /** UTC day + user ids this user has liked that day (one like per house per day). */
+  likesGiven: { day: string; ids: string[] };
+}
+
+export interface UserSettings {
+  chatFreeText: boolean;
+}
+
+/** Fill fields added after a record was first written (forward-compatible storage). */
+export function withDefaults(u: UserRecord): UserRecord {
+  u.house ??= newHouse();
+  u.social ??= { friends: [], requests: [], blocked: [], likesReceived: 0, likesGiven: { day: "", ids: [] } };
+  u.settings ??= { chatFreeText: true };
+  u.flags ??= { fastAnswers: 0, reviewed: false };
+  u.season ??= 1;
+  return u;
 }
 
 export interface MatchRecord {
