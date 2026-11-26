@@ -1,6 +1,7 @@
 # Wordmoor（字原鎮）進度
 
-> 資料夾代號：lingo-duel（暫不改名）。最後更新：2026-11-27
+> 資料夾代號：lingo-duel（暫不改名）。最後更新：2026-11-27 02:46
+> 遊戲網址改為 http://localhost:5273（5173 已被 BioVerse 佔用，避免開錯專案）
 
 ## 目前階段
 M1–M5 完成並以瀏覽器 E2E 驗證；M3 的 Postgres/Supabase 儲存庫已完成（用 PGlite 跑真的 SQL 測過），只差小黑建立 Supabase 專案；防作弊與 PWA 也已完成。
@@ -30,7 +31,9 @@ M1–M5 完成並以瀏覽器 E2E 驗證；M3 的 Postgres/Supabase 儲存庫已
 - PWA：E2E 中先載入一次、切斷網路、重新整理 → 仍進到主選單並能開始離線對戰
 - 手機直式：畫面依手機長寬比滿版（390×844 → 虛擬 540×1169），對戰/小鎮/商店/房子截圖檢查過
 - 真實輸入：E2E 用真的滑鼠點擊選語言、開始測驗，用鍵盤 2 作答
-- 全部：`npm run check` 通過（108 個測試）；4 組瀏覽器 E2E（offline / online / shop / town）全過
+- 帳號：訪客可連結 Supabase 登入（伺服器驗證 Supabase 的 JWT），換裝置登入拿到同一個帳號；用本機簽的測試 token 在 JSON 與 Postgres 兩種儲存都測過（**沒有連過真的 Supabase**）
+- 程度測驗重做：伺服器 7 天內只接受一次新程度（防止故意降級刷勝），客戶端以伺服器為準
+- 全部（最後一次 03:0x 跑）：`npm run check` 通過（115 個測試）；4 組瀏覽器 E2E 共 45 項檢查全過（offline 16、online 11、shop 8、town 10）
 
 ## 尚未驗證 / 已知限制
 - 伺服器預設存在本機 JSON 檔（單一程序）；Postgres 版本已完成並用 PGlite 測過，但**沒有連過真的 Supabase**（需要小黑建專案）
@@ -42,14 +45,15 @@ M1–M5 完成並以瀏覽器 E2E 驗證；M3 的 Postgres/Supabase 儲存庫已
 - 美術為程式產生的暫代圖；正式圖（風格 A：16-bit 粗黑框，戰鬥圖約 64×64，32 色）之後替換
 
 ## 下一步
-1. 升級 Colyseus 0.16 → 0.18（解決 nanoid 通報、跟上官方版本）
+1. 升級 Colyseus 0.16 → 0.18（解決 nanoid 通報；0.18 改了斷線/重連的 API，需要移植對戰房重連邏輯，筆記在 docs/ARCHITECTURE.md）
+1-1. 客戶端的 Supabase 登入畫面（等你決定登入方式：Email、Google…）
 2. 小黑確認後：接上真的 Supabase、部署測試環境
 3. 正式美術（風格 A）進來後用 `npm run art` 轉檔替換
 4. 字庫請母語者審核（docs/CONTENT_REVIEW.md）
 
 ## 怎麼跑
-- `npm install` → `npm run dev`（同時開伺服器和遊戲）→ 瀏覽器開 http://localhost:5173
-- 線上對戰／小鎮：兩個分頁分別開 `http://localhost:5173/?profile=a`、`?profile=b`，都按「線上對決」
+- `npm install` → `npm run dev`（同時開伺服器和遊戲）→ 瀏覽器開 http://localhost:5273
+- 線上對戰／小鎮：兩個分頁分別開 `http://localhost:5273/?profile=a`、`?profile=b`，都按「線上對決」
 - 全部檢查：`npm run check`；瀏覽器端到端：`npm run e2e`
 
 ## 需要小黑處理

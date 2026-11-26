@@ -16,11 +16,11 @@ Node.js ≥ 20 (tested on 26), npm ≥ 10.
 ## Run
 ```bash
 npm install
-npm run dev            # game server (:2567) + client (http://localhost:5173)
+npm run dev            # game server (:2567) + client (http://localhost:5273)
 npm run dev:client     # client only — offline battles vs monsters still work without a server
 npm run dev:server     # game server only
 ```
-Two players on one machine: open `http://localhost:5173/?profile=a` and `http://localhost:5173/?profile=b`
+Two players on one machine: open `http://localhost:5273/?profile=a` and `http://localhost:5273/?profile=b`
 (separate local profiles = separate guest accounts), choose **Online duel** in both within 10 s.
 A lone player is matched with a bot after ~10 s.
 

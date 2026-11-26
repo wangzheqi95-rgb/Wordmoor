@@ -14,7 +14,8 @@ function precacheList(): Plugin {
 
 export default defineConfig({
   plugins: [precacheList()],
-  server: { port: 5173, host: true },
+  // 5273 (not Vite's default 5173) so it does not collide with other local Vite projects.
+  server: { port: 5273, host: true },
   preview: { port: 4173, host: true },
   build: {
     outDir: "dist",
