@@ -93,6 +93,21 @@ describe("town", () => {
     await a.room.leave(); await b.room.leave();
   });
 
+  it("speech bubbles only reach players nearby", async () => {
+    const a = await enter();
+    const far = await enter();
+    const near = await enter();
+    // walk `far` 15 tiles along the east-west road (outside the 12-tile radius)
+    await walk(far, [[0, -1], ...Array.from({ length: 15 }, () => [-1, 0] as [number, number])]);
+    await sleep(200);
+    far.inbox.length = 0; near.inbox.length = 0;
+    a.room.send(TOWN_MSG.chat, { kind: "preset", phrase: "hello" });
+    await waitFor(near, TOWN_MSG.bubble, (m) => m.phrase === "hello");
+    await sleep(300);
+    expect(far.inbox.some((m) => m.type === TOWN_MSG.bubble)).toBe(false);
+    for (const p of [a, far, near]) await p.room.leave();
+  });
+
   it("three distinct reports auto-mute the sender", async () => {
     const bad = await enter();
     const reporters = [await enter(), await enter(), await enter()];
