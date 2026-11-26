@@ -14,6 +14,7 @@ export class OnlineDriver implements BattleDriver {
   private queue: Room | null = null;
   private battle: Room | null = null;
   private disposed = false;
+  private ended = false;
 
   constructor(private learning: LearningLang, private native: NativeLang, private band: Cefr) {}
 
@@ -55,11 +56,11 @@ export class OnlineDriver implements BattleDriver {
     room.onMessage(MSG.matchStart, (m) => h.matchStart(m));
     room.onMessage(MSG.roundStart, (m) => h.roundStart(m));
     room.onMessage(MSG.roundResult, (m) => h.roundResult(m));
-    room.onMessage(MSG.battleEnd, (m) => h.battleEnd(m));
+    room.onMessage(MSG.battleEnd, (m) => { this.ended = true; h.battleEnd(m); });
     room.onMessage(MSG.opponentStatus, (m) => h.opponentStatus(m));
     room.onMessage(MSG.ping, (m: { t: number }) => room.send(MSG.pong, m));
     room.onLeave(async (code) => {
-      if (this.disposed || code === 1000) return;
+      if (this.disposed || this.ended || code === 1000) return;
       // Unexpected drop: try to rejoin within the server's grace period.
       for (let i = 0; i < 5 && !this.disposed; i++) {
         await new Promise((r) => setTimeout(r, 1000 * (i + 1)));

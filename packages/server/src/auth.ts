@@ -1,0 +1,58 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { ELO, isNativeLang, utcDayKey, type NativeLang } from "@lingo/shared";
+import type { Repository, UserRecord } from "./repo/types.js";
+
+export function newToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+export function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+const ADJ = ["Brave", "Swift", "Quiet", "Lucky", "Clever", "Bold", "Merry", "Wise"];
+const NOUN = ["Fox", "Owl", "Wren", "Otter", "Lynx", "Heron", "Badger", "Hare"];
+
+export function guestName(): string {
+  const r = randomBytes(3);
+  return `${ADJ[r[0] % ADJ.length]}${NOUN[r[1] % NOUN.length]}${100 + (r[2] % 900)}`;
+}
+
+export async function createGuest(repo: Repository, native: unknown): Promise<{ user: UserRecord; token: string }> {
+  const token = newToken();
+  const now = Date.now();
+  const user: UserRecord = {
+    id: randomUUID(),
+    name: guestName(),
+    tokenHash: hashToken(token),
+    native: isNativeLang(native) ? native : ("en" as NativeLang),
+    createdAt: now,
+    lastSeenAt: now,
+    coins: 0,
+    xp: 0,
+    ratings: {},
+    ratedGames: {},
+    gamesPlayed: 0,
+    bands: {},
+    daily: { day: utcDayKey(now), earned: 0, earnedFromBots: 0, hadHumanWin: false },
+    flags: { fastAnswers: 0, reviewed: false },
+  };
+  await repo.createUser(user);
+  return { user, token };
+}
+
+export async function userFromToken(repo: Repository, token: unknown): Promise<UserRecord | null> {
+  if (typeof token !== "string" || token.length < 20 || token.length > 200) return null;
+  return repo.findUserByTokenHash(hashToken(token));
+}
+
+/** Reset daily counters when the UTC day changes. */
+export function rollDaily(u: UserRecord, now: number): UserRecord {
+  const day = utcDayKey(now);
+  if (u.daily.day !== day) u.daily = { day, earned: 0, earnedFromBots: 0, hadHumanWin: false };
+  return u;
+}
+
+export function ratingOf(u: UserRecord, lang: keyof UserRecord["ratings"]): number {
+  return u.ratings[lang] ?? ELO.initial;
+}

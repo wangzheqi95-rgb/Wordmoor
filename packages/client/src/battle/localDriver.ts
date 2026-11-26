@@ -46,7 +46,7 @@ export class LocalDriver implements BattleDriver {
         levels: [this.band],
         participants: [
           { native: this.native, card: { name: t("hero.you"), rating, isBot: false, sprite: "hero" }, reviewWeights: reviewWeights(reviewList(this.learning), Date.now()) },
-          { native: this.native, card: { name: t(monster.nameKey), rating: bot.rating, isBot: true, sprite: monster.sprite }, bot },
+          { native: this.native, card: { name: monster.nameKey, rating: bot.rating, isBot: true, sprite: monster.sprite }, bot },
         ],
       },
     );

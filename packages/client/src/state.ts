@@ -13,7 +13,12 @@ export interface LocalState {
   account: { userId: string; token: string; name: string } | null;
 }
 
-const KEY = "wordmoor.state.v1";
+/**
+ * `?profile=name` keeps a separate local profile (and guest account) per tab,
+ * so two tabs on one machine can play each other during development.
+ */
+const PROFILE = new URLSearchParams(location.search).get("profile")?.replace(/[^\w-]/g, "").slice(0, 20) ?? "";
+const KEY = PROFILE ? `wordmoor.state.v1.${PROFILE}` : "wordmoor.state.v1";
 
 function defaults(): LocalState {
   return { native: detectNativeLang(navigator.language), learning: null, bands: {}, review: {}, account: null };

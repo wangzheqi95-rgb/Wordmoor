@@ -1,0 +1,87 @@
+import {
+  computeReward, ELO, kFactor, levelForXp, updateRating, xpForMatch,
+  type BattleEndMsg, type BattleSummary, type LearningLang, type Side,
+} from "@lingo/shared";
+import { randomUUID } from "node:crypto";
+import { ratingOf, rollDaily } from "./auth.js";
+import type { Repository, UserRecord } from "./repo/types.js";
+
+const DAY = 24 * 3600_000;
+
+export interface SettleInput {
+  learning: LearningLang;
+  /** userId per side, or null for the bot. */
+  userIds: [string | null, string | null];
+  botRating: number | null;
+  summary: BattleSummary;
+  /** Answers faster than a human could plausibly read+tap, per side. */
+  fastAnswers: [number, number];
+  now?: number;
+}
+
+/**
+ * Authoritative end-of-battle bookkeeping: rewards (with anti-farming), ELO,
+ * XP, daily counters, match history. Returns the battleEnd message per side.
+ */
+export async function settleBattle(repo: Repository, inp: SettleInput): Promise<[BattleEndMsg | null, BattleEndMsg | null]> {
+  const now = inp.now ?? Date.now();
+  const { summary, learning } = inp;
+  const users = await Promise.all(inp.userIds.map((id) => (id ? repo.getUser(id) : Promise.resolve(null)))) as [UserRecord | null, UserRecord | null];
+  const oldRatings = [0, 1].map((i) => (users[i] ? ratingOf(users[i]!, learning) : inp.botRating ?? ELO.initial));
+  const bothHuman = !!(users[0] && users[1]);
+  const recent = bothHuman ? await repo.countMatchesBetween(users[0]!.id, users[1]!.id, now - DAY) : 0;
+  const out: [BattleEndMsg | null, BattleEndMsg | null] = [null, null];
+  const coins: [number, number] = [0, 0];
+  const ratingAfter: [number | null, number | null] = [null, null];
+  const winner = summary.state.winner ?? "draw";
+
+  for (const side of [0, 1] as Side[]) {
+    const u = users[side];
+    if (!u) continue;
+    rollDaily(u, now);
+    const other = (1 - side) as Side;
+    const vsBot = !users[other];
+    const result = winner === "draw" ? "draw" : winner === side ? "win" : "loss";
+    const s = summary.sides[side];
+    const reward = computeReward({
+      result, vsBot, correct: s.correct, answeredRounds: s.answeredRounds, roundsPlayed: summary.state.round,
+      opponentForfeited: summary.reason === "forfeit" && result === "win",
+      earnedToday: u.daily.earned, earnedTodayFromBots: u.daily.earnedFromBots,
+      recentMatchesVsOpponent: recent, hadWinToday: u.daily.hadHumanWin,
+    });
+    const k = vsBot ? kFactor(0, true) : reward.rated ? kFactor(u.ratedGames[learning] ?? 0, false) : 0;
+    const score = result === "win" ? 1 : result === "draw" ? 0.5 : 0;
+    const before = oldRatings[side];
+    const after = k > 0 ? updateRating(before, oldRatings[other], score, k) : before;
+    const xp = xpForMatch(result, vsBot, s.answeredRounds);
+
+    u.ratings[learning] = after;
+    if (!vsBot && reward.rated) u.ratedGames[learning] = (u.ratedGames[learning] ?? 0) + 1;
+    u.gamesPlayed += 1;
+    u.coins += reward.coins;
+    u.xp += xp;
+    u.daily.earned += reward.coins;
+    if (vsBot) u.daily.earnedFromBots += reward.coins;
+    if (!vsBot && result === "win" && reward.coins > 0) u.daily.hadHumanWin = true;
+    u.flags.fastAnswers += inp.fastAnswers[side];
+    u.lastSeenAt = now;
+    await repo.saveUser(u);
+
+    coins[side] = reward.coins;
+    ratingAfter[side] = after;
+    out[side] = {
+      result, reason: summary.reason, missed: s.missed, correctIds: s.correctIds, practice: false,
+      rating: { before, after }, coins: { earned: reward.coins, total: u.coins, capped: reward.capped }, xp,
+    };
+  }
+
+  await repo.addMatch({
+    id: randomUUID(), at: now, learning, players: inp.userIds,
+    winner, reason: summary.reason, rounds: summary.state.round, ratingAfter, coins,
+  });
+  return out;
+}
+
+export function accountLevel(u: UserRecord): number {
+  return levelForXp(u.xp);
+}

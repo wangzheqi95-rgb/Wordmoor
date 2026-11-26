@@ -108,6 +108,16 @@ export class BattleSession {
     return true;
   }
 
+  /** Effective time of the answer `side` gave in the open round (for anti-cheat checks). */
+  answerElapsed(side: Side): number | null {
+    const a = this.answers[side];
+    return a.received ? a.elapsedMs : null;
+  }
+
+  get isRunning(): boolean {
+    return !this.ended;
+  }
+
   forfeit(loser: Side): void {
     if (this.ended) return;
     this.state = forfeit(this.state, loser);

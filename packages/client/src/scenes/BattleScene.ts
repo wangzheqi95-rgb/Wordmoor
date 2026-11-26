@@ -191,18 +191,30 @@ export class BattleScene extends Phaser.Scene {
     this.overlay = this.add.container(0, 0, [g, tx, b.container]).setDepth(100);
   }
 
+  private displayName(c: MatchStartMsg["opponent"]): string {
+    // Bots carry an i18n key (e.g. "monster.mossling") so every player sees it in their own language.
+    return c.isBot ? t(c.name as never) : c.name;
+  }
+
   private onMatchStart(m: MatchStartMsg): void {
+    const resuming = !!m.resume && !!this.match;
     this.match = m;
     this.overlay?.destroy();
     this.overlay = null;
     fitSprite(this.oppSprite.setTexture(m.opponent.sprite), SPRITE_BOX).setVisible(true);
     fitSprite(this.youSprite.setTexture(m.you.sprite), SPRITE_BOX).setVisible(true);
-    this.oppName.setText(`${m.opponent.name}  ${m.opponent.isBot ? "" : `· ${m.opponent.rating}`}`);
+    this.oppName.setText(`${this.displayName(m.opponent)}${m.opponent.isBot ? "" : `  · ${m.opponent.rating}`}`);
     this.youName.setText(`${m.you.name}${this.mode === "online" ? ` · ${m.you.rating}` : ""}`);
     this.oppHp = new HpBar(this, this.L.oppInfo[0] + 12, this.L.oppInfo[1] + 36, this.L.infoW - 110, m.maxHp);
     this.youHp = new HpBar(this, this.L.youInfo[0] + 12, this.L.youInfo[1] + 36, this.L.infoW - 110, m.maxHp);
+    if (m.resume) {
+      this.oppHp.set(m.resume.hp.opponent);
+      this.youHp.set(m.resume.hp.you);
+      if (resuming) return;
+    }
     this.lemma.setText("");
-    this.say(m.opponent.isBot ? t("battle.appears", { name: m.opponent.name }) : t("battle.vsPlayer", { name: m.opponent.name }));
+    const name = this.displayName(m.opponent);
+    this.say(m.opponent.isBot ? t("battle.appears", { name }) : t("battle.vsPlayer", { name }));
     this.tweens.add({ targets: this.oppSprite, x: { from: this.scale.width + 80, to: this.L.oppSprite[0] }, duration: 600, ease: "Back.easeOut" });
     this.tweens.add({ targets: this.youSprite, x: { from: -80, to: this.L.youSprite[0] }, duration: 600, ease: "Back.easeOut" });
   }

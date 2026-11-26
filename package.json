@@ -21,7 +21,10 @@
     "test": "vitest run",
     "typecheck": "tsc -p packages/shared && tsc -p packages/content && tsc -p packages/server && tsc -p packages/client",
     "validate:content": "npm run validate -w @lingo/content",
-    "check": "npm run typecheck && npm run validate:content && npm test && npm run build"
+    "check": "npm run typecheck && npm run validate:content && npm test && npm run build",
+    "e2e": "npm run build && node e2e/offline.mjs && node e2e/online.mjs",
+    "e2e:offline": "npm run build && node e2e/offline.mjs",
+    "e2e:online": "node e2e/online.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

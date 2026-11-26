@@ -18,6 +18,8 @@ export interface MatchStartMsg {
   maxHp: number;
   roundTimeMs: number;
   learning: LearningLang;
+  /** Present when re-sent after a reconnect. */
+  resume?: { round: number; hp: { you: number; opponent: number } };
 }
 
 export interface RoundStartMsg {
