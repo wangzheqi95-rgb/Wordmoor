@@ -19,17 +19,34 @@ export class MenuScene extends Phaser.Scene {
     text(this, 34, H - 42, `${t("menu.learning", { lang: t(learningLangKey(lang)) })} · ${t("menu.band", { band: state.bands[lang] ?? "A1" })}`, 16, { origin: [0, 0.5] });
     const status = text(this, W - 34, H - 42, t("menu.offline"), 16, { origin: [1, 0.5], color: "#a99bb5" });
 
-    const items: [string, () => void][] = [
+    const due = dueCount(reviewList(lang), Date.now());
+    const primary: [string, () => void][] = [
       [t("menu.playAi"), () => this.scene.start("Battle", { mode: "ai" })],
       [t("menu.playOnline"), () => this.scene.start("Battle", { mode: "online" })],
-      [`${t("menu.review")}${dueCount(reviewList(lang), Date.now()) ? ` (${dueCount(reviewList(lang), Date.now())})` : ""}`, () => this.scene.start("Review")],
+    ];
+    const secondary: [string, () => void][] = [
+      [t("menu.town"), () => this.scene.start("Town")],
+      [`${t("menu.review")}${due ? ` (${due})` : ""}`, () => this.scene.start("Review")],
       [t("menu.room"), () => this.scene.start("House")],
       [t("menu.shop"), () => this.scene.start("Shop")],
-      [t("menu.language"), () => this.scene.start("Language")],
+      [t("menu.leaderboard"), () => this.scene.start("Leaderboard")],
+      [t("menu.settings"), () => this.scene.start("Settings")],
     ];
-    const bw = Math.min(420, W - 60);
-    const startY = H > W ? 220 : 150;
-    items.forEach(([label, fn], i) => button(this, W / 2, startY + i * 66, bw, 50, label, fn, 20));
+    const portrait = H > W;
+    const top = portrait ? 180 : 140;
+    const bw = portrait ? W - 60 : 420;
+    primary.forEach(([label, fn], i) => {
+      const x = portrait ? W / 2 : W / 2 + (i === 0 ? -(bw / 2 + 8) : bw / 2 + 8);
+      const y = portrait ? top + i * 70 : top;
+      button(this, x, y, bw, 56, label, fn, 20);
+    });
+    const cols = portrait ? 2 : 3;
+    const sw = portrait ? (W - 76) / 2 : 270;
+    const sTop = portrait ? top + 170 : top + 90;
+    secondary.forEach(([label, fn], i) => {
+      const c = i % cols, r = Math.floor(i / cols);
+      button(this, W / 2 + (c - (cols - 1) / 2) * (sw + 16), sTop + r * 62, sw, 48, label, fn, 18);
+    });
 
     void fetchProfile().then((p: ProfileResponse | null) => {
       if (!p || !this.scene.isActive()) return;

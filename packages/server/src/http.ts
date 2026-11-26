@@ -1,11 +1,12 @@
 import express, { type Request, type Response } from "express";
 import cors from "cors";
 import {
-  isCefr, isLearningLang, ECONOMY, levelForXp, type ProfileResponse, type GuestResponse,
+  isCefr, isLearningLang, ECONOMY, levelForXp, seasonAt, daysLeftInSeason, type ProfileResponse, type GuestResponse,
 } from "@lingo/shared";
 import { createGuest, rollDaily, userFromToken } from "./auth.js";
 import type { AppContext } from "./context.js";
 import { mountShopRoutes } from "./shopRoutes.js";
+import { withUserLock } from "./locks.js";
 
 export function createHttpApp(c: AppContext): express.Express {
   const app = express();
@@ -36,7 +37,12 @@ export function createHttpApp(c: AppContext): express.Express {
   app.get("/api/me", async (req: Request, res: Response) => {
     const u = await auth(req);
     if (!u) { res.status(401).json({ error: "unauthorized" }); return; }
-    rollDaily(u, Date.now());
+    await withUserLock(u.id, async () => {
+      const fresh = (await c.repo.getUser(u.id))!;
+      rollDaily(fresh, Date.now());
+      await c.repo.saveUser(fresh);
+      Object.assign(u, fresh);
+    });
     const body: ProfileResponse = {
       userId: u.id, name: u.name, coins: u.coins, ratings: u.ratings, gamesPlayed: u.gamesPlayed,
       earnedToday: u.daily.earned, dailyCap: ECONOMY.dailyCap, xp: u.xp, level: levelForXp(u.xp), bands: u.bands, house: u.house,
@@ -57,10 +63,25 @@ export function createHttpApp(c: AppContext): express.Express {
     res.json({ band: u.bands[learning] });
   });
 
+  /** Per-account settings that the server enforces (e.g. chat filtering in town). */
+  app.post("/api/settings", async (req: Request, res: Response) => {
+    const u = await auth(req);
+    if (!u) { res.status(401).json({ error: "unauthorized" }); return; }
+    const out = await withUserLock(u.id, async () => {
+      const fresh = (await c.repo.getUser(u.id))!;
+      if (typeof req.body?.chatFreeText === "boolean") fresh.settings.chatFreeText = req.body.chatFreeText;
+      await c.repo.saveUser(fresh);
+      return fresh.settings;
+    });
+    res.json(out);
+  });
+
   app.get("/api/leaderboard/:lang", async (req: Request, res: Response) => {
     const lang = req.params.lang;
     if (!isLearningLang(lang)) { res.status(400).json({ error: "bad-lang" }); return; }
-    res.json({ lang, rows: await c.repo.leaderboard(lang, 50) });
+    const now = Date.now();
+    const season = seasonAt(now);
+    res.json({ lang, season, daysLeft: daysLeftInSeason(now), rows: await c.repo.leaderboard(lang, 50, season) });
   });
 
   mountShopRoutes(app, c, auth);

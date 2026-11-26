@@ -10,6 +10,7 @@ import { LocalJsonRepository } from "./repo/jsonRepo.js";
 import type { Repository } from "./repo/types.js";
 import { BattleRoom } from "./rooms/BattleRoom.js";
 import { QueueRoom } from "./rooms/QueueRoom.js";
+import { TownRoom } from "./rooms/TownRoom.js";
 
 export interface GameServer {
   port: number;
@@ -30,6 +31,7 @@ export async function startGameServer(overrides: Partial<ServerConfig> = {}, rep
   const gameServer = new Server({ transport: new WebSocketTransport({ server: http }), greet: false });
   gameServer.define("queue", QueueRoom);
   gameServer.define("battle", BattleRoom);
+  gameServer.define("town", TownRoom);
   await gameServer.listen(config.port);
   const addr = http.address();
   const port = typeof addr === "object" && addr ? addr.port : config.port;

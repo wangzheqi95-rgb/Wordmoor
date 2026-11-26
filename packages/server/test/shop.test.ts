@@ -74,3 +74,26 @@ describe("shop & house API", () => {
     expect(u.house.items).toHaveLength(3);
   });
 });
+
+describe("seasons & settings API", () => {
+  it("soft-resets ratings when a new season starts and filters the ladder by season", async () => {
+    const g = await guest();
+    const u = (await server.context.repo.getUser(g.userId))!;
+    u.season = 0; // pretend the record is from an older season
+    u.ratings = { en: 1400 };
+    u.seasonGames = { en: 5 };
+    await server.context.repo.saveUser(u);
+    const me = (await (await fetch(`${base}/api/me`, { headers: { authorization: `Bearer ${g.token}` } })).json()) as { ratings: { en: number } };
+    expect(me.ratings.en).toBe(1200);
+    const lb = (await (await fetch(`${base}/api/leaderboard/en`)).json()) as { season: number; daysLeft: number; rows: { userId: string }[] };
+    expect(lb.season).toBeGreaterThanOrEqual(1);
+    // a new season: not on the ladder until a rated game is played this season
+    expect(lb.rows.some((r) => r.userId === g.userId)).toBe(false);
+  });
+  it("stores chat settings server-side", async () => {
+    const g = await guest();
+    const r = await post(g.token, "/api/settings", { chatFreeText: false });
+    expect((r.body as unknown as { chatFreeText: boolean }).chatFreeText).toBe(false);
+    expect((await server.context.repo.getUser(g.userId))!.settings.chatFreeText).toBe(false);
+  });
+});

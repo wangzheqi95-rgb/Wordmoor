@@ -82,9 +82,9 @@ export class LocalJsonRepository implements Repository {
     return n;
   }
 
-  async leaderboard(lang: LearningLang, limit: number): Promise<LeaderboardRow[]> {
+  async leaderboard(lang: LearningLang, limit: number, season: number): Promise<LeaderboardRow[]> {
     return Object.values(this.db.users)
-      .filter((u) => (u.ratedGames[lang] ?? 0) > 0)
+      .filter((u) => u.season === season && (u.seasonGames?.[lang] ?? 0) > 0)
       .map((u) => ({ userId: u.id, name: u.name, rating: u.ratings[lang] ?? 1000 }))
       .sort((x, y) => y.rating - x.rating)
       .slice(0, limit);

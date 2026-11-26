@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { ELO, isNativeLang, newHouse, utcDayKey, type NativeLang } from "@lingo/shared";
+import { ELO, isNativeLang, newHouse, seasonAt, softReset, utcDayKey, type LearningLang, type NativeLang } from "@lingo/shared";
 import type { Repository, UserRecord } from "./repo/types.js";
 
 export function newToken(): string {
@@ -39,7 +39,7 @@ export async function createGuest(repo: Repository, native: unknown): Promise<{ 
     house: newHouse(),
     social: { friends: [], requests: [], blocked: [], likesReceived: 0, likesGiven: { day: "", ids: [] } },
     settings: { chatFreeText: true },
-    season: 1,
+    season: seasonAt(now),
   };
   await repo.createUser(user);
   return { user, token };
@@ -50,10 +50,17 @@ export async function userFromToken(repo: Repository, token: unknown): Promise<U
   return repo.findUserByTokenHash(hashToken(token));
 }
 
-/** Reset daily counters when the UTC day changes. */
+/** Reset daily counters when the UTC day changes, and soft-reset ratings when a new season starts. */
 export function rollDaily(u: UserRecord, now: number): UserRecord {
   const day = utcDayKey(now);
   if (u.daily.day !== day) u.daily = { day, earned: 0, earnedFromBots: 0, hadHumanWin: false };
+  const season = seasonAt(now);
+  if (u.season < season) {
+    for (const lang of Object.keys(u.ratings) as LearningLang[]) u.ratings[lang] = softReset(u.ratings[lang]!);
+    // Seasonal ladder participation restarts; provisional K stays based on lifetime games.
+    u.seasonGames = {};
+    u.season = season;
+  }
   return u;
 }
 

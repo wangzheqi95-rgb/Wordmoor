@@ -93,3 +93,15 @@ void mutate;
 export async function fetchHouse(userId: string): Promise<HouseView | null> {
   try { return await req<HouseView>(`/api/house/${encodeURIComponent(userId)}`, {}, 3000); } catch { return null; }
 }
+
+// ---- rankings & settings ------------------------------------------------
+export interface LeaderboardResponse { lang: string; season: number; daysLeft: number; rows: { userId: string; name: string; rating: number }[] }
+
+export async function fetchLeaderboard(lang: LearningLang): Promise<LeaderboardResponse | null> {
+  try { return await req<LeaderboardResponse>(`/api/leaderboard/${lang}`, {}, 3000); } catch { return null; }
+}
+
+export async function saveServerSettings(s: { chatFreeText: boolean }): Promise<void> {
+  if (!state.account) return;
+  await post("/api/settings", s);
+}

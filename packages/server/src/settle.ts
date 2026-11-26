@@ -17,6 +17,8 @@ export interface SettleInput {
   summary: BattleSummary;
   /** Answers faster than a human could plausibly read+tap, per side. */
   fastAnswers: [number, number];
+  /** Friendly (invited) match: XP only. */
+  friendly?: boolean;
   now?: number;
 }
 
@@ -32,6 +34,7 @@ async function settleLocked(repo: Repository, inp: SettleInput): Promise<[Battle
   const now = inp.now ?? Date.now();
   const { summary, learning } = inp;
   const users = await Promise.all(inp.userIds.map((id) => (id ? repo.getUser(id) : Promise.resolve(null)))) as [UserRecord | null, UserRecord | null];
+  for (const u of users) if (u) rollDaily(u, now);
   const oldRatings = [0, 1].map((i) => (users[i] ? ratingOf(users[i]!, learning) : inp.botRating ?? ELO.initial));
   const bothHuman = !!(users[0] && users[1]);
   const recent = bothHuman ? await repo.countMatchesBetween(users[0]!.id, users[1]!.id, now - DAY) : 0;
@@ -48,12 +51,13 @@ async function settleLocked(repo: Repository, inp: SettleInput): Promise<[Battle
     const vsBot = !users[other];
     const result = winner === "draw" ? "draw" : winner === side ? "win" : "loss";
     const s = summary.sides[side];
-    const reward = computeReward({
+    const computed = computeReward({
       result, vsBot, correct: s.correct, answeredRounds: s.answeredRounds, roundsPlayed: summary.state.round,
       opponentForfeited: summary.reason === "forfeit" && result === "win",
       earnedToday: u.daily.earned, earnedTodayFromBots: u.daily.earnedFromBots,
       recentMatchesVsOpponent: recent, hadWinToday: u.daily.hadHumanWin,
     });
+    const reward = inp.friendly ? { ...computed, coins: 0, capped: false, rated: false } : computed;
     const k = vsBot ? kFactor(0, true) : reward.rated ? kFactor(u.ratedGames[learning] ?? 0, false) : 0;
     const score = result === "win" ? 1 : result === "draw" ? 0.5 : 0;
     const before = oldRatings[side];
@@ -61,7 +65,10 @@ async function settleLocked(repo: Repository, inp: SettleInput): Promise<[Battle
     const xp = xpForMatch(result, vsBot, s.answeredRounds);
 
     u.ratings[learning] = after;
-    if (!vsBot && reward.rated) u.ratedGames[learning] = (u.ratedGames[learning] ?? 0) + 1;
+    if (!vsBot && reward.rated) {
+      u.ratedGames[learning] = (u.ratedGames[learning] ?? 0) + 1;
+      u.seasonGames = { ...u.seasonGames, [learning]: (u.seasonGames?.[learning] ?? 0) + 1 };
+    }
     u.gamesPlayed += 1;
     u.coins += reward.coins;
     u.xp += xp;

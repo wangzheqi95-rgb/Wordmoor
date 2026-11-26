@@ -17,6 +17,6 @@ export class SupabaseRepository implements Repository {
   async saveUser(_u: UserRecord): Promise<void> { this.nope(); }
   async addMatch(_m: MatchRecord): Promise<void> { this.nope(); }
   async countMatchesBetween(_a: string, _b: string, _s: number): Promise<number> { this.nope(); }
-  async leaderboard(_l: LearningLang, _n: number): Promise<LeaderboardRow[]> { this.nope(); }
+  async leaderboard(_l: LearningLang, _n: number, _s: number): Promise<LeaderboardRow[]> { this.nope(); }
   async close(): Promise<void> {}
 }

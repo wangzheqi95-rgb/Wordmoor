@@ -66,6 +66,27 @@ export function mountShopRoutes(app: express.Express, c: AppContext, auth: Auth)
     return {};
   }));
 
+  /** Like someone's house: once per house per UTC day, never your own. */
+  app.post("/api/house/:userId/like", async (req, res) => {
+    const who = await auth(req);
+    if (!who) { res.status(401).json({ error: "unauthorized" }); return; }
+    const target = String(req.params.userId);
+    if (target === who.id) { res.status(400).json({ error: "own-house" }); return; }
+    const out = await withUserLock([who.id, target], async () => {
+      const [u, owner] = await Promise.all([c.repo.getUser(who.id), c.repo.getUser(target)]);
+      if (!u || !owner) return { status: 404, body: { error: "not-found" } };
+      const day = utcDayKey(Date.now());
+      if (u.social.likesGiven.day !== day) u.social.likesGiven = { day, ids: [] };
+      if (u.social.likesGiven.ids.includes(target)) return { status: 409, body: { error: "already-liked", likes: owner.social.likesReceived } };
+      u.social.likesGiven.ids.push(target);
+      owner.social.likesReceived += 1;
+      await c.repo.saveUser(u);
+      await c.repo.saveUser(owner);
+      return { status: 200, body: { likes: owner.social.likesReceived } };
+    });
+    res.status(out.status).json(out.body);
+  });
+
   /** Public view of anyone's house (for visits). */
   app.get("/api/house/:userId", async (req, res) => {
     const u = await c.repo.getUser(String(req.params.userId));

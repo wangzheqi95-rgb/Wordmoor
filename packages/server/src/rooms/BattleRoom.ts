@@ -20,6 +20,8 @@ export interface BattleRoomOptions {
   learning: LearningLang;
   levels: Cefr[];
   seats: [BattleSeat, BattleSeat];
+  /** Friendly match from a town invite: XP only, no coins, unrated. */
+  friendly?: boolean;
 }
 
 /**
@@ -179,6 +181,7 @@ export class BattleRoom extends Room {
         botRating: botSeat ? botSeat.rating : null,
         summary,
         fastAnswers: this.fast,
+        friendly: !!this.opts.friendly,
       });
       for (const side of [0, 1] as Side[]) if (ends[side]) this.sendTo(side, MSG.battleEnd, ends[side]);
     } catch (err) {

@@ -95,3 +95,20 @@ describe("chat", () => {
     expect(isNearby({ x: 0, y: 0 }, { x: 30, y: 0 })).toBe(false);
   });
 });
+
+import { seasonAt, seasonBounds, softReset, daysLeftInSeason, SEASON } from "../src/index.js";
+describe("seasons", () => {
+  it("numbers seasons from the epoch", () => {
+    expect(seasonAt(SEASON.epoch)).toBe(1);
+    expect(seasonAt(SEASON.epoch - 1)).toBe(1);
+    const s2 = seasonBounds(2);
+    expect(seasonAt(s2.start)).toBe(2);
+    expect(seasonAt(s2.end - 1)).toBe(2);
+    expect(daysLeftInSeason(s2.start)).toBe(SEASON.lengthDays);
+  });
+  it("soft reset halves the distance to 1000", () => {
+    expect(softReset(1400)).toBe(1200);
+    expect(softReset(800)).toBe(900);
+    expect(softReset(1000)).toBe(1000);
+  });
+});

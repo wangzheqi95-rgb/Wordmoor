@@ -1,9 +1,10 @@
-import { matchMaker, Room, type Client } from "colyseus";
+import { Room, type Client } from "colyseus";
+import { createBattle } from "../battleFactory.js";
 import {
   botProfileFor, isCefr, isLearningLang, isNativeLang, isSameLanguage, MSG, questionLevels, cefrForRating,
   type Cefr, type LearningLang, type NativeLang,
 } from "@lingo/shared";
-import { randomInt, randomUUID } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { ratingOf, userFromToken } from "../auth.js";
 import { ctx } from "../context.js";
 import { MatchQueue, type Ticket } from "../matchmaking.js";
@@ -115,11 +116,8 @@ export class QueueRoom extends Room {
     }
     const options: BattleRoomOptions = { learning: players[0].ticket.learning, levels, seats };
     try {
-      const room = await matchMaker.createRoom("battle", options);
-      for (const p of players) {
-        const reservation = await matchMaker.reserveSeatFor(room, { userId: p.user.id, matchId: randomUUID() });
-        p.client.send(MSG.matched, { reservation });
-      }
+      const reservations = await createBattle(options);
+      players.forEach((p, i) => p.client.send(MSG.matched, { reservation: reservations[i] }));
     } catch (err) {
       console.error("failed to create battle", err);
       for (const p of players) p.client.send(MSG.error, { message: "match-failed" });

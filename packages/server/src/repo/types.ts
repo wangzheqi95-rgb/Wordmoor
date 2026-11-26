@@ -24,12 +24,14 @@ export interface UserRecord {
   bands: Partial<Record<LearningLang, Cefr>>;
   daily: DailyCounters;
   /** Anti-cheat counters (inhumanly fast answers etc.). */
-  flags: { fastAnswers: number; reviewed: boolean };
+  flags: { fastAnswers: number; reviewed: boolean; mutedUntil?: number; reports?: { by: string; at: number }[] };
   house: HouseState;
   social: SocialState;
   settings: UserSettings;
   /** Season id the ratings belong to (ratings reset softly at season change). */
   season: number;
+  /** Rated games per language in the current season (ladder eligibility). */
+  seasonGames?: Partial<Record<LearningLang, number>>;
 }
 
 export interface SocialState {
@@ -87,6 +89,7 @@ export interface Repository {
   addMatch(m: MatchRecord): Promise<void>;
   /** Matches between two specific users since `since` (ms). */
   countMatchesBetween(a: string, b: string, since: number): Promise<number>;
-  leaderboard(lang: LearningLang, limit: number): Promise<LeaderboardRow[]>;
+  /** Top ratings for a language among players active in `season`. */
+  leaderboard(lang: LearningLang, limit: number, season: number): Promise<LeaderboardRow[]>;
   close(): Promise<void>;
 }
