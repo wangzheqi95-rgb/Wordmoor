@@ -74,9 +74,8 @@ export class LocalJsonRepository implements Repository {
 
   async countMatchesBetween(a: string, b: string, since: number): Promise<number> {
     let n = 0;
-    for (let i = this.db.matches.length - 1; i >= 0; i--) {
-      const m = this.db.matches[i];
-      if (m.at < since) break;
+    for (const m of this.db.matches) {
+      if (m.at < since) continue;
       if ((m.players[0] === a && m.players[1] === b) || (m.players[0] === b && m.players[1] === a)) n++;
     }
     return n;

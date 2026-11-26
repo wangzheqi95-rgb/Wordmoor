@@ -38,7 +38,7 @@ npm run e2e              # headless Chromium: offline flow + two-browser online 
 ```
 packages/shared   rules (battle, ELO, rewards, CEFR, placement, SRS, economy, chat protocol), i18n, BattleSession engine
 packages/content  word-bank schema, original seed data (needs human review), validator
-packages/server   Colyseus rooms (queue, battle), HTTP API, repositories (local JSON; Supabase stub)
+packages/server   Colyseus rooms (queue, battle, town), HTTP API, repositories (local JSON; Postgres/Supabase)
 packages/client   Vite + Phaser 3 game, PWA
 packages/tools    art post-processing (source PNG -> game-ready sprite)
 supabase/         SQL migrations for the hosted DB (not applied yet)
@@ -53,5 +53,9 @@ e2e/              browser end-to-end scripts
 | `DATA_FILE` | `packages/server/.data/db.json` | local JSON database |
 | `CORS_ORIGINS` | `*` | comma-separated origins |
 | `GUESTS_PER_IP_PER_HOUR` | 30 | guest-account creation limit |
+| `REPO` | `local` | `postgres` to use Postgres / Supabase |
+| `DATABASE_URL` | – | Postgres connection string (Supabase: project settings → database) |
+| `RUN_MIGRATIONS` | – | `1` to apply `supabase/migrations/*.sql` at start (idempotent) |
+| `PROFANITY_LIST` | demo list | JSON array of words to mask in town chat |
 
 Client: `VITE_SERVER_URL` (default `ws(s)://<page host>:2567`).

@@ -41,8 +41,12 @@ The client only renders messages and sends `{round, choice}`. Offline mode runs 
 
 ## Persistence
 `Repository` interface (`packages/server/src/repo/types.ts`):
-- `LocalJsonRepository` — in-memory + atomic JSON file. Single process only. Used now.
-- `SupabaseRepository` — stub; schema in `supabase/migrations/0001_init.sql`.
+- `LocalJsonRepository` — in-memory + atomic JSON file. Single process only. Default.
+- `PostgresRepository` — Postgres/Supabase (`REPO=postgres DATABASE_URL=...`, optional `RUN_MIGRATIONS=1`).
+  Schema in `supabase/migrations/*.sql`. Tested against real Postgres SQL via PGlite (in-process WASM
+  Postgres): the same contract tests run on both implementations, plus a full HTTP flow on Postgres.
+All read-modify-write of a user goes through `withUserLock` (per-user async mutex) in this process;
+for several server processes, move to `SELECT … FOR UPDATE` inside the repository transaction.
 Client-side: settings, CEFR bands, review list (SRS) in localStorage (`?profile=` for separate profiles).
 
 ## Assets
@@ -59,5 +63,5 @@ target box), so 32/64/96 px art all work without code changes. See ART_SPEC.md.
   with different UI languages matched online; bot fallback).
 
 ## Scaling notes (later)
-Single process today. For multiple nodes: Colyseus Redis presence/driver, move the queue to a
+Single process today. For multiple nodes (town presence, invites and the queue are in-memory): Colyseus Redis presence/driver, move the queue to a
 shared store, Postgres repository, sticky WebSocket routing.

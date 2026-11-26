@@ -97,3 +97,24 @@ describe("seasons & settings API", () => {
     expect((await server.context.repo.getUser(g.userId))!.settings.chatFreeText).toBe(false);
   });
 });
+
+describe("full flow on the Postgres repository", () => {
+  it("guest -> shop -> house works against real SQL (PGlite)", async () => {
+    const { pgliteRepo } = await import("./pglite.js");
+    const { repo } = await pgliteRepo();
+    const pgServer = await startGameServer({ port: 0, dataFile: null }, repo);
+    const b = `http://localhost:${pgServer.port}`;
+    try {
+      const g = (await (await fetch(`${b}/api/guest`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json()) as { userId: string; token: string };
+      const u = (await repo.getUser(g.userId))!;
+      u.coins = 500;
+      await repo.saveUser(u);
+      const res = await fetch(`${b}/api/shop/buy`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${g.token}` }, body: JSON.stringify({ itemId: "stool" }) });
+      const body = (await res.json()) as { coins: number; house: { items: unknown[] } };
+      expect(body.coins).toBe(400);
+      expect((await repo.getUser(g.userId))!.house.items).toHaveLength(1);
+    } finally {
+      await pgServer.close();
+    }
+  });
+});

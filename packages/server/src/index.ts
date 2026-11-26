@@ -6,7 +6,7 @@ import { loadSeedBank } from "@lingo/content";
 import { loadConfig, type ServerConfig } from "./config.js";
 import { setContext, type AppContext } from "./context.js";
 import { createHttpApp } from "./http.js";
-import { LocalJsonRepository } from "./repo/jsonRepo.js";
+import { createRepository } from "./repo/factory.js";
 import type { Repository } from "./repo/types.js";
 import { BattleRoom } from "./rooms/BattleRoom.js";
 import { QueueRoom } from "./rooms/QueueRoom.js";
@@ -22,7 +22,7 @@ export async function startGameServer(overrides: Partial<ServerConfig> = {}, rep
   const config = loadConfig(overrides);
   const context: AppContext = {
     config,
-    repo: repo ?? new LocalJsonRepository(config.dataFile),
+    repo: repo ?? (await createRepository(config.dataFile)),
     bank: loadSeedBank(),
   };
   setContext(context);
