@@ -51,6 +51,7 @@ export class BattleScene extends Phaser.Scene {
   private driver: BattleDriver | null = null;
   private mode: "ai" | "online" | "friendly" = "ai";
   private reservation: unknown = null;
+  private focusReview = false;
   private L!: Layout;
   private overlay: Phaser.GameObjects.Container | null = null;
   private match: MatchStartMsg | null = null;
@@ -73,8 +74,9 @@ export class BattleScene extends Phaser.Scene {
 
   constructor() { super("Battle"); }
 
-  init(data: { mode?: "ai" | "online" | "friendly"; reservation?: unknown }): void {
+  init(data: { mode?: "ai" | "online" | "friendly"; reservation?: unknown; focusReview?: boolean }): void {
     this.mode = data.mode ?? "ai";
+    this.focusReview = !!data.focusReview;
     this.reservation = data.reservation ?? null;
     this.match = null;
     this.round = 0;
@@ -97,7 +99,7 @@ export class BattleScene extends Phaser.Scene {
     const lang = state.learning!;
     const band = state.bands[lang] ?? "A1";
     this.driver = this.mode === "ai"
-      ? new LocalDriver(BANK, lang, state.native, band)
+      ? new LocalDriver(BANK, lang, state.native, band, this.focusReview)
       : new OnlineDriver(lang, state.native, band, this.mode === "friendly" ? this.reservation : undefined);
     this.driver.start({
       status: (s) => this.onStatus(s),

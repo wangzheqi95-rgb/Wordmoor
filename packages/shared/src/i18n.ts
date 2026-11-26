@@ -184,6 +184,7 @@ const en = {
   "town.blocked": "Blocked {name}",
   "town.close": "Close",
   "town.hint": "Tap the ground to walk · tap a player for options",
+  "review.practice": "Practice these words",
   "error.generic": "Something went wrong.",
 };
 
@@ -370,6 +371,7 @@ const zhHant: Dictionary = {
   "town.blocked": "已封鎖 {name}",
   "town.close": "關閉",
   "town.hint": "點地面走路 · 點玩家看選項",
+  "review.practice": "練習這些單字",
   "error.generic": "發生錯誤。",
 };
 
@@ -553,6 +555,7 @@ const zhHans: Dictionary = {
   "town.blocked": "已屏蔽 {name}",
   "town.close": "关闭",
   "town.hint": "点地面走路 · 点玩家看选项",
+  "review.practice": "练习这些单词",
   "error.generic": "发生错误。",
 };
 
@@ -736,6 +739,7 @@ const ja: Dictionary = {
   "town.blocked": "{name}をブロックしました",
   "town.close": "閉じる",
   "town.hint": "地面をタップで移動 · プレイヤーをタップでメニュー",
+  "review.practice": "この単語を練習する",
   "error.generic": "エラーが発生しました。",
 };
 
@@ -919,6 +923,7 @@ const es: Dictionary = {
   "town.blocked": "Bloqueaste a {name}",
   "town.close": "Cerrar",
   "town.hint": "Toca el suelo para caminar · toca a un jugador para ver opciones",
+  "review.practice": "Practicar estas palabras",
   "error.generic": "Algo salió mal.",
 };
 

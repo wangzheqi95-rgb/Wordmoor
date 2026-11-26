@@ -51,7 +51,7 @@ export class MenuScene extends Phaser.Scene {
     void fetchProfile().then((p: ProfileResponse | null) => {
       if (!p || !this.scene.isActive()) return;
       const rating = p.ratings[lang] ?? 1000;
-      status.setText(`${p.name} · ${t("menu.rating", { rating })} · ${t("menu.coins", { coins: p.coins })}`).setColor("#f5b453");
+      status.setText(`${p.name} · ${t("menu.level", { level: p.level })} · ${t("menu.rating", { rating })} · ${t("menu.coins", { coins: p.coins })}`).setColor("#f5b453");
     });
   }
 

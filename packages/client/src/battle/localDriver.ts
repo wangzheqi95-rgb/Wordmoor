@@ -18,6 +18,8 @@ export class LocalDriver implements BattleDriver {
     private learning: LearningLang,
     private native: NativeLang,
     private band: Cefr,
+    /** Review drill: strongly prefer words from the review list. */
+    private focusReview = false,
   ) {}
 
   start(h: BattleHandlers): void {
@@ -45,7 +47,7 @@ export class LocalDriver implements BattleDriver {
         learning: this.learning,
         levels: [this.band],
         participants: [
-          { native: this.native, card: { name: t("hero.you"), rating, isBot: false, sprite: "hero" }, reviewWeights: reviewWeights(reviewList(this.learning), Date.now()) },
+          { native: this.native, card: { name: t("hero.you"), rating, isBot: false, sprite: "hero" }, reviewWeights: this.weights() },
           { native: this.native, card: { name: monster.nameKey, rating: bot.rating, isBot: true, sprite: monster.sprite }, bot },
         ],
       },
@@ -63,6 +65,12 @@ export class LocalDriver implements BattleDriver {
     };
     this.session = session;
     session.start();
+  }
+
+  private weights(): Map<string, number> {
+    const w = reviewWeights(reviewList(this.learning), Date.now());
+    if (this.focusReview) for (const [k, v] of w) w.set(k, v * 25);
+    return w;
   }
 
   answer(round: number, choice: number): void {
