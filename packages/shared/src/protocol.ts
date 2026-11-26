@@ -1,0 +1,101 @@
+import type { RoundResult } from "./battle.js";
+import type { PlayerQuestion } from "./quiz.js";
+import type { LearningLang, NativeLang } from "./types.js";
+
+/** Messages shared by the offline engine and the network protocol. */
+export interface PlayerCard {
+  name: string;
+  rating: number;
+  isBot: boolean;
+  /** Sprite key for bots (monster) / heroes. */
+  sprite: string;
+}
+
+export interface MatchStartMsg {
+  you: PlayerCard;
+  opponent: PlayerCard;
+  rounds: number;
+  maxHp: number;
+  roundTimeMs: number;
+  learning: LearningLang;
+}
+
+export interface RoundStartMsg {
+  round: number; // 1-based
+  totalRounds: number;
+  question: PlayerQuestion;
+  timeLimitMs: number;
+}
+
+export interface RoundResultMsg {
+  round: number;
+  correctIndex: number;
+  yourChoice: number | null;
+  you: RoundResult;
+  opponent: RoundResult;
+  hp: { you: number; opponent: number };
+}
+
+export interface MissedWord {
+  entryId: string;
+  lemma: string;
+  reading?: string;
+  meaning: string;
+}
+
+export interface BattleEndMsg {
+  result: "win" | "loss" | "draw";
+  reason: "hp" | "rounds" | "forfeit";
+  missed: MissedWord[];
+  /** Entry ids answered correctly (for review-list promotion). */
+  correctIds: string[];
+  practice: boolean;
+  rating?: { before: number; after: number };
+  coins?: { earned: number; total: number; capped: boolean };
+}
+
+export interface OpponentStatusMsg {
+  connected: boolean;
+}
+
+/** Client -> server */
+export interface AnswerMsg {
+  round: number;
+  choice: number;
+}
+
+export interface QueueJoinOptions {
+  token: string;
+  learning: LearningLang;
+  native: NativeLang;
+}
+
+export interface GuestResponse {
+  userId: string;
+  token: string;
+  name: string;
+}
+
+export interface ProfileResponse {
+  userId: string;
+  name: string;
+  coins: number;
+  ratings: Partial<Record<LearningLang, number>>;
+  gamesPlayed: number;
+  earnedToday: number;
+  dailyCap: number;
+}
+
+export const MSG = {
+  matchStart: "matchStart",
+  roundStart: "roundStart",
+  roundResult: "roundResult",
+  battleEnd: "battleEnd",
+  opponentStatus: "opponentStatus",
+  answer: "answer",
+  ping: "ping",
+  pong: "pong",
+  queued: "queued",
+  matched: "matched",
+  error: "error",
+} as const;

@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { NATIVE_LANGS, createRng, buildQuestion, isSameLanguage, toPlayerQuestion, translationsOverlap } from "@lingo/shared";
+import { BANK_META, loadSeedBank, parseRowsLenient, validateBank } from "../src/index.js";
+
+describe("seed word bank", () => {
+  const bank = loadSeedBank();
+  it("is marked as needing human review", () => {
+    expect(BANK_META.reviewStatus).toBe("needs-human-review");
+  });
+  it("meets the size targets", () => {
+    const count = (l: string) => bank.filter((e) => e.lang === l).length;
+    expect(count("en")).toBeGreaterThanOrEqual(150);
+    for (const l of ["ja", "es", "zh"]) expect(count(l)).toBeGreaterThanOrEqual(40);
+  });
+  it("passes validation with no errors", () => {
+    expect(validateBank(bank).errors).toEqual([]);
+  });
+  it("every generated question has exactly one correct meaning for every native pair", () => {
+    const byId = new Map(bank.map((e) => [e.id, e]));
+    const rng = createRng(42);
+    for (const e of bank) {
+      const natives = NATIVE_LANGS.filter((n) => !isSameLanguage(e.lang, n));
+      const q = buildQuestion(bank, e, natives, rng);
+      for (const n of natives) {
+        const pq = toPlayerQuestion(q, byId, n);
+        const answer = pq.options[q.correctIndex];
+        pq.options.forEach((o, i) => {
+          if (i !== q.correctIndex) expect(translationsOverlap(o, answer), `${e.id} ${n}`).toBe(false);
+        });
+      }
+    }
+  });
+  it("reports malformed rows", () => {
+    const r = parseRowsLenient("en", "lemma|reading|pos|cefr|zh-Hant|zh-Hans|en|ja|es\ncat||noun|Z9|a|b|c|d\n");
+    expect(r.issues.length).toBeGreaterThan(0);
+  });
+});

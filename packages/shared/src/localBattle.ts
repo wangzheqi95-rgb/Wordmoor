@@ -1,0 +1,226 @@
+/**
+ * BattleSession: runs one 1v1 battle (rounds, timers, questions, bot answers)
+ * on top of the pure rules in battle.ts. Clock, timers and transport are
+ * injected so the SAME code runs authoritatively on the server, offline in the
+ * browser, and under a fake clock in tests.
+ */
+import {
+  createBattle, DEFAULT_BATTLE_CONFIG, effectiveElapsed, forfeit, resolveRound, serverRoundDeadlineMs,
+  type BattleConfig, type BattleState, type RoundAnswer, type RoundResult, type Side,
+} from "./battle.js";
+import { botAnswer, type BotProfile } from "./bot.js";
+import type { MatchStartMsg, MissedWord, PlayerCard, RoundResultMsg, RoundStartMsg } from "./protocol.js";
+import { MSG } from "./protocol.js";
+import { buildQuestion, pickPrompt, toPlayerQuestion, type Question } from "./quiz.js";
+import type { Rng } from "./rng.js";
+import type { Cefr, LearningLang, NativeLang, WordEntry } from "./types.js";
+
+export interface SessionParticipant {
+  native: NativeLang;
+  card: PlayerCard;
+  /** Present for AI opponents. */
+  bot?: BotProfile;
+  /** Spaced-repetition weights for prompt selection. */
+  reviewWeights?: ReadonlyMap<string, number>;
+}
+
+export interface SessionDeps {
+  bank: readonly WordEntry[];
+  rng: Rng;
+  now: () => number;
+  setTimer: (fn: () => void, ms: number) => unknown;
+  clearTimer: (handle: unknown) => void;
+  send: (side: Side, type: string, payload: unknown) => void;
+}
+
+export interface SessionOptions {
+  learning: LearningLang;
+  level: Cefr;
+  participants: [SessionParticipant, SessionParticipant];
+  config?: BattleConfig;
+  /** Delay before round 1 (intro animation). */
+  introMs?: number;
+}
+
+export interface SideSummary {
+  missed: MissedWord[];
+  correctIds: string[];
+  answeredRounds: number;
+  correct: number;
+}
+
+export interface BattleSummary {
+  state: BattleState;
+  reason: "hp" | "rounds" | "forfeit";
+  sides: [SideSummary, SideSummary];
+}
+
+interface PendingAnswer extends RoundAnswer {
+  received: boolean;
+}
+
+export class BattleSession {
+  state: BattleState;
+  readonly config: BattleConfig;
+  private question: Question | null = null;
+  private roundSentAt = 0;
+  private answers: [PendingAnswer, PendingAnswer] = [this.empty(), this.empty()];
+  private timers = new Set<unknown>();
+  private deadline: unknown = null;
+  private used = new Set<string>();
+  private byId: Map<string, WordEntry>;
+  private history: { question: Question; results: [RoundResult, RoundResult] }[] = [];
+  private endReason: BattleSummary["reason"] = "rounds";
+  private ended = false;
+  onFinish: ((s: BattleSummary) => void) | null = null;
+  /** Called after each resolved round (server uses it for logging/tests). */
+  onRound: ((round: number, results: [RoundResult, RoundResult]) => void) | null = null;
+
+  constructor(private deps: SessionDeps, private opts: SessionOptions) {
+    this.config = opts.config ?? DEFAULT_BATTLE_CONFIG;
+    this.state = createBattle(this.config);
+    this.byId = new Map(deps.bank.map((e) => [e.id, e]));
+  }
+
+  get currentRound(): number {
+    return this.question ? this.state.round + 1 : 0;
+  }
+
+  start(): void {
+    const [a, b] = this.opts.participants;
+    const base = { rounds: this.config.rounds, maxHp: this.config.maxHp, roundTimeMs: this.config.roundTimeMs, learning: this.opts.learning };
+    this.deps.send(0, MSG.matchStart, { ...base, you: a.card, opponent: b.card } satisfies MatchStartMsg);
+    this.deps.send(1, MSG.matchStart, { ...base, you: b.card, opponent: a.card } satisfies MatchStartMsg);
+    this.schedule(() => this.startRound(), this.opts.introMs ?? 1500);
+  }
+
+  /** Record an answer. Returns false if it was rejected (wrong round, duplicate, late, finished). */
+  answer(side: Side, round: number, choice: number, oneWayLatencyMs = 0): boolean {
+    if (this.ended || !this.question || round !== this.currentRound) return false;
+    const slot = this.answers[side];
+    if (slot.received) return false;
+    if (!Number.isInteger(choice) || choice < 0 || choice >= this.question.optionIds.length) return false;
+    const elapsed = effectiveElapsed(this.deps.now(), this.roundSentAt, oneWayLatencyMs, this.config);
+    if (elapsed > this.config.roundTimeMs) return false;
+    this.answers[side] = { choice, elapsedMs: elapsed, received: true };
+    if (this.answers[0].received && this.answers[1].received) this.resolve();
+    return true;
+  }
+
+  forfeit(loser: Side): void {
+    if (this.ended) return;
+    this.state = forfeit(this.state, loser);
+    this.endReason = "forfeit";
+    this.finish();
+  }
+
+  dispose(): void {
+    for (const t of this.timers) this.deps.clearTimer(t);
+    this.timers.clear();
+    this.ended = true;
+  }
+
+  private empty(): PendingAnswer {
+    return { choice: null, elapsedMs: 0, received: false };
+  }
+
+  private schedule(fn: () => void, ms: number): unknown {
+    const h = this.deps.setTimer(() => {
+      this.timers.delete(h);
+      fn();
+    }, ms);
+    this.timers.add(h);
+    return h;
+  }
+
+  private startRound(): void {
+    if (this.ended) return;
+    const [a, b] = this.opts.participants;
+    const natives = Array.from(new Set([a.native, b.native]));
+    const weights = new Map<string, number>();
+    for (const p of [a, b]) for (const [id, w] of p.reviewWeights ?? []) weights.set(id, Math.max(weights.get(id) ?? 1, w));
+    const prompt = pickPrompt(this.deps.bank, this.opts.learning, natives, this.deps.rng, {
+      level: this.opts.level, exclude: this.used, weights,
+    });
+    this.used.add(prompt.id);
+    const q = buildQuestion(this.deps.bank, prompt, natives, this.deps.rng);
+    this.question = q;
+    this.answers = [this.empty(), this.empty()];
+    this.roundSentAt = this.deps.now();
+    const round = this.state.round + 1;
+    ([0, 1] as Side[]).forEach((side) => {
+      const msg: RoundStartMsg = {
+        round, totalRounds: this.config.rounds, timeLimitMs: this.config.roundTimeMs,
+        question: toPlayerQuestion(q, this.byId, this.opts.participants[side].native),
+      };
+      this.deps.send(side, MSG.roundStart, msg);
+      const bot = this.opts.participants[side].bot;
+      if (bot) {
+        const plan = botAnswer(bot, q.correctIndex, q.optionIds.length, this.config, this.deps.rng);
+        if (plan.choice !== null) {
+          const choice = plan.choice;
+          this.schedule(() => this.answer(side, round, choice), plan.elapsedMs);
+        }
+      }
+    });
+    this.deadline = this.schedule(() => this.resolve(), serverRoundDeadlineMs(this.config));
+  }
+
+  private resolve(): void {
+    if (this.ended || !this.question) return;
+    if (this.deadline !== null) {
+      this.deps.clearTimer(this.deadline);
+      this.timers.delete(this.deadline);
+      this.deadline = null;
+    }
+    const q = this.question;
+    const round = this.state.round + 1;
+    const answers: [RoundAnswer, RoundAnswer] = [
+      { choice: this.answers[0].choice, elapsedMs: this.answers[0].elapsedMs },
+      { choice: this.answers[1].choice, elapsedMs: this.answers[1].elapsedMs },
+    ];
+    const { state, results } = resolveRound(this.state, q.correctIndex, answers);
+    this.state = state;
+    this.history.push({ question: q, results });
+    this.question = null;
+    ([0, 1] as Side[]).forEach((side) => {
+      const other = (1 - side) as Side;
+      const msg: RoundResultMsg = {
+        round, correctIndex: q.correctIndex, yourChoice: answers[side].choice,
+        you: results[side], opponent: results[other],
+        hp: { you: state.players[side].hp, opponent: state.players[other].hp },
+      };
+      this.deps.send(side, MSG.roundResult, msg);
+    });
+    this.onRound?.(round, results);
+    if (state.finished) {
+      const p = state.players;
+      this.endReason = p[0].hp <= 0 || p[1].hp <= 0 ? "hp" : "rounds";
+      this.finish();
+    } else {
+      this.schedule(() => this.startRound(), this.config.interRoundMs);
+    }
+  }
+
+  private finish(): void {
+    if (this.ended) return;
+    this.ended = true;
+    for (const t of this.timers) this.deps.clearTimer(t);
+    this.timers.clear();
+    const sides = ([0, 1] as Side[]).map((side) => {
+      const native = this.opts.participants[side].native;
+      const missed: MissedWord[] = [];
+      const correctIds: string[] = [];
+      let answered = 0;
+      for (const h of this.history) {
+        const r = h.results[side];
+        const e = this.byId.get(h.question.promptId)!;
+        if (r.outcome !== "timeout") answered++;
+        if (r.outcome === "correct") correctIds.push(e.id);
+        else missed.push({ entryId: e.id, lemma: e.lemma, reading: e.reading, meaning: e.translations[native] ?? "" });
+      }
+      return { missed, correctIds, answeredRounds: answered, correct: this.state.players[side].correct };
+    }) as [SideSummary, SideSummary];
+    this.onFinish?.({ state: this.state, reason: this.endReason, sides });
+  }
+}
