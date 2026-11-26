@@ -1,4 +1,4 @@
-import { Client, type Room } from "colyseus.js";
+import { Client, type Room } from "@colyseus/sdk";
 import { TOWN_MSG, type ChatSend, type ChatModeration, type FriendAction, type LearningLang, type NativeLang } from "@lingo/shared";
 import { ensureAccount } from "./api";
 import { serverWsUrl } from "./config";

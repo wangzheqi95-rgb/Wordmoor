@@ -1,4 +1,4 @@
-import { Client, type Room } from "colyseus.js";
+import { Client, CloseCode, type Room } from "@colyseus/sdk";
 import { MSG, type Cefr, type LearningLang, type NativeLang } from "@lingo/shared";
 import type { BattleDriver, BattleHandlers } from "../battle/driver";
 import { t } from "../i18n";
@@ -67,21 +67,12 @@ export class OnlineDriver implements BattleDriver {
     room.onMessage(MSG.battleEnd, (m) => { this.ended = true; h.battleEnd(m); });
     room.onMessage(MSG.opponentStatus, (m) => h.opponentStatus(m));
     room.onMessage(MSG.ping, (m: { t: number }) => room.send(MSG.pong, m));
-    room.onLeave(async (code) => {
-      if (this.disposed || this.ended || code === 1000) return;
-      // Unexpected drop: try to rejoin within the server's grace period.
-      for (let i = 0; i < 5 && !this.disposed; i++) {
-        await new Promise((r) => setTimeout(r, 1000 * (i + 1)));
-        try {
-          const back = await this.client.reconnect(room.reconnectionToken);
-          this.battle = back;
-          this.wire(back, h);
-          return;
-        } catch {
-          /* retry */
-        }
-      }
-      if (!this.disposed) h.status({ kind: "error", message: t("battle.connectFail") });
+    // The SDK reconnects automatically after a network drop; the server keeps the seat for a
+    // grace period and re-sends the match state (matchStart.resume + the open round) on return.
+    room.reconnection.minUptime = 0;
+    room.onLeave((code) => {
+      if (this.disposed || this.ended || code === CloseCode.CONSENTED || code === CloseCode.NORMAL_CLOSURE) return;
+      h.status({ kind: "error", message: t("battle.connectFail") });
     });
   }
 

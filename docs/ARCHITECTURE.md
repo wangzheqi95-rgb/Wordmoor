@@ -12,7 +12,7 @@ TypeScript source (`main: src/index.ts`); Vite (client), tsx (server) and vitest
   `chat.ts` (town chat protocol + validators), `protocol.ts` (messages), `i18n.ts` (5 dictionaries).
 - **@lingo/content** — word-bank schema (`WordEntry`), seed data in a compact pipe format
   (`src/data/<lang>.ts`), parser, validator (`npm run validate:content`), JSON export for DB import.
-- **@lingo/server** — Node HTTP (express) + Colyseus 0.16 on one port.
+- **@lingo/server** — Node HTTP (express) + Colyseus 0.18 on one port.
 - **@lingo/client** — Vite + Phaser 3.
 
 ## Authority model
@@ -35,8 +35,9 @@ The client only renders messages and sends `{round, choice}`. Offline mode runs 
    clients consume the reservation. Clients can't create battle rooms themselves.
 5. `BattleRoom` runs `BattleSession`; questions are generated for both natives at once
    (distractors must not overlap the answer in *either* language).
-6. Disconnect: opponent is notified; 20 s reconnection grace (`allowReconnection`) with resync
-   (`matchStart.resume` + open round); otherwise forfeit. Consented leave = immediate forfeit.
+6. Disconnect (`onDrop`): opponent is notified; 20 s reconnection grace (`allowReconnection`). The client SDK
+   reconnects automatically; on `onReconnect` the server resyncs (`matchStart.resume` + open round). If the
+   player never returns, or leaves on purpose, `onLeave` forfeits.
 7. `settleBattle` applies rewards/ELO/XP and records the match; `battleEnd` per player.
 
 ## Accounts
@@ -74,8 +75,6 @@ target box), so 32/64/96 px art all work without code changes. See ART_SPEC.md.
 Single process today. For multiple nodes (town presence, invites and the queue are in-memory): Colyseus Redis presence/driver, move the queue to a
 shared store, Postgres repository, sticky WebSocket routing.
 
-## Colyseus 0.16 → 0.18 upgrade notes (planned)
-Tried on a throwaway branch: 0.18 replaces `onLeave(client, consented)` with `onDrop(client, code)` (non-consented,
-call `allowReconnection` there), `onReconnect(client)` and `onLeave(client, code)`; the client SDK moves to
-`@colyseus/sdk`. BattleRoom's reconnection/forfeit logic and the client drivers need porting, then the
-integration tests (reconnect, forfeit) re-run. Motivation: the nanoid advisory bundled with @colyseus/core 0.16.
+## Colyseus version
+Upgraded 0.16 → 0.18 (2026-11-27): rooms use `onDrop` / `onReconnect` / `onLeave`, the client uses `@colyseus/sdk`
+(automatic reconnection). This also removed the nanoid advisory that shipped with @colyseus/core 0.16.

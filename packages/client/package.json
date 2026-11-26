@@ -9,9 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@colyseus/sdk": "^0.18.10",
     "@lingo/content": "0.1.0",
     "@lingo/shared": "0.1.0",
-    "colyseus.js": "^0.16.22",
     "phaser": "3.90.0"
   },
   "devDependencies": {

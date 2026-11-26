@@ -44,6 +44,16 @@ try {
   const qa = await a.evaluate(() => window.__game.scene.getScene("Battle").lemma.text);
   const qb = await b.evaluate(() => window.__game.scene.getScene("Battle").lemma.text);
   assert(qa === qb, `same prompt word for both (${qa})`);
+  // Network drop on b mid-battle: the client SDK reconnects by itself and the battle carries on.
+  await b.evaluate(() => {
+    const room = window.__game.scene.getScene("Battle").driver.battle;
+    room.reconnection.minUptime = 0;
+    window.__reconnected = false;
+    room.onReconnect(() => { window.__reconnected = true; });
+    void room.leave(false);
+  });
+  await b.waitForFunction(() => window.__reconnected === true, null, { timeout: 15000 });
+  assert(true, "dropped player reconnected automatically");
   await Promise.all([playBattle(a, "random"), playBattle(b, "random")]);
   await a.waitForTimeout(500);
   await a.screenshot({ path: `${outDir}/online-a-result.png` });

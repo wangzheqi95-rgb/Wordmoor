@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Client, type Room } from "colyseus.js";
+import { Client, type Room } from "@colyseus/sdk";
 import { matchMaker } from "colyseus";
 import { DEFAULT_BATTLE_CONFIG, ECONOMY, ELO, MSG, type BattleEndMsg, type MatchStartMsg, type RoundStartMsg } from "@lingo/shared";
 import { startGameServer, type GameServer } from "../src/index.js";
@@ -70,7 +70,7 @@ function wire(p: Player, room: Room, resolve: (e: BattleEndMsg) => void) {
   });
   room.onMessage(MSG.roundResult, () => {});
   room.onMessage(MSG.opponentStatus, () => {});
-  room.onMessage(MSG.ping, (m) => room.send(MSG.pong, m));
+  room.onMessage(MSG.ping, (m: unknown) => room.send(MSG.pong, m));
   room.onMessage(MSG.battleEnd, (m: BattleEndMsg) => { p.end = m; resolve(m); });
 }
 
@@ -169,34 +169,42 @@ describe("server integration", () => {
     expect(ea.coins!.earned).toBe(0);
   }, 60_000);
 
-  it("a dropped player can reconnect and resume within the grace period", async () => {
+  it("a dropped player is reconnected automatically and resumes within the grace period", async () => {
     const a = await guest("es");
     const b = await guest("ja");
     const pa = await queueUp(a.token, "es", "correct", "zh");
     const pb = await queueUp(b.token, "ja", "wrong", "zh");
-    let resumed: MatchStartMsg | null = null;
     let dropped = false;
+    let reconnected = false;
     pb.onRound = (r, room) => {
       if (r.round !== 2 || dropped) return;
       dropped = true;
-      const token = room.reconnectionToken;
+      room.reconnection.minUptime = 0;
+      room.onReconnect(() => { reconnected = true; pb.strategy = "wrong"; });
       pb.strategy = "none";
-      (room.connection as unknown as { transport: { ws: { close(code: number): void } } }).transport.ws.close(4100);
-      setTimeout(async () => {
-        const back = await pb.client.reconnect(token);
-        back.onMessage(MSG.matchStart, (m: MatchStartMsg) => { resumed = m; });
-        pb.strategy = "wrong";
-        let resolve!: (e: BattleEndMsg) => void;
-        pb.ended = new Promise((res) => (resolve = res));
-        wire(pb, back, resolve);
-        back.onMessage(MSG.matchStart, (m: MatchStartMsg) => { resumed = m; pb.matchStart = m; });
-      }, 300);
+      void room.leave(false); // close without consent = a network drop; the SDK reconnects by itself
     };
     const ea = await pa.ended;
     expect(dropped).toBe(true);
-    expect(resumed).not.toBeNull();
-    expect(resumed!.resume!.round).toBeGreaterThanOrEqual(1);
+    expect(reconnected).toBe(true);
+    expect(pb.matchStart!.resume!.round).toBeGreaterThanOrEqual(1); // server re-sent state on reconnect
     expect(ea.result).toBe("win");
     expect(ea.reason).toBe("hp");
+    expect((await pb.ended).result).toBe("loss");
+  }, 60_000);
+
+  it("a dropped player who never returns forfeits after the grace period", async () => {
+    const a = await guest("es");
+    const b = await guest("ja");
+    const pa = await queueUp(a.token, "es", "none", "zh");
+    const pb = await queueUp(b.token, "ja", "none", "zh");
+    pb.onRound = (r, room) => {
+      if (r.round !== 1) return;
+      room.reconnection.enabled = false;
+      void room.leave(false);
+    };
+    const ea = await pa.ended;
+    expect(ea.result).toBe("win");
+    expect(ea.reason).toBe("forfeit");
   }, 60_000);
 });

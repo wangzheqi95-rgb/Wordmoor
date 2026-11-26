@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Client, type Room } from "colyseus.js";
+import { Client, type Room } from "@colyseus/sdk";
 import { CHAT, MSG, TOWN, TOWN_MSG, TOWN_SPAWN, type ChatBubble, type TownInitMsg, type BattleEndMsg } from "@lingo/shared";
 import { startGameServer, type GameServer } from "../src/index.js";
 import { LocalJsonRepository } from "../src/repo/jsonRepo.js";
@@ -27,7 +27,7 @@ async function enter(learning = "en", native = "en"): Promise<P> {
   const inbox: P["inbox"] = [];
   let init!: TownInitMsg;
   const got = new Promise<void>((r) => room.onMessage(TOWN_MSG.init, (m: TownInitMsg) => { init = m; r(); }));
-  room.onMessage("*", (type, msg) => inbox.push({ type: String(type), msg }));
+  room.onMessage("*", (type: string | number, msg: unknown) => inbox.push({ type: String(type), msg }));
   await got;
   return { g, room, client, init, inbox };
 }

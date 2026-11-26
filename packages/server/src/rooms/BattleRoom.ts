@@ -32,6 +32,7 @@ export class BattleRoom extends Room {
   private opts!: BattleRoomOptions;
   private session!: BattleSession;
   private clientsBySide: [Client | null, Client | null] = [null, null];
+  private sideBySession = new Map<string, Side>();
   private latency: [number, number] = [0, 0];
   private answerTimes: [number[], number[]] = [[], []];
   private started = false;
@@ -102,6 +103,7 @@ export class BattleRoom extends Room {
     const side = this.opts.seats.findIndex((s) => s.userId && s.userId === options?.userId) as Side | -1;
     if (side === -1) throw new Error("not a participant");
     this.clientsBySide[side] = client;
+    this.sideBySession.set(client.sessionId, side);
     client.userData = { side };
     const humans = this.opts.seats.filter((s) => s.userId).length;
     const joined = this.clientsBySide.filter(Boolean).length;
@@ -111,26 +113,35 @@ export class BattleRoom extends Room {
     }
   }
 
-  async onLeave(client: Client, consented: boolean): Promise<void> {
-    const side = this.sideOf(client);
-    if (side === null) return;
+  /** Non-consented disconnect: keep the seat for the grace period (Colyseus 0.18 onDrop). */
+  async onDrop(client: Client): Promise<void> {
+    const side = this.sideBySession.get(client.sessionId);
+    if (side === undefined) return;
     this.clientsBySide[side] = null;
     if (!this.session.isRunning) return;
-    if (consented) {
-      this.session.forfeit(side);
-      return;
-    }
-    const other = (1 - side) as Side;
-    this.sendTo(other, MSG.opponentStatus, { connected: false });
+    this.sendTo((1 - side) as Side, MSG.opponentStatus, { connected: false });
     try {
-      const back = await this.allowReconnection(client, ctx().config.reconnectGraceSec);
-      this.clientsBySide[side] = back;
-      back.userData = { side };
-      this.sendTo(other, MSG.opponentStatus, { connected: true });
-      this.resync(side);
+      await this.allowReconnection(client, ctx().config.reconnectGraceSec);
     } catch {
-      if (this.session.isRunning) this.session.forfeit(side);
+      /* grace expired: onLeave follows and forfeits */
     }
+  }
+
+  onReconnect(client: Client): void {
+    const side = this.sideBySession.get(client.sessionId);
+    if (side === undefined) return;
+    this.clientsBySide[side] = client;
+    client.userData = { side };
+    this.sendTo((1 - side) as Side, MSG.opponentStatus, { connected: true });
+    this.resync(side);
+  }
+
+  /** The player is really gone (left on purpose, or did not come back in time). */
+  onLeave(client: Client): void {
+    const side = this.sideBySession.get(client.sessionId);
+    if (side === undefined) return;
+    this.clientsBySide[side] = null;
+    if (this.session.isRunning) this.session.forfeit(side);
   }
 
   onDispose(): void {
