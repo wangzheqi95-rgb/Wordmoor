@@ -86,3 +86,28 @@ export function assert(cond, msg) {
   if (!cond) throw new Error(`ASSERT: ${msg}`);
   console.log(`  ok - ${msg}`);
 }
+
+/**
+ * Real mouse click on the button whose label starts with `label` (searches text inside containers),
+ * converting game coordinates to page coordinates through the canvas scale. Exercises Phaser's input.
+ */
+export async function clickText(page, label) {
+  const pos = await page.evaluate((label) => {
+    const game = window.__game;
+    for (const s of game.scene.getScenes(true)) {
+      for (const o of s.children.list) {
+        if (o.type !== "Container") continue;
+        const tx = o.list.find((c) => c.type === "Text" && c.text.startsWith(label));
+        if (tx) {
+          const rect = game.canvas.getBoundingClientRect();
+          const sx = rect.width / game.scale.width, sy = rect.height / game.scale.height;
+          return { x: rect.left + o.x * sx, y: rect.top + o.y * sy };
+        }
+      }
+    }
+    return null;
+  }, label);
+  if (!pos) throw new Error(`no button "${label}"`);
+  await page.mouse.click(pos.x, pos.y);
+  await page.waitForTimeout(150);
+}

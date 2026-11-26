@@ -1,6 +1,6 @@
 // E2E: fresh visitor -> language select -> placement (skip) -> offline battle vs monster -> result -> review list.
 import { mkdirSync } from "node:fs";
-import { assert, launch, playBattle, sceneTexts, startProcess, waitScene } from "./lib.mjs";
+import { assert, clickText, launch, playBattle, sceneTexts, startProcess, waitScene } from "./lib.mjs";
 
 const PORT = 4311;
 const outDir = new URL("../e2e-output/", import.meta.url).pathname;
@@ -21,18 +21,15 @@ try {
   assert(texts.includes("選擇你的語言"), "native-language prompt localised");
   await page.screenshot({ path: `${outDir}/1-language.png` });
 
-  // Switch UI to Japanese and back to check live i18n, then pick English as learning language.
-  await page.evaluate(() => window.__game.scene.getScene("Language").pickNative("ja"));
+  // Real mouse clicks: switch UI to Japanese and back, pick English, continue, start placement.
+  await clickText(page, "日本語");
   texts = await sceneTexts(page);
-  assert(texts.includes("ワードムーア"), "UI switches to Japanese");
-  await page.evaluate(() => {
-    const s = window.__game.scene.getScene("Language");
-    s.pickNative("zh-Hant");
-    s.pickLearning("en");
-    s.done();
-  });
+  assert(texts.includes("ワードムーア"), "UI switches to Japanese (real click)");
+  await clickText(page, "繁體中文");
+  await clickText(page, "英文");
+  await clickText(page, "繼續");
   await waitScene(page, "Placement");
-  await page.evaluate(() => window.__game.scene.getScene("Placement").next());
+  await clickText(page, "開始");
   texts = await sceneTexts(page);
   assert(texts.some((t) => t.startsWith("第 1/10 題")), "placement question 1 shown");
   // answer all placement questions with option 0
@@ -56,6 +53,9 @@ try {
   texts = await sceneTexts(page);
   assert(texts.some((t) => t.startsWith("第 1/10 回合")), "battle round 1 shown");
   assert(texts.filter((t) => /^[1-4]\. /.test(t)).length === 4, "four answer options shown");
+  await page.keyboard.press("2");
+  const chosen = await page.evaluate(() => window.__game.scene.getScene("Battle").chosen);
+  assert(chosen === 1, "keyboard key 2 answers with option 2 (real input)");
   await playBattle(page, "random");
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${outDir}/4-result.png` });
