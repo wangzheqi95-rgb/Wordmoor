@@ -60,8 +60,15 @@ export class LocalJsonRepository implements Repository {
     return id ? this.getUser(id) : null;
   }
 
+  async findUserByAuthId(authUserId: string): Promise<UserRecord | null> {
+    const u = Object.values(this.db.users).find((x) => x.authUserId === authUserId);
+    return u ? this.getUser(u.id) : null;
+  }
+
   async saveUser(u: UserRecord): Promise<void> {
-    if (!this.db.users[u.id]) throw new Error("unknown user");
+    const prev = this.db.users[u.id];
+    if (!prev) throw new Error("unknown user");
+    if (prev.tokenHash !== u.tokenHash) { this.byToken.delete(prev.tokenHash); this.byToken.set(u.tokenHash, u.id); }
     this.db.users[u.id] = this.clone(u);
     this.schedule();
   }

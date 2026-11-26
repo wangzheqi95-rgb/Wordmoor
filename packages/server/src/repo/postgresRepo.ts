@@ -10,13 +10,13 @@ export interface SqlClient {
 export type TxRunner = <T>(fn: (c: SqlClient) => Promise<T>) => Promise<T>;
 
 interface UserRow {
-  id: string; name: string; token_hash: string | null; native_lang: string; coins: number; xp: number; games_played: number;
+  id: string; name: string; token_hash: string | null; auth_user_id: string | null; native_lang: string; coins: number; xp: number; games_played: number;
   daily_day: string; daily_earned: number; daily_earned_bots: number; daily_had_human_win: boolean;
   created_ms: string | number; last_seen_ms: string | number; house: unknown; social: unknown; settings: unknown; flags: unknown; season: number;
 }
 interface StatRow { learning_lang: LearningLang; rating: number; cefr_band: Cefr | null; rated_games: number; season_games: number }
 
-const USER_COLS = `id, name, token_hash, native_lang, coins, xp, games_played, to_char(daily_day, 'YYYY-MM-DD') as daily_day,
+const USER_COLS = `id, name, token_hash, auth_user_id, native_lang, coins, xp, games_played, to_char(daily_day, 'YYYY-MM-DD') as daily_day,
   daily_earned, daily_earned_bots, daily_had_human_win, (extract(epoch from created_at) * 1000)::bigint as created_ms,
   (extract(epoch from last_seen_at) * 1000)::bigint as last_seen_ms, house, social, settings, flags, season`;
 
@@ -34,8 +34,8 @@ export class PostgresRepository implements Repository {
     await this.tx(async (c) => {
       await c.query(
         `insert into users (id, name, token_hash, native_lang, coins, xp, games_played, daily_day, daily_earned, daily_earned_bots,
-          daily_had_human_win, created_at, last_seen_at, house, social, settings, flags, season)
-         values ($1,$2,$3,$4,$5,$6,$7,$8::date,$9,$10,$11,to_timestamp($12 / 1000.0),to_timestamp($13 / 1000.0),$14,$15,$16,$17,$18)`,
+          daily_had_human_win, created_at, last_seen_at, house, social, settings, flags, season, auth_user_id)
+         values ($1,$2,$3,$4,$5,$6,$7,$8::date,$9,$10,$11,to_timestamp($12 / 1000.0),to_timestamp($13 / 1000.0),$14,$15,$16,$17,$18,$19)`,
         this.userParams(u),
       );
       await this.writeStats(c, u);
@@ -45,7 +45,7 @@ export class PostgresRepository implements Repository {
   private userParams(u: UserRecord): unknown[] {
     return [u.id, u.name, u.tokenHash, u.native, u.coins, u.xp, u.gamesPlayed, u.daily.day, u.daily.earned, u.daily.earnedFromBots,
       u.daily.hadHumanWin, u.createdAt, u.lastSeenAt, JSON.stringify(u.house), JSON.stringify(u.social), JSON.stringify(u.settings),
-      JSON.stringify(u.flags), u.season];
+      JSON.stringify(u.flags), u.season, u.authUserId ?? null];
   }
 
   private async writeStats(c: SqlClient, u: UserRecord): Promise<void> {
@@ -70,7 +70,7 @@ export class PostgresRepository implements Repository {
       `select learning_lang, rating, cefr_band, rated_games, season_games from user_lang_stats where user_id = $1`, [r.id],
     )).rows;
     const u: UserRecord = {
-      id: r.id, name: r.name, tokenHash: r.token_hash ?? "", native: r.native_lang as UserRecord["native"],
+      id: r.id, name: r.name, tokenHash: r.token_hash ?? "", ...(r.auth_user_id ? { authUserId: r.auth_user_id } : {}), native: r.native_lang as UserRecord["native"],
       createdAt: Number(r.created_ms), lastSeenAt: Number(r.last_seen_ms), coins: r.coins, xp: r.xp, gamesPlayed: r.games_played,
       ratings: {}, ratedGames: {}, seasonGames: {}, bands: {},
       daily: { day: r.daily_day, earned: r.daily_earned, earnedFromBots: r.daily_earned_bots, hadHumanWin: r.daily_had_human_win },
@@ -95,13 +95,18 @@ export class PostgresRepository implements Repository {
     return this.load("token_hash", hash);
   }
 
+  findUserByAuthId(authUserId: string): Promise<UserRecord | null> {
+    if (!/^[0-9a-f-]{36}$/i.test(authUserId)) return Promise.resolve(null);
+    return this.load("auth_user_id", authUserId);
+  }
+
   async saveUser(u: UserRecord): Promise<void> {
     await this.tx(async (c) => {
       const p = this.userParams(u);
       const res = await c.query<{ id: string }>(
         `update users set name=$2, token_hash=$3, native_lang=$4, coins=$5, xp=$6, games_played=$7, daily_day=$8::date, daily_earned=$9,
           daily_earned_bots=$10, daily_had_human_win=$11, created_at=to_timestamp($12 / 1000.0), last_seen_at=to_timestamp($13 / 1000.0),
-          house=$14, social=$15, settings=$16, flags=$17, season=$18 where id=$1 returning id`, p,
+          house=$14, social=$15, settings=$16, flags=$17, season=$18, auth_user_id=$19 where id=$1 returning id`, p,
       );
       if (res.rows.length === 0) throw new Error("unknown user");
       await this.writeStats(c, u);

@@ -39,6 +39,14 @@ The client only renders messages and sends `{round, choice}`. Offline mode runs 
    (`matchStart.resume` + open round); otherwise forfeit. Consented leave = immediate forfeit.
 7. `settleBattle` applies rewards/ELO/XP and records the match; `battleEnd` per player.
 
+## Accounts
+Players start as guests (random token, stored hashed). With `SUPABASE_JWT_SECRET` set, a guest can link a
+Supabase Auth login: the client signs in with Supabase and sends the access token to `/api/account/link`
+(HS256 signature, expiry and `aud=authenticated` are verified server-side, no extra dependency). On a new
+device `/api/account/login` returns a fresh game token for the linked account (the previous device's token
+is revoked). A login can be linked to only one game account. The client UI for Supabase sign-in is not built
+yet (needs the owner's choice of login providers).
+
 ## Persistence
 `Repository` interface (`packages/server/src/repo/types.ts`):
 - `LocalJsonRepository` — in-memory + atomic JSON file. Single process only. Default.
@@ -65,3 +73,9 @@ target box), so 32/64/96 px art all work without code changes. See ART_SPEC.md.
 ## Scaling notes (later)
 Single process today. For multiple nodes (town presence, invites and the queue are in-memory): Colyseus Redis presence/driver, move the queue to a
 shared store, Postgres repository, sticky WebSocket routing.
+
+## Colyseus 0.16 → 0.18 upgrade notes (planned)
+Tried on a throwaway branch: 0.18 replaces `onLeave(client, consented)` with `onDrop(client, code)` (non-consented,
+call `allowReconnection` there), `onReconnect(client)` and `onLeave(client, code)`; the client SDK moves to
+`@colyseus/sdk`. BattleRoom's reconnection/forfeit logic and the client drivers need porting, then the
+integration tests (reconnect, forfeit) re-run. Motivation: the nanoid advisory bundled with @colyseus/core 0.16.

@@ -58,5 +58,6 @@ e2e/              browser end-to-end scripts
 | `DATABASE_URL` | – | Postgres connection string (Supabase: project settings → database) |
 | `RUN_MIGRATIONS` | – | `1` to apply `supabase/migrations/*.sql` at start (idempotent) |
 | `PROFANITY_LIST` | demo list | JSON array of words to mask in town chat |
+| `SUPABASE_JWT_SECRET` | – | enables guest → real account linking via Supabase Auth (`/api/account/link`, `/api/account/login`) |
 
 Client: `VITE_SERVER_URL` (default `ws(s)://<page host>:2567`).

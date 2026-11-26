@@ -6,6 +6,7 @@ import {
 import { createGuest, rollDaily, userFromToken } from "./auth.js";
 import type { AppContext } from "./context.js";
 import { mountShopRoutes } from "./shopRoutes.js";
+import { mountAccountRoutes } from "./accountRoutes.js";
 import { withUserLock } from "./locks.js";
 
 export function createHttpApp(c: AppContext): express.Express {
@@ -85,6 +86,7 @@ export function createHttpApp(c: AppContext): express.Express {
   });
 
   mountShopRoutes(app, c, auth);
+  mountAccountRoutes(app, c, auth);
 
   return app;
 }

@@ -12,6 +12,8 @@ export interface UserRecord {
   id: string;
   name: string;
   tokenHash: string;
+  /** Supabase Auth user id once the guest links a real login. */
+  authUserId?: string;
   native: NativeLang;
   createdAt: number;
   lastSeenAt: number;
@@ -94,6 +96,7 @@ export interface Repository {
   createUser(u: UserRecord): Promise<void>;
   getUser(id: string): Promise<UserRecord | null>;
   findUserByTokenHash(hash: string): Promise<UserRecord | null>;
+  findUserByAuthId(authUserId: string): Promise<UserRecord | null>;
   saveUser(u: UserRecord): Promise<void>;
   addMatch(m: MatchRecord): Promise<void>;
   /** Matches between two specific users since `since` (ms). */
