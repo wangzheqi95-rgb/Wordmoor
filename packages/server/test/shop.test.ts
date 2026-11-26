@@ -118,3 +118,19 @@ describe("full flow on the Postgres repository", () => {
     }
   });
 });
+
+describe("placement API", () => {
+  it("first placement is stored; an immediate retake is refused; after 7 days it is accepted", async () => {
+    const g = await guest();
+    let r = await post(g.token, "/api/placement", { learning: "en", band: "B1" });
+    expect(r.body).toMatchObject({ band: "B1", accepted: true });
+    r = await post(g.token, "/api/placement", { learning: "en", band: "A1" });
+    expect(r.body).toMatchObject({ band: "B1", accepted: false });
+    const u = (await server.context.repo.getUser(g.userId))!;
+    u.bandsSetAt = { en: Date.now() - 8 * 86_400_000 };
+    await server.context.repo.saveUser(u);
+    r = await post(g.token, "/api/placement", { learning: "en", band: "A2" });
+    expect(r.body).toMatchObject({ band: "A2", accepted: true });
+    expect((await post(g.token, "/api/placement", { learning: "xx", band: "A2" })).status).toBe(400);
+  });
+});

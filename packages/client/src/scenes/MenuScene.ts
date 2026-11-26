@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { dueCount, learningLangKey, type ProfileResponse } from "@lingo/shared";
 import { t } from "../i18n";
 import { fetchProfile } from "../net/api";
-import { reviewList, state } from "../state";
+import { reviewList, save, state } from "../state";
 import { button, panel, text } from "../ui";
 
 export class MenuScene extends Phaser.Scene {
@@ -50,6 +50,14 @@ export class MenuScene extends Phaser.Scene {
 
     void fetchProfile().then((p: ProfileResponse | null) => {
       if (!p || !this.scene.isActive()) return;
+      // The server's band is authoritative (e.g. a placement retake within 7 days is not accepted).
+      const serverBand = p.bands[lang];
+      if (serverBand && serverBand !== state.bands[lang]) {
+        state.bands[lang] = serverBand;
+        save();
+        this.scene.restart();
+        return;
+      }
       const rating = p.ratings[lang] ?? 1000;
       status.setText(`${p.name} · ${t("menu.level", { level: p.level })} · ${t("menu.rating", { rating })} · ${t("menu.coins", { coins: p.coins })}`).setColor("#f5b453");
     });

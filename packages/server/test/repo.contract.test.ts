@@ -26,6 +26,7 @@ describe.each(impls)("repository contract: %s", (_name, make) => {
     u.social.friends = ["f1"]; u.social.likesReceived = 7;
     u.flags.fastAnswers = 2; u.flags.mutedUntil = 123;
     u.settings.chatFreeText = false;
+    u.bandsSetAt = { en: 1234567 };
     await repo.saveUser(u);
     const back = (await repo.getUser(user.id))!;
     expect(back).toEqual(u);

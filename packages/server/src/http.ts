@@ -9,6 +9,8 @@ import { mountShopRoutes } from "./shopRoutes.js";
 import { mountAccountRoutes } from "./accountRoutes.js";
 import { withUserLock } from "./locks.js";
 
+export const PLACEMENT_RETAKE_DAYS = 7;
+
 export function createHttpApp(c: AppContext): express.Express {
   const app = express();
   app.disable("x-powered-by");
@@ -51,17 +53,28 @@ export function createHttpApp(c: AppContext): express.Express {
     res.json(body);
   });
 
-  /** Store the placement result. Only accepted once per language (later changes come from play). */
+  /**
+   * Store a placement-quiz result. The first one is always accepted; a retake can change the band at most
+   * once every PLACEMENT_RETAKE_DAYS (limits sandbagging into an easier band to farm wins).
+   */
   app.post("/api/placement", async (req: Request, res: Response) => {
-    const u = await auth(req);
-    if (!u) { res.status(401).json({ error: "unauthorized" }); return; }
+    const who = await auth(req);
+    if (!who) { res.status(401).json({ error: "unauthorized" }); return; }
     const { learning, band } = req.body ?? {};
     if (!isLearningLang(learning) || !isCefr(band)) { res.status(400).json({ error: "bad-request" }); return; }
-    if (!u.bands[learning]) {
-      u.bands[learning] = band;
-      await c.repo.saveUser(u);
-    }
-    res.json({ band: u.bands[learning] });
+    const out = await withUserLock(who.id, async () => {
+      const u = (await c.repo.getUser(who.id))!;
+      const last = u.bandsSetAt?.[learning] ?? 0;
+      const now = Date.now();
+      const accepted = !u.bands[learning] || now - last >= PLACEMENT_RETAKE_DAYS * 86_400_000;
+      if (accepted) {
+        u.bands[learning] = band;
+        u.bandsSetAt = { ...u.bandsSetAt, [learning]: now };
+        await c.repo.saveUser(u);
+      }
+      return { band: u.bands[learning], accepted };
+    });
+    res.json(out);
   });
 
   /** Per-account settings that the server enforces (e.g. chat filtering in town). */

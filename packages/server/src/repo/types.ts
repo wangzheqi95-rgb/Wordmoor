@@ -24,6 +24,8 @@ export interface UserRecord {
   ratedGames: Partial<Record<LearningLang, number>>;
   gamesPlayed: number;
   bands: Partial<Record<LearningLang, Cefr>>;
+  /** When each band was last set by a placement quiz (ms); retakes are rate-limited. */
+  bandsSetAt?: Partial<Record<LearningLang, number>>;
   daily: DailyCounters;
   /** Anti-cheat counters (inhumanly fast answers etc.). */
   flags: {
@@ -66,6 +68,7 @@ export function withDefaults(u: UserRecord): UserRecord {
   u.settings ??= { chatFreeText: true };
   u.flags ??= { fastAnswers: 0, reviewed: false };
   u.season ??= 1;
+  u.bandsSetAt ??= {};
   return u;
 }
 
