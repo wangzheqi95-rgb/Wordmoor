@@ -1,0 +1,9 @@
+{
+  "name": "@lingo/tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "art": "tsx src/cli.ts" },
+  "dependencies": { "@lingo/shared": "0.1.0", "pngjs": "^7.0.0" },
+  "devDependencies": { "@types/pngjs": "^6.0.5" }
+}
