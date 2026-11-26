@@ -119,6 +119,9 @@ describe("server integration", () => {
     expect(eb.missed.length).toBeGreaterThan(0);
     expect(ea.missed.length).toBe(0);
 
+    // the scripted player answered in ~20 ms every round: anti-cheat counted those answers
+    expect((await server.context.repo.getUser(a.userId))!.flags.fastAnswers).toBeGreaterThanOrEqual(3);
+    expect((await server.context.repo.getUser(b.userId))!.flags.fastAnswers).toBeGreaterThanOrEqual(0);
     const profA = await me(a.token);
     expect(profA.coins).toBe(ea.coins!.earned);
     expect(profA.ratings.en).toBe(ea.rating!.after);

@@ -24,7 +24,16 @@ export interface UserRecord {
   bands: Partial<Record<LearningLang, Cefr>>;
   daily: DailyCounters;
   /** Anti-cheat counters (inhumanly fast answers etc.). */
-  flags: { fastAnswers: number; reviewed: boolean; mutedUntil?: number; reports?: { by: string; at: number }[] };
+  flags: {
+    fastAnswers: number;
+    suspiciousBattles?: number;
+    /** Set by anti-cheat thresholds; hides the account from leaderboards until cleared. */
+    underReview?: boolean;
+    /** Moderator cleared the account. */
+    reviewed: boolean;
+    mutedUntil?: number;
+    reports?: { by: string; at: number }[];
+  };
   house: HouseState;
   social: SocialState;
   settings: UserSettings;

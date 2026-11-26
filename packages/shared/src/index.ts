@@ -18,3 +18,4 @@ export * from "./palette.js";
 export * from "./housing.js";
 export * from "./season.js";
 export * from "./town.js";
+export * from "./anticheat.js";

@@ -11,8 +11,6 @@ export interface ServerConfig {
   reconnectGraceSec: number;
   /** Seconds both players have to join a reserved battle room. */
   joinTimeoutSec: number;
-  /** Effective answer time below this is counted as suspicious (anti-cheat). */
-  fastAnswerMs: number;
   corsOrigins: string[] | "*";
   /** Max guest accounts created per IP per hour (abuse limit). */
   guestsPerIpPerHour: number;
@@ -28,7 +26,6 @@ export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
     introMs: 1800,
     reconnectGraceSec: 20,
     joinTimeoutSec: 15,
-    fastAnswerMs: 350,
     corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(",") : "*",
     guestsPerIpPerHour: Number(env.GUESTS_PER_IP_PER_HOUR ?? 30),
     ...overrides,

@@ -33,7 +33,7 @@ export class BattleRoom extends Room {
   private session!: BattleSession;
   private clientsBySide: [Client | null, Client | null] = [null, null];
   private latency: [number, number] = [0, 0];
-  private fast: [number, number] = [0, 0];
+  private answerTimes: [number[], number[]] = [[], []];
   private started = false;
   private settled = false;
   private lastMatchStart: [MatchStartMsg | null, MatchStartMsg | null] = [null, null];
@@ -75,7 +75,7 @@ export class BattleRoom extends Room {
       if (side === null || !msg || typeof msg !== "object") return;
       if (this.session.answer(side, Number(msg.round), Number(msg.choice), this.latency[side])) {
         const el = this.session.answerElapsed(side);
-        if (el !== null && el < config.fastAnswerMs) this.fast[side]++;
+        if (el !== null) this.answerTimes[side].push(el);
       }
     });
     this.onMessage(MSG.pong, (client, msg: { t: number }) => {
@@ -180,7 +180,7 @@ export class BattleRoom extends Room {
         userIds: [this.opts.seats[0].userId, this.opts.seats[1].userId],
         botRating: botSeat ? botSeat.rating : null,
         summary,
-        fastAnswers: this.fast,
+        answerTimes: this.answerTimes,
         friendly: !!this.opts.friendly,
       });
       for (const side of [0, 1] as Side[]) if (ends[side]) this.sendTo(side, MSG.battleEnd, ends[side]);

@@ -127,7 +127,8 @@ export class PostgresRepository implements Repository {
   async leaderboard(lang: LearningLang, limit: number, season: number): Promise<LeaderboardRow[]> {
     const { rows } = await this.db.query<{ id: string; name: string; rating: number }>(
       `select u.id, u.name, s.rating from user_lang_stats s join users u on u.id = s.user_id
-        where s.learning_lang = $1 and s.season_games > 0 and u.season = $2 order by s.rating desc, u.id limit $3`,
+        where s.learning_lang = $1 and s.season_games > 0 and u.season = $2
+          and coalesce((u.flags->>'underReview')::boolean, false) = false order by s.rating desc, u.id limit $3`,
       [lang, season, limit],
     );
     return rows.map((r) => ({ userId: r.id, name: r.name, rating: r.rating }));

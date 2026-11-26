@@ -60,6 +60,10 @@ describe.each(impls)("repository contract: %s", (_name, make) => {
     const lb = await repo.leaderboard("en", 10, 5);
     expect(lb.map((r) => r.rating)).toEqual([1300, 1100]); // c has no games this season
     expect(await repo.leaderboard("en", 10, 6)).toEqual([]);
+    const flagged = (await repo.getUser(a.id))!;
+    flagged.flags.underReview = true;
+    await repo.saveUser(flagged);
+    expect((await repo.leaderboard("en", 10, 5)).map((r) => r.rating)).toEqual([1100]); // under review: hidden
     await repo.close();
   });
 });

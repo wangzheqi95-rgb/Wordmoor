@@ -1,5 +1,5 @@
 import {
-  computeReward, ELO, kFactor, levelForXp, updateRating, xpForMatch,
+  assessBattle, computeReward, ELO, kFactor, needsReview, levelForXp, updateRating, xpForMatch,
   type BattleEndMsg, type BattleSummary, type LearningLang, type Side,
 } from "@lingo/shared";
 import { randomUUID } from "node:crypto";
@@ -15,8 +15,8 @@ export interface SettleInput {
   userIds: [string | null, string | null];
   botRating: number | null;
   summary: BattleSummary;
-  /** Answers faster than a human could plausibly read+tap, per side. */
-  fastAnswers: [number, number];
+  /** Effective times of every answer per side (anti-cheat heuristics). */
+  answerTimes: [number[], number[]];
   /** Friendly (invited) match: XP only. */
   friendly?: boolean;
   now?: number;
@@ -75,7 +75,10 @@ async function settleLocked(repo: Repository, inp: SettleInput): Promise<[Battle
     u.daily.earned += reward.coins;
     if (vsBot) u.daily.earnedFromBots += reward.coins;
     if (!vsBot && result === "win" && reward.coins > 0) u.daily.hadHumanWin = true;
-    u.flags.fastAnswers += inp.fastAnswers[side];
+    const verdict = assessBattle(inp.answerTimes[side], s.correct);
+    u.flags.fastAnswers += verdict.fastAnswers;
+    if (verdict.suspicious) u.flags.suspiciousBattles = (u.flags.suspiciousBattles ?? 0) + 1;
+    u.flags.underReview = needsReview(u.flags);
     u.lastSeenAt = now;
     await repo.saveUser(u);
 
