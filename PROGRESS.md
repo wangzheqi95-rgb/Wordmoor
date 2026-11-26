@@ -1,6 +1,6 @@
 # Wordmoor（字原鎮）進度
 
-> 資料夾代號：lingo-duel（暫不改名）。最後更新：2026-11-27 02:46
+> 資料夾代號：lingo-duel（暫不改名）。最後更新：2026-11-27 02:54
 > 遊戲網址改為 http://localhost:5273（5173 已被 BioVerse 佔用，避免開錯專案）
 
 ## 目前階段
@@ -33,20 +33,20 @@ M1–M5 完成並以瀏覽器 E2E 驗證；M3 的 Postgres/Supabase 儲存庫已
 - 真實輸入：E2E 用真的滑鼠點擊選語言、開始測驗，用鍵盤 2 作答
 - 帳號：訪客可連結 Supabase 登入（伺服器驗證 Supabase 的 JWT），換裝置登入拿到同一個帳號；用本機簽的測試 token 在 JSON 與 Postgres 兩種儲存都測過（**沒有連過真的 Supabase**）
 - 程度測驗重做：伺服器 7 天內只接受一次新程度（防止故意降級刷勝），客戶端以伺服器為準
-- 全部（最後一次約 02:45 跑）：`npm run check` 通過（115 個測試）；4 組瀏覽器 E2E 共 45 項檢查全過（offline 16、online 11、shop 8、town 10）
+- 已升級 Colyseus 0.18：斷線自動重連（瀏覽器 E2E 實測：對戰中斷線→自動連回→打完）、斷線不回來 20 秒後判輸（伺服器測試）
+- 全部（最後一次約 03:05 跑）：`npm run check` 通過（116 個測試）；4 組瀏覽器 E2E 共 46 項檢查全過（offline 16、online 12、shop 8、town 10）
 
 ## 尚未驗證 / 已知限制
 - 伺服器預設存在本機 JSON 檔（單一程序）；Postgres 版本已完成並用 PGlite 測過，但**沒有連過真的 Supabase**（需要小黑建專案）
 - 小鎮在線名單、邀請、配對佇列都在單一伺服器記憶體裡，多台伺服器要另外做（見 ARCHITECTURE）
-- 依賴套件安全性：Colyseus 0.16 內含的 nanoid 有 1 個 high 等級通報（只影響自訂長度 0/負數的用法，Colyseus 沒這樣用），升級到 Colyseus 0.18 可解；其餘為 moderate
+- 依賴套件安全性：已升級 Colyseus 0.18，high/critical 已清零；剩 low/moderate（間接依賴）
 - 髒話過濾清單只是示範用的輕微字詞，正式上線前要換成審核過的清單
 - 線上對戰只在本機測過，尚未部署到網路
 - 字庫為 AI 草擬的原創內容，**需要母語者審核**後才能商用
 - 美術為程式產生的暫代圖；正式圖（風格 A：16-bit 粗黑框，戰鬥圖約 64×64，32 色）之後替換
 
 ## 下一步
-1. 升級 Colyseus 0.16 → 0.18（解決 nanoid 通報；0.18 改了斷線/重連的 API，需要移植對戰房重連邏輯，筆記在 docs/ARCHITECTURE.md）
-1-1. 客戶端的 Supabase 登入畫面（等你決定登入方式：Email、Google…）
+1. 客戶端的 Supabase 登入畫面（等你決定登入方式：Email、Google…）
 2. 小黑確認後：接上真的 Supabase、部署測試環境
 3. 正式美術（風格 A）進來後用 `npm run art` 轉檔替換
 4. 字庫請母語者審核（docs/CONTENT_REVIEW.md）
