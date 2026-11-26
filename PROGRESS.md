@@ -3,16 +3,16 @@
 > 資料夾代號：lingo-duel（暫不改名）。最後更新：2026-11-27
 
 ## 目前階段
-M1、M2 完成；M4 商店/房屋、M5 社交小鎮、排行榜/賽季、設定、音效掛點也已完成並以瀏覽器 E2E 驗證。剩 Postgres/Supabase 儲存庫、防作弊強化、PWA 打磨。
+M1–M5 完成並以瀏覽器 E2E 驗證；M3 的 Postgres/Supabase 儲存庫已完成（用 PGlite 跑真的 SQL 測過），只差小黑建立 Supabase 專案；防作弊與 PWA 也已完成。
 
 ## 里程碑
 - [x] M1 專案骨架、共用規則與測試、字庫 schema + 種子資料 + 驗證、client 離線對戰 AI、5 種介面語言（2026-11-27）
 - [x] M2 Colyseus 伺服器、真人配對 + 機器人補位、ELO、訪客帳號 + 本機存檔、金幣獎勵、client 連線（2026-11-27）
 - [x] 美術後處理工具（風格 A）+ 文件（README、ARCHITECTURE、GAME_DESIGN、ART_SPEC）+ Supabase migration 草稿（2026-11-27）
-- [ ] M3 Supabase 帳號與資料庫（介面與 SQL 已有，實作中）、[x] 排行榜與賽季（軟重置）、[~] 防作弊（快答標記、移動速度、聊天限速已做）
+- [x] M3 Postgres/Supabase 儲存庫（REPO=postgres＋DATABASE_URL）、排行榜與賽季（軟重置）、防作弊（快答、速度＋正確率模式、待審帳號不上榜）（2026-11-27）
 - [x] M4 商店、房屋等級、家具格子擺放（2026-11-27）
 - [x] M5 社交小鎮（共用地圖、走動、拜訪房屋、好友、按讚、邀請對戰、聊天泡泡、表情、預設句）（2026-11-27）
-- [~] M6 設定 ✓、音效掛點 ✓、字庫擴充 ✓、完整 E2E ✓、PWA 打磨（進行中）
+- [x] M6 設定、音效掛點、字庫擴充、完整 E2E、PWA（圖示、離線快取：斷網後仍可開遊戲打怪）（2026-11-27）
 
 ## 已驗證（實際跑過）
 - 共用規則單元測試 + 字庫測試：`npm test` 全數通過
@@ -26,24 +26,34 @@ M1、M2 完成；M4 商店/房屋、M5 社交小鎮、排行榜/賽季、設定�
 - 商店/房屋 E2E（`npm run e2e:shop`）：買家具扣金幣、擺放、重疊被伺服器拒絕、伺服器存檔位置正確
 - 小鎮 E2E（`npm run e2e:town`）：兩個瀏覽器（繁中、日文）互相看見、走路同步、聊天過濾（stupid → ******）、預設句依觀看者語言顯示、加好友、邀請友誼賽並雙方進入對戰、拜訪房子按讚
 - 伺服器測試另含：商店併發購買不會超扣、賽季軟重置、聊天被 3 人檢舉自動禁言、封鎖後收不到訊息
-- 全部：`npm run check` 通過（96 個測試）
+- 儲存庫：同一套合約測試同時跑本機 JSON 與 Postgres（PGlite 真 SQL），另有一條 Postgres 上的完整 HTTP 流程
+- PWA：E2E 中先載入一次、切斷網路、重新整理 → 仍進到主選單並能開始離線對戰
+- 手機直式：畫面依手機長寬比滿版（390×844 → 虛擬 540×1169），對戰/小鎮/商店/房子截圖檢查過
+- 真實輸入：E2E 用真的滑鼠點擊選語言、開始測驗，用鍵盤 2 作答
+- 全部：`npm run check` 通過（108 個測試）；4 組瀏覽器 E2E（offline / online / shop / town）全過
 
 ## 尚未驗證 / 已知限制
-- 伺服器資料目前存在本機 JSON 檔（單一程序）；Supabase 版本只有 SQL 草稿與介面，尚未接上
+- 伺服器預設存在本機 JSON 檔（單一程序）；Postgres 版本已完成並用 PGlite 測過，但**沒有連過真的 Supabase**（需要小黑建專案）
+- 小鎮在線名單、邀請、配對佇列都在單一伺服器記憶體裡，多台伺服器要另外做（見 ARCHITECTURE）
+- 依賴套件安全性：Colyseus 0.16 內含的 nanoid 有 1 個 high 等級通報（只影響自訂長度 0/負數的用法，Colyseus 沒這樣用），升級到 Colyseus 0.18 可解；其餘為 moderate
+- 髒話過濾清單只是示範用的輕微字詞，正式上線前要換成審核過的清單
 - 線上對戰只在本機測過，尚未部署到網路
 - 字庫為 AI 草擬的原創內容，**需要母語者審核**後才能商用
 - 美術為程式產生的暫代圖；正式圖（風格 A：16-bit 粗黑框，戰鬥圖約 64×64，32 色）之後替換
 
 ## 下一步
-1. Postgres 儲存庫（用 PGlite 實測 SQL），Supabase 只差連線設定
-2. 防作弊強化（答題模式異常、帳號建立濫用）
-3. PWA 圖示 PNG、離線快取
-4. 小鎮：好友上線通知以外的私訊等（未規劃，待小黑決定）
+1. 升級 Colyseus 0.16 → 0.18（解決 nanoid 通報、跟上官方版本）
+2. 小黑確認後：接上真的 Supabase、部署測試環境
+3. 正式美術（風格 A）進來後用 `npm run art` 轉檔替換
+4. 字庫請母語者審核（docs/CONTENT_REVIEW.md）
 
 ## 怎麼跑
-- `npm install` → `npm run dev`（只開遊戲，離線打怪可玩）→ 瀏覽器開 http://localhost:5173
-- 線上對戰：`npm run dev:all`，兩個分頁分別開 `http://localhost:5173/?profile=a`、`?profile=b`，都按「線上對決」
+- `npm install` → `npm run dev`（同時開伺服器和遊戲）→ 瀏覽器開 http://localhost:5173
+- 線上對戰／小鎮：兩個分頁分別開 `http://localhost:5173/?profile=a`、`?profile=b`，都按「線上對決」
 - 全部檢查：`npm run check`；瀏覽器端到端：`npm run e2e`
 
 ## 需要小黑處理
+- **Supabase**（要上線時）：建立 Supabase 專案，把資料庫連線字串給伺服器（`REPO=postgres DATABASE_URL=... RUN_MIGRATIONS=1`）；帳號由訪客升級為正式登入（Email/Google 等）需要你決定登入方式
+- **部署／網域／商店帳號**：都還沒做，需要你決定平台與帳號
+- **字庫審核**：找母語者看 docs/CONTENT_REVIEW.md 列的項目
 - **GitHub push**：遠端已設定為 github.com/wangzheqi95-rgb/Wordmoor，但這台 Mac 的 Claude Code 權限模式擋下 `git push`（不是 GitHub 登入問題）。請在專案的 Claude Code 設定加入允許 `Bash(git push:*)`，或自己在 lingo-duel 資料夾執行 `git push -u origin main`。

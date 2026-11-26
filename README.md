@@ -16,9 +16,9 @@ Node.js ≥ 20 (tested on 26), npm ≥ 10.
 ## Run
 ```bash
 npm install
-npm run dev            # client only, http://localhost:5173 — offline battles vs monsters work without a server
-npm run dev:server     # game server on :2567 (HTTP + WebSocket)
-npm run dev:all        # both
+npm run dev            # game server (:2567) + client (http://localhost:5173)
+npm run dev:client     # client only — offline battles vs monsters still work without a server
+npm run dev:server     # game server only
 ```
 Two players on one machine: open `http://localhost:5173/?profile=a` and `http://localhost:5173/?profile=b`
 (separate local profiles = separate guest accounts), choose **Online duel** in both within 10 s.
@@ -31,7 +31,8 @@ npm test                 # vitest: rules, content, matchmaking, server integrati
 npm run validate:content # word-bank validator
 npm run build            # production client build -> packages/client/dist
 npm run check            # all of the above
-npm run e2e              # headless Chromium: offline flow + two-browser online battle (needs a Chromium; set CHROMIUM_PATH if not auto-found)
+npm run e2e              # headless Chromium: offline flow (+ offline PWA), two-browser online battle, shop/house, two-browser town
+                         # (needs a Chromium; set CHROMIUM_PATH if not auto-found)
 ```
 
 ## Layout
@@ -40,7 +41,7 @@ packages/shared   rules (battle, ELO, rewards, CEFR, placement, SRS, economy, ch
 packages/content  word-bank schema, original seed data (needs human review), validator
 packages/server   Colyseus rooms (queue, battle, town), HTTP API, repositories (local JSON; Postgres/Supabase)
 packages/client   Vite + Phaser 3 game, PWA
-packages/tools    art post-processing (source PNG -> game-ready sprite)
+packages/tools    art post-processing (source PNG -> game-ready sprite), PWA icon generator
 supabase/         SQL migrations for the hosted DB (not applied yet)
 docs/             ARCHITECTURE, GAME_DESIGN, ART_SPEC
 e2e/              browser end-to-end scripts
