@@ -33,7 +33,7 @@ M1–M5 完成並以瀏覽器 E2E 驗證；M3 的 Postgres/Supabase 儲存庫已
 - 真實輸入：E2E 用真的滑鼠點擊選語言、開始測驗，用鍵盤 2 作答
 - 帳號：訪客可連結 Supabase 登入（伺服器驗證 Supabase 的 JWT），換裝置登入拿到同一個帳號；用本機簽的測試 token 在 JSON 與 Postgres 兩種儲存都測過（**沒有連過真的 Supabase**）
 - 程度測驗重做：伺服器 7 天內只接受一次新程度（防止故意降級刷勝），客戶端以伺服器為準
-- 全部（最後一次 03:0x 跑）：`npm run check` 通過（115 個測試）；4 組瀏覽器 E2E 共 45 項檢查全過（offline 16、online 11、shop 8、town 10）
+- 全部（最後一次約 02:45 跑）：`npm run check` 通過（115 個測試）；4 組瀏覽器 E2E 共 45 項檢查全過（offline 16、online 11、shop 8、town 10）
 
 ## 尚未驗證 / 已知限制
 - 伺服器預設存在本機 JSON 檔（單一程序）；Postgres 版本已完成並用 PGlite 測過，但**沒有連過真的 Supabase**（需要小黑建專案）
