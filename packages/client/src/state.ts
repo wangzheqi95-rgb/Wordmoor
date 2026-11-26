@@ -1,0 +1,48 @@
+import {
+  detectNativeLang, isCefr, isLearningLang, isNativeLang, type Cefr, type LearningLang, type NativeLang, type ReviewItem,
+} from "@lingo/shared";
+
+/** Locally persisted player state (settings + offline progress). */
+export interface LocalState {
+  native: NativeLang;
+  learning: LearningLang | null;
+  /** CEFR band per learning language, set by the placement quiz. */
+  bands: Partial<Record<LearningLang, Cefr>>;
+  review: Partial<Record<LearningLang, ReviewItem[]>>;
+  /** Guest account issued by the server (online play). */
+  account: { userId: string; token: string; name: string } | null;
+}
+
+const KEY = "wordmoor.state.v1";
+
+function defaults(): LocalState {
+  return { native: detectNativeLang(navigator.language), learning: null, bands: {}, review: {}, account: null };
+}
+
+function load(): LocalState {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return defaults();
+    const s = { ...defaults(), ...JSON.parse(raw) } as LocalState;
+    if (!isNativeLang(s.native)) s.native = defaults().native;
+    if (s.learning !== null && !isLearningLang(s.learning)) s.learning = null;
+    for (const [k, v] of Object.entries(s.bands)) if (!isCefr(v)) delete s.bands[k as LearningLang];
+    return s;
+  } catch {
+    return defaults();
+  }
+}
+
+export const state: LocalState = load();
+
+export function save(): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    /* storage unavailable (private mode) - keep in memory */
+  }
+}
+
+export function reviewList(lang: LearningLang): ReviewItem[] {
+  return state.review[lang] ?? [];
+}

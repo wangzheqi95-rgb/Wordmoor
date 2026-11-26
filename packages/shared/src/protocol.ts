@@ -1,6 +1,6 @@
 import type { RoundResult } from "./battle.js";
 import type { PlayerQuestion } from "./quiz.js";
-import type { LearningLang, NativeLang } from "./types.js";
+import type { Cefr, LearningLang, NativeLang } from "./types.js";
 
 /** Messages shared by the offline engine and the network protocol. */
 export interface PlayerCard {
@@ -52,6 +52,7 @@ export interface BattleEndMsg {
   practice: boolean;
   rating?: { before: number; after: number };
   coins?: { earned: number; total: number; capped: boolean };
+  xp?: number;
 }
 
 export interface OpponentStatusMsg {
@@ -84,6 +85,9 @@ export interface ProfileResponse {
   gamesPlayed: number;
   earnedToday: number;
   dailyCap: number;
+  xp: number;
+  level: number;
+  bands: Partial<Record<LearningLang, Cefr>>;
 }
 
 export const MSG = {

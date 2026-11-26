@@ -1,0 +1,58 @@
+import Phaser from "phaser";
+import { recordCorrect, recordMiss, type BattleEndMsg, type PlayerCard } from "@lingo/shared";
+import { t } from "../i18n";
+import { reviewList, save, state } from "../state";
+import { button, panel, text } from "../ui";
+
+export class ResultScene extends Phaser.Scene {
+  constructor() { super("Result"); }
+
+  create(data: { end: BattleEndMsg; mode: "ai" | "online"; opponent: PlayerCard | null }): void {
+    const { end, mode } = data;
+    const W = this.scale.width, H = this.scale.height;
+    const lang = state.learning!;
+
+    // Update the per-user review list (spaced repetition).
+    let items = reviewList(lang);
+    const now = Date.now();
+    for (const id of end.correctIds) items = recordCorrect(items, id, now);
+    for (const m of end.missed) items = recordMiss(items, m.entryId, now);
+    state.review[lang] = items;
+    save();
+
+    const title = end.result === "win" ? t("result.win") : end.result === "loss" ? t("result.loss") : t("result.draw");
+    const color = end.result === "win" ? "#f5b453" : end.result === "loss" ? "#e0703a" : "#a6dcef";
+    text(this, W / 2, 44, title, 40, { origin: 0.5, color, bold: true });
+    let y = 92;
+    if (end.reason === "forfeit" && end.result === "win") { text(this, W / 2, y, t("result.forfeit"), 18, { origin: 0.5 }); y += 30; }
+    if (end.practice) {
+      text(this, W / 2, y, t("result.practice"), 16, { origin: 0.5, color: "#a99bb5" }); y += 30;
+    } else {
+      if (end.coins) {
+        text(this, W / 2, y, t("result.coins", { n: end.coins.earned }) + (end.coins.capped ? `  (${t("result.capped")})` : ""), 20, { origin: 0.5, color: "#f5b453" });
+        y += 30;
+      }
+      if (end.rating) { text(this, W / 2, y, t("result.rating", end.rating), 18, { origin: 0.5 }); y += 30; }
+      if (end.xp) { text(this, W / 2, y, t("result.xp", { n: end.xp }), 16, { origin: 0.5, color: "#c9e07a" }); y += 28; }
+    }
+
+    const listTop = y + 10;
+    const listH = H - listTop - 100;
+    panel(this, 30, listTop, W - 60, listH);
+    text(this, 46, listTop + 10, t("result.missed"), 18, { bold: true });
+    if (end.missed.length === 0) {
+      text(this, W / 2, listTop + listH / 2, t("result.noMissed"), 18, { origin: 0.5, color: "#c9e07a" });
+    } else {
+      const rows = Math.max(1, Math.floor((listH - 50) / 28));
+      end.missed.slice(0, rows).forEach((m, i) => {
+        const yy = listTop + 44 + i * 28;
+        text(this, 46, yy, `${m.lemma}${m.reading ? ` (${m.reading})` : ""}`, 18);
+        text(this, W - 46, yy, m.meaning, 18, { origin: [1, 0], color: "#a6dcef" });
+      });
+      text(this, W - 46, listTop + 12, t("result.addedReview"), 14, { origin: [1, 0], color: "#a99bb5" });
+    }
+    const by = H - 50;
+    button(this, W / 2 - 130, by, 230, 50, t("result.again"), () => this.scene.start("Battle", { mode }), 20);
+    button(this, W / 2 + 130, by, 230, 50, t("result.menu"), () => this.scene.start("Menu"), 20);
+  }
+}

@@ -1,0 +1,303 @@
+import Phaser from "phaser";
+import type { BattleEndMsg, MatchStartMsg, RoundResult, RoundResultMsg, RoundStartMsg } from "@lingo/shared";
+import { UI } from "../art/palette";
+import { BANK } from "../bank";
+import type { BattleDriver, DriverStatus } from "../battle/driver";
+import { LocalDriver } from "../battle/localDriver";
+import { t } from "../i18n";
+import { OnlineDriver } from "../net/onlineDriver";
+import { state } from "../state";
+import { button, drawFrame, fitSprite, isPortrait, panel, text, type Button } from "../ui";
+
+const SPRITE_BOX = 128;
+
+interface Layout {
+  oppInfo: [number, number]; youInfo: [number, number]; infoW: number;
+  oppSprite: [number, number]; youSprite: [number, number];
+  promptY: number; promptH: number;
+  options: { x: number; y: number; w: number; h: number }[];
+}
+
+class HpBar {
+  private g: Phaser.GameObjects.Graphics;
+  private label: Phaser.GameObjects.Text;
+  private shown: number;
+  constructor(private scene: Phaser.Scene, private x: number, private y: number, private w: number, private max: number) {
+    this.g = scene.add.graphics();
+    this.label = text(scene, x + w + 10, y - 3, "", 14, { color: UI.textDim });
+    this.shown = max;
+    this.draw(max);
+  }
+  set(hp: number): void {
+    this.scene.tweens.addCounter({
+      from: this.shown, to: hp, duration: 500, ease: "Quad.easeOut",
+      onUpdate: (tw) => this.draw(tw.getValue() ?? hp),
+    });
+    this.shown = hp;
+  }
+  private draw(hp: number): void {
+    const r = Math.max(0, hp) / this.max;
+    const color = r > 0.5 ? UI.hpHigh : r > 0.2 ? UI.hpMid : UI.hpLow;
+    this.g.clear();
+    this.g.fillStyle(UI.bg, 1).fillRect(this.x - 2, this.y - 2, this.w + 4, 14);
+    this.g.fillStyle(UI.panelLight, 1).fillRect(this.x, this.y, this.w, 10);
+    this.g.fillStyle(color, 1).fillRect(this.x, this.y, Math.round(this.w * r), 10);
+    this.label.setText(`HP ${Math.max(0, Math.round(hp))}/${this.max}`);
+  }
+}
+
+export class BattleScene extends Phaser.Scene {
+  private driver: BattleDriver | null = null;
+  private mode: "ai" | "online" = "ai";
+  private L!: Layout;
+  private overlay: Phaser.GameObjects.Container | null = null;
+  private match: MatchStartMsg | null = null;
+  private youSprite!: Phaser.GameObjects.Image;
+  private oppSprite!: Phaser.GameObjects.Image;
+  private youHp!: HpBar;
+  private oppHp!: HpBar;
+  private oppName!: Phaser.GameObjects.Text;
+  private youName!: Phaser.GameObjects.Text;
+  private roundText!: Phaser.GameObjects.Text;
+  private lemma!: Phaser.GameObjects.Text;
+  private reading!: Phaser.GameObjects.Text;
+  private message!: Phaser.GameObjects.Text;
+  private timerBar!: Phaser.GameObjects.Graphics;
+  private timerTween: Phaser.Tweens.Tween | null = null;
+  private buttons: Button[] = [];
+  private round = 0;
+  private answered = true;
+  private chosen: number | null = null;
+
+  constructor() { super("Battle"); }
+
+  init(data: { mode?: "ai" | "online" }): void {
+    this.mode = data.mode ?? "ai";
+    this.match = null;
+    this.round = 0;
+    this.answered = true;
+    this.chosen = null;
+    this.buttons = [];
+    this.overlay = null;
+  }
+
+  create(): void {
+    this.L = this.layout();
+    this.drawField();
+    this.drawHud();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.driver?.dispose(); this.driver = null; });
+    this.input.keyboard?.on("keydown", (e: KeyboardEvent) => {
+      const n = Number(e.key);
+      if (n >= 1 && n <= 4) this.choose(n - 1);
+    });
+
+    const lang = state.learning!;
+    const band = state.bands[lang] ?? "A1";
+    this.driver = this.mode === "ai"
+      ? new LocalDriver(BANK, lang, state.native, band)
+      : new OnlineDriver(lang, state.native, band);
+    this.driver.start({
+      status: (s) => this.onStatus(s),
+      matchStart: (m) => this.onMatchStart(m),
+      roundStart: (m) => this.onRoundStart(m),
+      roundResult: (m) => this.onRoundResult(m),
+      battleEnd: (m) => this.onBattleEnd(m),
+      opponentStatus: (m) => this.say(t(m.connected ? "battle.oppBack" : "battle.oppLeft"), UI.textDim),
+    });
+  }
+
+  private layout(): Layout {
+    const W = this.scale.width, H = this.scale.height;
+    if (isPortrait(this)) {
+      const ow = W - 40, oh = 64, top = H - 4 * (oh + 14) - 20;
+      return {
+        oppInfo: [20, 20], youInfo: [W - 300, 380], infoW: 280,
+        oppSprite: [W * 0.7, 210], youSprite: [W * 0.28, 400],
+        promptY: 500, promptH: 100,
+        options: [0, 1, 2, 3].map((i) => ({ x: W / 2, y: top + i * (oh + 14) + oh / 2, w: ow, h: oh })),
+      };
+    }
+    const ow = 440, oh = 52;
+    return {
+      oppInfo: [24, 20], youInfo: [W - 324, 200], infoW: 300,
+      oppSprite: [W * 0.72, 118], youSprite: [W * 0.24, 236],
+      promptY: 302, promptH: 82,
+      options: [0, 1, 2, 3].map((i) => ({
+        x: W / 2 + (i % 2 === 0 ? -(ow / 2 + 10) : ow / 2 + 10), y: 432 + Math.floor(i / 2) * (oh + 16), w: ow, h: oh,
+      })),
+    };
+  }
+
+  private drawField(): void {
+    const W = this.scale.width;
+    const groundY = this.L.promptY - 10;
+    const g = this.add.graphics();
+    const bands = [0xa6dcef, 0x9ccfe6, 0x8fc2dd];
+    bands.forEach((c, i) => g.fillStyle(c, 1).fillRect(0, (groundY * i) / 3, W, groundY / 3 + 1));
+    g.fillStyle(0x4f7a3a, 1).fillRect(0, groundY * 0.55, W, groundY * 0.45);
+    g.fillStyle(0x8cb33f, 1).fillRect(0, groundY * 0.55, W, 4);
+    // two dirt clearings for the combatants
+    const [ox, oy] = this.L.oppSprite, [yx, yy] = this.L.youSprite;
+    g.fillStyle(0xd9a878, 1).fillEllipse(ox, oy + 58, 200, 40);
+    g.fillStyle(0xa4714a, 1).fillEllipse(ox, oy + 62, 180, 24);
+    g.fillStyle(0xd9a878, 1).fillEllipse(yx, yy + 58, 220, 44);
+    g.fillStyle(0xa4714a, 1).fillEllipse(yx, yy + 62, 200, 26);
+    // a few pixel trees in the back
+    for (let x = 30; x < W; x += 150) {
+      g.fillStyle(0x3e2a1f, 1).fillRect(x + 10, groundY * 0.55 - 18, 6, 18);
+      g.fillStyle(0x2c4a2e, 1).fillRect(x, groundY * 0.55 - 42, 26, 26);
+    }
+  }
+
+  private drawHud(): void {
+    const W = this.scale.width;
+    const L = this.L;
+    this.oppSprite = this.add.image(L.oppSprite[0], L.oppSprite[1], "mossling").setVisible(false);
+    this.youSprite = this.add.image(L.youSprite[0], L.youSprite[1], "hero").setVisible(false);
+
+    panel(this, L.oppInfo[0], L.oppInfo[1], L.infoW, 58);
+    this.oppName = text(this, L.oppInfo[0] + 12, L.oppInfo[1] + 8, "", 18, { bold: true });
+    this.oppHp = new HpBar(this, L.oppInfo[0] + 12, L.oppInfo[1] + 36, L.infoW - 110, 100);
+
+    panel(this, L.youInfo[0], L.youInfo[1], L.infoW, 58);
+    this.youName = text(this, L.youInfo[0] + 12, L.youInfo[1] + 8, "", 18, { bold: true });
+    this.youHp = new HpBar(this, L.youInfo[0] + 12, L.youInfo[1] + 36, L.infoW - 110, 100);
+
+    panel(this, 20, L.promptY, W - 40, L.promptH);
+    this.roundText = text(this, 32, L.promptY + 6, "", 14, { color: UI.textDim });
+    this.lemma = text(this, W / 2, L.promptY + L.promptH * 0.42, "", 34, { origin: 0.5, bold: true });
+    this.reading = text(this, W / 2, L.promptY + L.promptH * 0.78, "", 16, { origin: 0.5, color: UI.textDim });
+    this.message = text(this, W - 32, L.promptY + 6, "", 16, { origin: [1, 0], color: UI.accentText });
+    this.timerBar = this.add.graphics();
+
+    L.options.forEach((o, i) => {
+      const b = button(this, o.x, o.y, o.w, o.h, "", () => this.choose(i), 20);
+      b.setEnabled(false);
+      this.buttons.push(b);
+    });
+  }
+
+  private onStatus(s: DriverStatus): void {
+    const W = this.scale.width, H = this.scale.height;
+    this.overlay?.destroy();
+    const g = this.add.graphics();
+    g.fillStyle(UI.bg, 0.85).fillRect(0, 0, W, H);
+    drawFrame(g, W / 2 - 220, H / 2 - 90, 440, 180, UI.panel);
+    const msg = s.kind === "connecting" ? t("battle.connecting")
+      : s.kind === "searching" ? `${t("battle.searching")}  ${t("battle.waited", { s: Math.floor(s.waitedMs / 1000) })}`
+      : s.message;
+    const tx = text(this, W / 2, H / 2 - 30, msg, 20, { origin: 0.5, wrap: 400, align: "center" });
+    const b = button(this, W / 2, H / 2 + 45, 200, 44, s.kind === "error" ? t("common.back") : t("battle.cancel"), () => this.scene.start("Menu"), 18);
+    this.overlay = this.add.container(0, 0, [g, tx, b.container]).setDepth(100);
+  }
+
+  private onMatchStart(m: MatchStartMsg): void {
+    this.match = m;
+    this.overlay?.destroy();
+    this.overlay = null;
+    fitSprite(this.oppSprite.setTexture(m.opponent.sprite), SPRITE_BOX).setVisible(true);
+    fitSprite(this.youSprite.setTexture(m.you.sprite), SPRITE_BOX).setVisible(true);
+    this.oppName.setText(`${m.opponent.name}  ${m.opponent.isBot ? "" : `· ${m.opponent.rating}`}`);
+    this.youName.setText(`${m.you.name}${this.mode === "online" ? ` · ${m.you.rating}` : ""}`);
+    this.oppHp = new HpBar(this, this.L.oppInfo[0] + 12, this.L.oppInfo[1] + 36, this.L.infoW - 110, m.maxHp);
+    this.youHp = new HpBar(this, this.L.youInfo[0] + 12, this.L.youInfo[1] + 36, this.L.infoW - 110, m.maxHp);
+    this.lemma.setText("");
+    this.say(m.opponent.isBot ? t("battle.appears", { name: m.opponent.name }) : t("battle.vsPlayer", { name: m.opponent.name }));
+    this.tweens.add({ targets: this.oppSprite, x: { from: this.scale.width + 80, to: this.L.oppSprite[0] }, duration: 600, ease: "Back.easeOut" });
+    this.tweens.add({ targets: this.youSprite, x: { from: -80, to: this.L.youSprite[0] }, duration: 600, ease: "Back.easeOut" });
+  }
+
+  private onRoundStart(m: RoundStartMsg): void {
+    this.round = m.round;
+    this.answered = false;
+    this.chosen = null;
+    this.roundText.setText(t("battle.round", { n: m.round, total: m.totalRounds }));
+    this.lemma.setText(m.question.lemma);
+    this.reading.setText(m.question.reading ?? t("battle.prompt"));
+    this.message.setText("");
+    m.question.options.forEach((o, i) => {
+      const b = this.buttons[i];
+      b.setLabel(`${i + 1}. ${o}`);
+      b.setTint("normal");
+      b.setEnabled(true);
+    });
+    this.startTimer(m.timeLimitMs);
+  }
+
+  private startTimer(ms: number): void {
+    const W = this.scale.width, y = this.L.promptY + this.L.promptH - 6;
+    this.timerTween?.stop();
+    this.timerTween = this.tweens.addCounter({
+      from: 1, to: 0, duration: ms,
+      onUpdate: (tw) => {
+        const v = tw.getValue() ?? 0;
+        this.timerBar.clear();
+        this.timerBar.fillStyle(v > 0.3 ? UI.accent : UI.bad, 1).fillRect(24, y, (W - 48) * v, 4);
+      },
+    });
+  }
+
+  private choose(i: number): void {
+    if (this.answered || !this.match) return;
+    this.answered = true;
+    this.chosen = i;
+    this.buttons.forEach((b, j) => { if (j !== i) b.setEnabled(false); });
+    this.buttons[i].setTint("selected");
+    this.driver?.answer(this.round, i);
+  }
+
+  private onRoundResult(m: RoundResultMsg): void {
+    this.answered = true;
+    this.timerTween?.stop();
+    this.timerBar.clear();
+    this.buttons.forEach((b) => b.setEnabled(false));
+    this.buttons[m.correctIndex].setTint("good");
+    this.buttons[m.correctIndex].setEnabled(true);
+    if (m.yourChoice !== null && m.yourChoice !== m.correctIndex) {
+      this.buttons[m.yourChoice].setTint("bad");
+      this.buttons[m.yourChoice].setEnabled(true);
+    }
+    const line = this.outcomeLine(m.you);
+    this.say(line.text, line.color);
+    // You attack first, then the opponent.
+    this.attack(this.youSprite, this.oppSprite, m.you.damageDealt, () => this.oppHp.set(m.hp.opponent), 0);
+    this.attack(this.oppSprite, this.youSprite, m.opponent.damageDealt, () => this.youHp.set(m.hp.you), 650);
+    if (m.you.selfDamage) this.time.delayedCall(650, () => this.youHp.set(m.hp.you));
+    if (m.opponent.selfDamage) this.time.delayedCall(300, () => this.oppHp.set(m.hp.opponent));
+  }
+
+  private outcomeLine(r: RoundResult): { text: string; color: string } {
+    if (r.outcome === "correct") {
+      const combo = r.combo > 1 ? `  ${t("battle.combo", { n: r.combo })}` : "";
+      return { text: `${t("battle.correct")} ${t("battle.damage", { n: r.damageDealt })}${combo}`, color: UI.goodText };
+    }
+    return { text: t(r.outcome === "wrong" ? "battle.wrong" : "battle.timeout"), color: UI.badText };
+  }
+
+  private attack(from: Phaser.GameObjects.Image, to: Phaser.GameObjects.Image, dmg: number, after: () => void, delay: number): void {
+    if (dmg <= 0) return;
+    const dx = (to.x - from.x) * 0.25, dy = (to.y - from.y) * 0.25;
+    this.tweens.add({
+      targets: from, x: from.x + dx, y: from.y + dy, duration: 140, yoyo: true, delay, ease: "Quad.easeOut",
+      onYoyo: () => {
+        after();
+        this.tweens.add({ targets: to, alpha: 0.2, duration: 70, yoyo: true, repeat: 2 });
+        const n = text(this, to.x, to.y - 60, `-${dmg}`, 26, { origin: 0.5, color: "#e0703a", bold: true }).setDepth(50);
+        this.tweens.add({ targets: n, y: n.y - 40, alpha: 0, duration: 900, onComplete: () => n.destroy() });
+      },
+    });
+  }
+
+  private say(s: string, color: string = UI.accentText): void {
+    this.message.setText(s).setColor(color);
+  }
+
+  private onBattleEnd(m: BattleEndMsg): void {
+    this.timerTween?.stop();
+    const loser = m.result === "win" ? this.oppSprite : m.result === "loss" ? this.youSprite : null;
+    if (loser) this.tweens.add({ targets: loser, alpha: 0, y: loser.y + 20, duration: 600 });
+    this.time.delayedCall(1100, () =>
+      this.scene.start("Result", { end: m, mode: this.mode, opponent: this.match?.opponent ?? null }),
+    );
+  }
+}

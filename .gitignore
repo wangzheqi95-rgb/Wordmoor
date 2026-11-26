@@ -11,3 +11,4 @@ coverage/
 *.sqlite
 *.sqlite3
 packages/server/.data/
+e2e-output/

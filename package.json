@@ -3,8 +3,15 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": ["packages/shared", "packages/content", "packages/server", "packages/client"],
-  "engines": { "node": ">=20" },
+  "workspaces": [
+    "packages/shared",
+    "packages/content",
+    "packages/server",
+    "packages/client"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "npm run dev -w @lingo/client",
     "dev:server": "npm run dev -w @lingo/server",
@@ -17,10 +24,11 @@
     "check": "npm run typecheck && npm run validate:content && npm test && npm run build"
   },
   "devDependencies": {
+    "@types/node": "^22.10.0",
     "concurrently": "^9.2.0",
+    "playwright-core": "^1.65.1",
     "tsx": "^4.20.0",
     "typescript": "~5.9.3",
-    "vitest": "^3.2.4",
-    "@types/node": "^22.10.0"
+    "vitest": "^3.2.4"
   }
 }

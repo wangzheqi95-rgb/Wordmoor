@@ -1,0 +1,76 @@
+import {
+  BattleSession, botProfileFor, createRng, MSG, reviewWeights, type BattleEndMsg, type Cefr, type LearningLang,
+  type NativeLang, type WordEntry,
+} from "@lingo/shared";
+import { MONSTERS } from "../art/sprites";
+import { t } from "../i18n";
+import type { BattleDriver, BattleHandlers } from "./driver";
+import { reviewList } from "../state";
+
+const BAND_RATING: Record<Cefr, number> = { A1: 1000, A2: 1150, B1: 1300, B2: 1450, C1: 1600, C2: 1750 };
+
+/** Fully offline battle vs a monster, using the same BattleSession as the server. */
+export class LocalDriver implements BattleDriver {
+  private session: BattleSession | null = null;
+
+  constructor(
+    private bank: readonly WordEntry[],
+    private learning: LearningLang,
+    private native: NativeLang,
+    private band: Cefr,
+  ) {}
+
+  start(h: BattleHandlers): void {
+    const rng = createRng((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
+    const monster = MONSTERS[Math.floor(rng() * MONSTERS.length)];
+    const rating = BAND_RATING[this.band];
+    const bot = botProfileFor(rating);
+    const timers = new Map<unknown, ReturnType<typeof setTimeout>>();
+    let id = 0;
+    const session = new BattleSession(
+      {
+        bank: this.bank,
+        rng,
+        now: () => performance.now(),
+        setTimer: (fn, ms) => { const k = ++id; timers.set(k, setTimeout(() => { timers.delete(k); fn(); }, ms)); return k; },
+        clearTimer: (k) => { const tm = timers.get(k); if (tm) clearTimeout(tm); timers.delete(k); },
+        send: (side, type, payload) => {
+          if (side !== 0) return;
+          if (type === MSG.matchStart) h.matchStart(payload as never);
+          else if (type === MSG.roundStart) h.roundStart(payload as never);
+          else if (type === MSG.roundResult) h.roundResult(payload as never);
+        },
+      },
+      {
+        learning: this.learning,
+        levels: [this.band],
+        participants: [
+          { native: this.native, card: { name: t("hero.you"), rating, isBot: false, sprite: "hero" }, reviewWeights: reviewWeights(reviewList(this.learning), Date.now()) },
+          { native: this.native, card: { name: t(monster.nameKey), rating: bot.rating, isBot: true, sprite: monster.sprite }, bot },
+        ],
+      },
+    );
+    session.onFinish = (s) => {
+      const w = s.state.winner;
+      const msg: BattleEndMsg = {
+        result: w === "draw" ? "draw" : w === 0 ? "win" : "loss",
+        reason: s.reason,
+        missed: s.sides[0].missed,
+        correctIds: s.sides[0].correctIds,
+        practice: true,
+      };
+      setTimeout(() => h.battleEnd(msg), 1200);
+    };
+    this.session = session;
+    session.start();
+  }
+
+  answer(round: number, choice: number): void {
+    this.session?.answer(0, round, choice);
+  }
+
+  dispose(): void {
+    this.session?.dispose();
+    this.session = null;
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "note": "Set \"provided\": true after placing the PNG at \"file\" (relative to /assets/). Missing or unprovided entries use generated placeholder art. See docs/ART_SPEC.md.",
+  "entries": [
+    { "key": "hero", "kind": "battle", "file": "sprites/battle/hero.png", "provided": false, "frameWidth": 64, "frameHeight": 64 },
+    { "key": "rival", "kind": "battle", "file": "sprites/battle/rival.png", "provided": false, "frameWidth": 64, "frameHeight": 64 },
+    { "key": "mossling", "kind": "battle", "file": "sprites/battle/mossling.png", "provided": false, "frameWidth": 64, "frameHeight": 64 },
+    { "key": "lanternWisp", "kind": "battle", "file": "sprites/battle/lantern-wisp.png", "provided": false, "frameWidth": 64, "frameHeight": 64 },
+    { "key": "thornBoar", "kind": "battle", "file": "sprites/battle/thorn-boar.png", "provided": false, "frameWidth": 64, "frameHeight": 64 },
+    { "key": "hero_town", "kind": "town", "file": "sprites/town/hero.png", "provided": false, "frameWidth": 32, "frameHeight": 32 },
+    { "key": "tile_grass", "kind": "tile", "file": "tiles/grass.png", "provided": false, "frameWidth": 16, "frameHeight": 16 },
+    { "key": "tile_floor", "kind": "tile", "file": "tiles/wood-floor.png", "provided": false, "frameWidth": 16, "frameHeight": 16 },
+    { "key": "tile_wall", "kind": "tile", "file": "tiles/stone-wall.png", "provided": false, "frameWidth": 16, "frameHeight": 16 },
+    { "key": "furn_straw_bed", "kind": "furniture", "file": "furniture/straw-bed.png", "provided": false, "frameWidth": 32, "frameHeight": 16 },
+    { "key": "furn_plank_table", "kind": "furniture", "file": "furniture/plank-table.png", "provided": false, "frameWidth": 32, "frameHeight": 16 },
+    { "key": "furn_stool", "kind": "furniture", "file": "furniture/stool.png", "provided": false, "frameWidth": 16, "frameHeight": 16 },
+    { "key": "furn_potted_fern", "kind": "furniture", "file": "furniture/potted-fern.png", "provided": false, "frameWidth": 16, "frameHeight": 16 }
+  ]
+}

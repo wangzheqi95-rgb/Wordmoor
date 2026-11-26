@@ -1,0 +1,44 @@
+import Phaser from "phaser";
+import { BootScene } from "./scenes/BootScene";
+import { LanguageScene } from "./scenes/LanguageScene";
+import { PlacementScene } from "./scenes/PlacementScene";
+import { MenuScene } from "./scenes/MenuScene";
+import { BattleScene } from "./scenes/BattleScene";
+import { ResultScene } from "./scenes/ResultScene";
+import { ReviewScene } from "./scenes/ReviewScene";
+import { RoomScene } from "./scenes/RoomScene";
+
+// Pick a landscape or portrait virtual resolution once, from the device shape.
+const portrait = window.innerHeight > window.innerWidth * 1.1;
+const width = portrait ? 540 : 960;
+const height = portrait ? 960 : 540;
+
+const game = new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: "game",
+  width,
+  height,
+  backgroundColor: "#1a1423",
+  pixelArt: true,
+  roundPixels: true,
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  scene: [BootScene, LanguageScene, PlacementScene, MenuScene, BattleScene, ResultScene, ReviewScene, RoomScene],
+});
+
+// Expose for automated browser tests / debugging.
+(window as unknown as { __game: Phaser.Game }).__game = game;
+
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}
+
+// If the device rotates to the other orientation, reload into the matching layout.
+let lastPortrait = portrait;
+window.addEventListener("resize", () => {
+  const p = window.innerHeight > window.innerWidth * 1.1;
+  if (p !== lastPortrait) {
+    lastPortrait = p;
+    const active = game.scene.getScenes(true)[0]?.scene.key;
+    if (active !== "Battle") location.reload();
+  }
+});
