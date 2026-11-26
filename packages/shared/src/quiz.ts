@@ -82,8 +82,8 @@ export function pickDistractors(
 }
 
 export interface PromptPickOptions {
-  /** Target level; prompts are drawn from +-1 level when possible. */
-  level: Cefr;
+  /** Allowed levels (e.g. the overlap of both players' bands). Falls back to any level if none usable. */
+  levels: readonly Cefr[];
   /** Entry ids already used in this battle. */
   exclude?: ReadonlySet<string>;
   /** Extra weight per entry id (e.g. spaced-repetition review items). Default weight 1. */
@@ -99,8 +99,13 @@ export function pickPrompt(
 ): WordEntry {
   const usable = bank.filter((e) => e.lang === lang && hasTranslations(e, natives) && !opts.exclude?.has(e.id));
   if (usable.length === 0) throw new Error(`No usable entries for ${lang}`);
-  const near = new Set(cefrNeighbourhood(opts.level, 1));
-  const nearPool = usable.filter((e) => near.has(e.cefr));
+  const allowed = new Set(opts.levels);
+  let nearPool = usable.filter((e) => allowed.has(e.cefr));
+  if (nearPool.length < 4) {
+    // Small banks: widen to neighbouring levels before falling back to everything.
+    const widened = new Set(opts.levels.flatMap((l) => cefrNeighbourhood(l, 1)));
+    nearPool = usable.filter((e) => widened.has(e.cefr));
+  }
   const pool = nearPool.length > 0 ? nearPool : usable;
   return weightedPick(rng, pool, (e) => opts.weights?.get(e.id) ?? 1);
 }

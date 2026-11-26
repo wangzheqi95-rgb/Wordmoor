@@ -65,10 +65,10 @@ describe("buildQuestion", () => {
   it("pickPrompt honours exclusions and weights", () => {
     const rng = createRng(1);
     const exclude = new Set(bank.slice(1).map((e) => e.id));
-    expect(pickPrompt(bank, "es", ["en"], rng, { level: "A1", exclude }).lemma).toBe("gato");
+    expect(pickPrompt(bank, "es", ["en"], rng, { levels: ["A1"], exclude }).lemma).toBe("gato");
     const weights = new Map([["es:agua:noun", 1000]]);
     let hits = 0;
-    for (let i = 0; i < 100; i++) if (pickPrompt(bank, "es", ["en"], rng, { level: "A1", weights }).lemma === "agua") hits++;
+    for (let i = 0; i < 100; i++) if (pickPrompt(bank, "es", ["en"], rng, { levels: ["A1"], weights }).lemma === "agua") hits++;
     expect(hits).toBeGreaterThan(90);
   });
 });

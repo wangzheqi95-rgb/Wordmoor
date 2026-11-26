@@ -23,3 +23,15 @@ export function cefrForRating(rating: number): Cefr {
   const idx = Math.max(0, Math.min(CEFR_LEVELS.length - 1, Math.floor((rating - 1000) / 150)));
   return CEFR_LEVELS[idx];
 }
+
+/** Matchmaking gate: players may meet only at the same or an adjacent CEFR band. */
+export function cefrCompatible(a: Cefr, b: Cefr): boolean {
+  return cefrDistance(a, b) <= 1;
+}
+
+/** Levels questions are drawn from for two matched players: the overlap of their bands. */
+export function questionLevels(a: Cefr, b: Cefr): Cefr[] {
+  if (a === b) return [a];
+  if (!cefrCompatible(a, b)) throw new Error(`Incompatible CEFR bands ${a}/${b}`);
+  return cefrIndex(a) < cefrIndex(b) ? [a, b] : [b, a];
+}

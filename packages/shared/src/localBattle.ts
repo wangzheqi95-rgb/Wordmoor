@@ -35,7 +35,8 @@ export interface SessionDeps {
 
 export interface SessionOptions {
   learning: LearningLang;
-  level: Cefr;
+  /** CEFR levels questions are drawn from (see questionLevels). */
+  levels: Cefr[];
   participants: [SessionParticipant, SessionParticipant];
   config?: BattleConfig;
   /** Delay before round 1 (intro animation). */
@@ -140,7 +141,7 @@ export class BattleSession {
     const weights = new Map<string, number>();
     for (const p of [a, b]) for (const [id, w] of p.reviewWeights ?? []) weights.set(id, Math.max(weights.get(id) ?? 1, w));
     const prompt = pickPrompt(this.deps.bank, this.opts.learning, natives, this.deps.rng, {
-      level: this.opts.level, exclude: this.used, weights,
+      levels: this.opts.levels, exclude: this.used, weights,
     });
     this.used.add(prompt.id);
     const q = buildQuestion(this.deps.bank, prompt, natives, this.deps.rng);

@@ -4,7 +4,7 @@ export const ELO = {
   kNew: 40,
   kNormal: 24,
   /** Games played before a player uses kNormal. */
-  provisionalGames: 20,
+  provisionalGames: 10,
   /** Bot games move rating with this K (small, and never above kNormal / 3). */
   kBot: 8,
   floor: 100,

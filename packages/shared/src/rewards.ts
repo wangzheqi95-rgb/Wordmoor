@@ -3,16 +3,19 @@
  * with these pure functions; the client only displays the result.
  */
 export const ECONOMY = {
-  winCoins: 30,
-  drawCoins: 15,
-  lossCoins: 8,
-  perCorrectCoin: 1,
+  winCoins: 50,
+  drawCoins: 25,
+  lossCoins: 15,
+  /** Kept at 0 so payouts match the design doc; tune later. */
+  perCorrectCoin: 0,
   /** Bot matches pay this fraction. */
   botMultiplier: 0.5,
-  /** Max coins earned from battles per UTC day. */
-  dailyCap: 400,
+  /** Max coins earned from BOT battles per UTC day. */
+  botDailyCap: 150,
+  /** Max coins earned from all battles per UTC day (includes bonuses). */
+  dailyCap: 800,
   /** Bonus for the first human-opponent win each day. */
-  firstWinBonus: 20,
+  firstWinBonus: 100,
   /** A player must answer (not time out) at least this many rounds to earn anything. */
   minAnsweredRounds: 3,
   /** Same opponent more than this many times in 24h pays reduced coins and no rating. */
@@ -20,7 +23,7 @@ export const ECONOMY = {
   repeatOpponentMultiplier: 0.2,
   /** If the opponent forfeits before this many rounds, the winner gets the loss payout only. */
   earlyForfeitRounds: 3,
-};
+}
 
 export type MatchResult = "win" | "loss" | "draw";
 
@@ -32,8 +35,10 @@ export interface RewardInput {
   answeredRounds: number;
   roundsPlayed: number;
   opponentForfeited: boolean;
-  /** Coins already earned today (UTC). */
+  /** Coins already earned today (UTC), all sources. */
   earnedToday: number;
+  /** Coins already earned today from bot matches. */
+  earnedTodayFromBots: number;
   /** Previous matches vs the same human opponent in the last 24h. */
   recentMatchesVsOpponent: number;
   /** Has the player already had a human win today? */
@@ -73,7 +78,8 @@ export function computeReward(i: RewardInput): RewardOutput {
     notes.push("repeat-opponent");
   }
   coins = Math.floor(coins);
-  const room = Math.max(0, ECONOMY.dailyCap - i.earnedToday);
+  let room = Math.max(0, ECONOMY.dailyCap - i.earnedToday);
+  if (i.vsBot) room = Math.min(room, Math.max(0, ECONOMY.botDailyCap - i.earnedTodayFromBots));
   const capped = coins > room;
   if (capped) notes.push("daily-cap");
   return { coins: Math.min(coins, room), capped, rated, notes };

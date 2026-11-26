@@ -18,6 +18,7 @@ describe("elo", () => {
   it("K factor: provisional, normal and bot", () => {
     expect(kFactor(0, false)).toBe(ELO.kNew);
     expect(kFactor(50, false)).toBe(ELO.kNormal);
+    expect(ELO.provisionalGames).toBe(10);
     expect(kFactor(0, true)).toBe(ELO.kBot);
   });
   it("respects the rating floor", () => {
@@ -28,18 +29,28 @@ describe("elo", () => {
 describe("rewards / anti-farming", () => {
   const base = {
     result: "win" as const, vsBot: false, correct: 8, answeredRounds: 9, roundsPlayed: 10,
-    opponentForfeited: false, earnedToday: 0, recentMatchesVsOpponent: 0, hadWinToday: true,
+    opponentForfeited: false, earnedToday: 0, earnedTodayFromBots: 0, recentMatchesVsOpponent: 0, hadWinToday: true,
   };
   it("human win pays win coins + per-correct", () => {
-    expect(computeReward(base).coins).toBe(ECONOMY.winCoins + 8);
+    expect(computeReward(base).coins).toBe(ECONOMY.winCoins + 8 * ECONOMY.perCorrectCoin);
   });
   it("first win of the day bonus", () => {
-    expect(computeReward({ ...base, hadWinToday: false }).coins).toBe(ECONOMY.winCoins + 8 + ECONOMY.firstWinBonus);
+    expect(computeReward({ ...base, hadWinToday: false }).coins).toBe(ECONOMY.winCoins + 8 * ECONOMY.perCorrectCoin + ECONOMY.firstWinBonus);
   });
   it("bot matches pay less and are unrated", () => {
     const r = computeReward({ ...base, vsBot: true });
-    expect(r.coins).toBe(Math.floor((ECONOMY.winCoins + 8) * ECONOMY.botMultiplier));
+    expect(r.coins).toBe(Math.floor((ECONOMY.winCoins + 8 * ECONOMY.perCorrectCoin) * ECONOMY.botMultiplier));
     expect(r.rated).toBe(false);
+  });
+  it("bot earnings have their own daily cap", () => {
+    const r = computeReward({ ...base, vsBot: true, earnedTodayFromBots: ECONOMY.botDailyCap - 3 });
+    expect(r.coins).toBe(3);
+    expect(r.capped).toBe(true);
+  });
+  it("owner economy numbers", () => {
+    expect(computeReward(base).coins).toBe(50);
+    expect(computeReward({ ...base, result: "loss" }).coins).toBe(15);
+    expect(computeReward({ ...base, hadWinToday: false }).coins).toBe(150);
   });
   it("idle players earn nothing", () => {
     expect(computeReward({ ...base, answeredRounds: 1 }).coins).toBe(0);
@@ -57,7 +68,7 @@ describe("rewards / anti-farming", () => {
   });
   it("early forfeit win pays only the loss payout", () => {
     const r = computeReward({ ...base, opponentForfeited: true, roundsPlayed: 1, answeredRounds: 3 });
-    expect(r.coins).toBe(ECONOMY.lossCoins + 8);
+    expect(r.coins).toBe(ECONOMY.lossCoins + 8 * ECONOMY.perCorrectCoin);
   });
 });
 
