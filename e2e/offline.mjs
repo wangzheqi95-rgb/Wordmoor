@@ -67,6 +67,15 @@ try {
   await page.evaluate(() => window.__game.scene.getScene("Result").scene.start("Review"));
   await waitScene(page, "Review");
   await page.screenshot({ path: `${outDir}/5-review.png` });
+  if (review.length > 0) {
+    await clickText(page, "練習這些單字");
+    await page.waitForFunction(() => window.__game.scene.isActive("Battle") && window.__game.scene.getScene("Battle").round >= 1, null, { timeout: 10000 });
+    const lemma = await page.evaluate(() => window.__game.scene.getScene("Battle").lemma.text);
+    const reviewLemmas = review.map((r) => r.entryId.split(":")[1]);
+    assert(reviewLemmas.includes(lemma), `review drill asks a review-list word first (${lemma})`);
+    await page.evaluate(() => window.__game.scene.getScene("Battle").scene.start("Review"));
+    await waitScene(page, "Review");
+  }
   await page.evaluate(() => window.__game.scene.getScene("Review").scene.start("House"));
   await waitScene(page, "House");
   await page.waitForTimeout(300);
