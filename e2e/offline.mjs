@@ -67,10 +67,25 @@ try {
   await page.evaluate(() => window.__game.scene.getScene("Result").scene.start("Review"));
   await waitScene(page, "Review");
   await page.screenshot({ path: `${outDir}/5-review.png` });
-  await page.evaluate(() => window.__game.scene.getScene("Review").scene.start("Room"));
-  await waitScene(page, "Room");
+  await page.evaluate(() => window.__game.scene.getScene("Review").scene.start("House"));
+  await waitScene(page, "House");
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${outDir}/6-room.png` });
+
+  // PWA: service worker precaches the game; with the network cut, a reload still boots into the menu.
+  await page.goto(`http://localhost:${PORT}/`);
+  await page.waitForFunction(() => navigator.serviceWorker?.controller || navigator.serviceWorker?.ready.then(() => true), null, { timeout: 15000 });
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); // first controlled load
+  await waitScene(page, "Menu", 20000);
+  await ctx.setOffline(true);
+  await page.reload();
+  await waitScene(page, "Menu", 20000);
+  assert(true, "game boots from the service-worker cache while offline");
+  await page.evaluate(() => window.__game.scene.getScene("Menu").scene.start("Battle", { mode: "ai" }));
+  await page.waitForFunction(() => window.__game.scene.getScene("Battle").round >= 1, null, { timeout: 10000 });
+  assert(true, "offline battle starts with the network disconnected");
+  await ctx.setOffline(false);
 
   // Portrait / mobile layout smoke test
   const mobile = await browser.newContext({ locale: "es-ES", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
