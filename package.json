@@ -23,11 +23,12 @@
     "typecheck": "tsc -p packages/shared && tsc -p packages/content && tsc -p packages/server && tsc -p packages/client && tsc -p packages/tools",
     "validate:content": "npm run validate -w @lingo/content",
     "check": "npm run typecheck && npm run validate:content && npm test && npm run build",
-    "e2e": "npm run build && node e2e/offline.mjs && node e2e/online.mjs && tsx e2e/shop.mjs",
+    "e2e": "npm run build && node e2e/offline.mjs && node e2e/online.mjs && tsx e2e/shop.mjs && tsx e2e/town.mjs",
     "e2e:offline": "npm run build && node e2e/offline.mjs",
     "e2e:online": "node e2e/online.mjs",
     "art": "tsx packages/tools/src/cli.ts",
-    "e2e:shop": "tsx e2e/shop.mjs"
+    "e2e:shop": "tsx e2e/shop.mjs",
+    "e2e:town": "tsx e2e/town.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

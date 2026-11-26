@@ -16,7 +16,8 @@ export class OnlineDriver implements BattleDriver {
   private disposed = false;
   private ended = false;
 
-  constructor(private learning: LearningLang, private native: NativeLang, private band: Cefr) {}
+  /** With `reservation`, skip matchmaking and join that (server-reserved) battle directly. */
+  constructor(private learning: LearningLang, private native: NativeLang, private band: Cefr, private reservation?: unknown) {}
 
   start(h: BattleHandlers): void {
     h.status({ kind: "connecting" });
@@ -27,6 +28,13 @@ export class OnlineDriver implements BattleDriver {
   }
 
   private async run(h: BattleHandlers): Promise<void> {
+    if (this.reservation) {
+      const battle = await this.client.consumeSeatReservation(this.reservation as never);
+      this.battle = battle;
+      if (this.disposed) { void battle.leave(); return; }
+      this.wire(battle, h);
+      return;
+    }
     const account = await ensureAccount(this.native);
     if (this.disposed) return;
     const queue = await this.client.joinOrCreate("queue", {

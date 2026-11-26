@@ -105,3 +105,7 @@ export async function saveServerSettings(s: { chatFreeText: boolean }): Promise<
   if (!state.account) return;
   await post("/api/settings", s);
 }
+
+export async function likeHouse(userId: string): Promise<{ likes?: number; error?: string }> {
+  return post<{ likes?: number }>(`/api/house/${encodeURIComponent(userId)}/like`, {});
+}

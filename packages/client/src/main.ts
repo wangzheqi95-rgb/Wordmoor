@@ -10,6 +10,7 @@ import { HouseScene } from "./scenes/HouseScene";
 import { ShopScene } from "./scenes/ShopScene";
 import { LeaderboardScene } from "./scenes/LeaderboardScene";
 import { SettingsScene } from "./scenes/SettingsScene";
+import { TownScene } from "./scenes/TownScene";
 
 // Pick a landscape or portrait virtual resolution once, from the device shape.
 const portrait = window.innerHeight > window.innerWidth * 1.1;
@@ -25,7 +26,7 @@ const game = new Phaser.Game({
   pixelArt: true,
   roundPixels: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, LanguageScene, PlacementScene, MenuScene, BattleScene, ResultScene, ReviewScene, HouseScene, ShopScene, LeaderboardScene, SettingsScene],
+  scene: [BootScene, LanguageScene, PlacementScene, MenuScene, BattleScene, ResultScene, ReviewScene, HouseScene, ShopScene, LeaderboardScene, SettingsScene, TownScene],
 });
 
 // Expose for automated browser tests / debugging.
@@ -42,6 +43,6 @@ window.addEventListener("resize", () => {
   if (p !== lastPortrait) {
     lastPortrait = p;
     const active = game.scene.getScenes(true)[0]?.scene.key;
-    if (active !== "Battle") location.reload();
+    if (active !== "Battle" && active !== "Town") location.reload();
   }
 });

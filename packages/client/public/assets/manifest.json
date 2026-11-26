@@ -177,6 +177,70 @@
       "provided": false,
       "frameWidth": 16,
       "frameHeight": 16
+    },
+    {
+      "key": "tile_path",
+      "kind": "tile",
+      "file": "tiles/path.png",
+      "provided": false,
+      "frameWidth": 16,
+      "frameHeight": 16
+    },
+    {
+      "key": "tile_water",
+      "kind": "tile",
+      "file": "tiles/water.png",
+      "provided": false,
+      "frameWidth": 16,
+      "frameHeight": 16
+    },
+    {
+      "key": "tile_tree",
+      "kind": "tile",
+      "file": "tiles/tree.png",
+      "provided": false,
+      "frameWidth": 16,
+      "frameHeight": 16
+    },
+    {
+      "key": "tile_cottage",
+      "kind": "tile",
+      "file": "tiles/cottage-wall.png",
+      "provided": false,
+      "frameWidth": 16,
+      "frameHeight": 16
+    },
+    {
+      "key": "tile_door",
+      "kind": "tile",
+      "file": "tiles/door.png",
+      "provided": false,
+      "frameWidth": 16,
+      "frameHeight": 16
+    },
+    {
+      "key": "tile_fountain",
+      "kind": "tile",
+      "file": "tiles/fountain.png",
+      "provided": false,
+      "frameWidth": 16,
+      "frameHeight": 16
+    },
+    {
+      "key": "tile_board",
+      "kind": "tile",
+      "file": "tiles/notice-board.png",
+      "provided": false,
+      "frameWidth": 16,
+      "frameHeight": 16
+    },
+    {
+      "key": "tile_flowers",
+      "kind": "tile",
+      "file": "tiles/flowers.png",
+      "provided": false,
+      "frameWidth": 16,
+      "frameHeight": 16
     }
   ],
   "sounds": {

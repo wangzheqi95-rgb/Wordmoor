@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { itemById, tierOf, newHouse, sellBackPrice, type HouseState, type I18nKey, type OwnedItem } from "@lingo/shared";
 import { t } from "../i18n";
-import { ensureAccount, fetchHouse, fetchProfile, shopApi } from "../net/api";
+import { ensureAccount, fetchHouse, fetchProfile, likeHouse, shopApi } from "../net/api";
 import { sound } from "../sound";
 import { state } from "../state";
 import { button, isPortrait, panel, text } from "../ui";
@@ -90,7 +90,9 @@ export class HouseScene extends Phaser.Scene {
     const pw = portrait ? W - 48 : W - px - 24, ph = portrait ? H - py - 80 : H - py - 80;
     panel(this, px, py, pw, ph);
     if (this.edit) this.drawEditPanel(px, py, pw, ph);
-    else if (!this.visiting) {
+    else if (this.visiting) {
+      if (this.online) button(this, px + pw / 2, py + 40, pw - 40, 42, t("town.like"), () => void this.like(), 18);
+    } else {
       text(this, px + 12, py + 12, t("room.soon"), 14, { wrap: pw - 24, color: "#a99bb5" });
       if (this.online) {
         button(this, px + pw / 2, py + 90, pw - 40, 42, t("house.edit"), () => { this.edit = true; this.draw(); }, 18);
@@ -126,6 +128,16 @@ export class HouseScene extends Phaser.Scene {
       if (this.selected?.uid === it.uid) b.setTint("selected");
       y += 36;
     });
+  }
+
+  private async like(): Promise<void> {
+    if (!this.visiting) return;
+    try { await ensureAccount(state.native); } catch { /* offline */ }
+    const r = await likeHouse(this.visiting);
+    if (typeof r.likes === "number") this.likes = r.likes;
+    this.toast = r.error && r.error !== "already-liked" ? t("error.generic") : t("town.liked");
+    if (!r.error) sound.play("coin");
+    this.draw();
   }
 
   private async tapCell(x: number, y: number): Promise<void> {

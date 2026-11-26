@@ -49,7 +49,8 @@ class HpBar {
 
 export class BattleScene extends Phaser.Scene {
   private driver: BattleDriver | null = null;
-  private mode: "ai" | "online" = "ai";
+  private mode: "ai" | "online" | "friendly" = "ai";
+  private reservation: unknown = null;
   private L!: Layout;
   private overlay: Phaser.GameObjects.Container | null = null;
   private match: MatchStartMsg | null = null;
@@ -72,8 +73,9 @@ export class BattleScene extends Phaser.Scene {
 
   constructor() { super("Battle"); }
 
-  init(data: { mode?: "ai" | "online" }): void {
+  init(data: { mode?: "ai" | "online" | "friendly"; reservation?: unknown }): void {
     this.mode = data.mode ?? "ai";
+    this.reservation = data.reservation ?? null;
     this.match = null;
     this.round = 0;
     this.answered = true;
@@ -96,7 +98,7 @@ export class BattleScene extends Phaser.Scene {
     const band = state.bands[lang] ?? "A1";
     this.driver = this.mode === "ai"
       ? new LocalDriver(BANK, lang, state.native, band)
-      : new OnlineDriver(lang, state.native, band);
+      : new OnlineDriver(lang, state.native, band, this.mode === "friendly" ? this.reservation : undefined);
     this.driver.start({
       status: (s) => this.onStatus(s),
       matchStart: (m) => this.onMatchStart(m),
@@ -205,7 +207,7 @@ export class BattleScene extends Phaser.Scene {
     fitSprite(this.oppSprite.setTexture(m.opponent.sprite), SPRITE_BOX).setVisible(true);
     fitSprite(this.youSprite.setTexture(m.you.sprite), SPRITE_BOX).setVisible(true);
     this.oppName.setText(`${this.displayName(m.opponent)}${m.opponent.isBot ? "" : `  · ${m.opponent.rating}`}`);
-    this.youName.setText(`${m.you.name}${this.mode === "online" ? ` · ${m.you.rating}` : ""}`);
+    this.youName.setText(`${m.you.name}${this.mode !== "ai" ? ` · ${m.you.rating}` : ""}`);
     this.oppHp = new HpBar(this, this.L.oppInfo[0] + 12, this.L.oppInfo[1] + 36, this.L.infoW - 110, m.maxHp);
     this.youHp = new HpBar(this, this.L.youInfo[0] + 12, this.L.youInfo[1] + 36, this.L.infoW - 110, m.maxHp);
     if (m.resume) {

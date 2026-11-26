@@ -7,7 +7,7 @@ import { button, panel, text } from "../ui";
 export class ResultScene extends Phaser.Scene {
   constructor() { super("Result"); }
 
-  create(data: { end: BattleEndMsg; mode: "ai" | "online"; opponent: PlayerCard | null }): void {
+  create(data: { end: BattleEndMsg; mode: "ai" | "online" | "friendly"; opponent: PlayerCard | null }): void {
     const { end, mode } = data;
     const W = this.scale.width, H = this.scale.height;
     const lang = state.learning!;
@@ -52,7 +52,8 @@ export class ResultScene extends Phaser.Scene {
       text(this, W - 46, listTop + 12, t("result.addedReview"), 14, { origin: [1, 0], color: "#a99bb5" });
     }
     const by = H - 50;
-    button(this, W / 2 - 130, by, 230, 50, t("result.again"), () => this.scene.start("Battle", { mode }), 20);
+    if (mode === "friendly") button(this, W / 2 - 130, by, 230, 50, t("menu.town"), () => this.scene.start("Town"), 20);
+    else button(this, W / 2 - 130, by, 230, 50, t("result.again"), () => this.scene.start("Battle", { mode }), 20);
     button(this, W / 2 + 130, by, 230, 50, t("result.menu"), () => this.scene.start("Menu"), 20);
   }
 }
