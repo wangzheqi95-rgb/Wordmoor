@@ -1,0 +1,57 @@
+# Wordmoor（字原鎮）
+
+A worldwide language-learning battle game. A word appears in the language you are
+learning; pick its meaning (shown in your own language) faster than your rival.
+Original retro pixel fantasy RPG presentation. Win coins for a house, later a pixel town.
+
+> Working folder / package scope is still `lingo-duel` / `@lingo/*` (rename pending).
+
+- Learning languages: English, Japanese, Spanish, Mandarin Chinese
+- UI / native languages: 繁體中文, 简体中文, English, 日本語, Español
+- Levels: CEFR A1–C2. Players learning the same language can meet even with different native languages.
+
+## Requirements
+Node.js ≥ 20 (tested on 26), npm ≥ 10.
+
+## Run
+```bash
+npm install
+npm run dev            # client only, http://localhost:5173 — offline battles vs monsters work without a server
+npm run dev:server     # game server on :2567 (HTTP + WebSocket)
+npm run dev:all        # both
+```
+Two players on one machine: open `http://localhost:5173/?profile=a` and `http://localhost:5173/?profile=b`
+(separate local profiles = separate guest accounts), choose **Online duel** in both within 10 s.
+A lone player is matched with a bot after ~10 s.
+
+## Checks
+```bash
+npm run typecheck        # tsc for all packages
+npm test                 # vitest: rules, content, matchmaking, server integration (real WebSocket battles)
+npm run validate:content # word-bank validator
+npm run build            # production client build -> packages/client/dist
+npm run check            # all of the above
+npm run e2e              # headless Chromium: offline flow + two-browser online battle (needs a Chromium; set CHROMIUM_PATH if not auto-found)
+```
+
+## Layout
+```
+packages/shared   rules (battle, ELO, rewards, CEFR, placement, SRS, economy, chat protocol), i18n, BattleSession engine
+packages/content  word-bank schema, original seed data (needs human review), validator
+packages/server   Colyseus rooms (queue, battle), HTTP API, repositories (local JSON; Supabase stub)
+packages/client   Vite + Phaser 3 game, PWA
+packages/tools    art post-processing (source PNG -> game-ready sprite)
+supabase/         SQL migrations for the hosted DB (not applied yet)
+docs/             ARCHITECTURE, GAME_DESIGN, ART_SPEC
+e2e/              browser end-to-end scripts
+```
+
+## Server configuration (env)
+| var | default | |
+|---|---|---|
+| `PORT` | 2567 | HTTP + WS port |
+| `DATA_FILE` | `packages/server/.data/db.json` | local JSON database |
+| `CORS_ORIGINS` | `*` | comma-separated origins |
+| `GUESTS_PER_IP_PER_HOUR` | 30 | guest-account creation limit |
+
+Client: `VITE_SERVER_URL` (default `ws(s)://<page host>:2567`).

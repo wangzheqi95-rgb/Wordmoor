@@ -1,0 +1,63 @@
+# Architecture
+
+TypeScript everywhere, npm-workspaces monorepo. Workspace packages are consumed as
+TypeScript source (`main: src/index.ts`); Vite (client), tsx (server) and vitest compile on the fly.
+
+## Packages
+- **@lingo/shared** — pure, deterministic code shared by server and client:
+  `battle.ts` (damage/timeout/winner rules), `localBattle.ts` (`BattleSession`: rounds, timers,
+  question generation, bot answers; clock/timers/transport injected), `quiz.ts` (prompt + distractor
+  selection), `elo.ts`, `rewards.ts` (coins + anti-farming), `progression.ts` (XP/account level),
+  `economy.ts` (houses, furniture, shop rotation), `placement.ts`, `srs.ts`, `cefr.ts`,
+  `chat.ts` (town chat protocol + validators), `protocol.ts` (messages), `i18n.ts` (5 dictionaries).
+- **@lingo/content** — word-bank schema (`WordEntry`), seed data in a compact pipe format
+  (`src/data/<lang>.ts`), parser, validator (`npm run validate:content`), JSON export for DB import.
+- **@lingo/server** — Node HTTP (express) + Colyseus 0.16 on one port.
+- **@lingo/client** — Vite + Phaser 3.
+
+## Authority model
+The server owns every decision that matters for fairness and economy:
+- question choice and the correct index (never sent before a round resolves),
+- timing: the server stamps when a round is sent and when an answer arrives;
+  `effectiveElapsed = received − sent − min(oneWayLatency, 250ms)`; one-way latency is an
+  EMA of ping/pong RTT/2, capped so lag can't be claimed to gain time,
+- damage, HP, winner, coins, rating, XP (`settle.ts`).
+The client only renders messages and sends `{round, choice}`. Offline mode runs the same
+`BattleSession` locally but is marked *practice* and grants nothing.
+
+## Online flow
+1. `POST /api/guest` → `{userId, token}` (token stored hashed server-side; client keeps it in localStorage).
+2. Client joins the `queue` room with `{token, learning, native, band}`; `onAuth` resolves the user.
+3. `QueueRoom` runs the pure `MatchQueue` every 250 ms:
+   same learning language, CEFR band same/adjacent, |Δrating| ≤ both players' windows
+   (100 + 40/s waited, max 600); closest rating wins; after 10 s → bot.
+4. Server creates a `battle` room and reserves a seat per player (`matched` message);
+   clients consume the reservation. Clients can't create battle rooms themselves.
+5. `BattleRoom` runs `BattleSession`; questions are generated for both natives at once
+   (distractors must not overlap the answer in *either* language).
+6. Disconnect: opponent is notified; 20 s reconnection grace (`allowReconnection`) with resync
+   (`matchStart.resume` + open round); otherwise forfeit. Consented leave = immediate forfeit.
+7. `settleBattle` applies rewards/ELO/XP and records the match; `battleEnd` per player.
+
+## Persistence
+`Repository` interface (`packages/server/src/repo/types.ts`):
+- `LocalJsonRepository` — in-memory + atomic JSON file. Single process only. Used now.
+- `SupabaseRepository` — stub; schema in `supabase/migrations/0001_init.sql`.
+Client-side: settings, CEFR bands, review list (SRS) in localStorage (`?profile=` for separate profiles).
+
+## Assets
+`packages/client/public/assets/manifest.json` lists every sprite key with its file and frame size.
+Entries with `"provided": true` load the PNG; everything else (or a failed load) is generated
+procedurally from palette pixel-maps. Scenes size sprites with `fitSprite()` (integer scaling to a
+target box), so 32/64/96 px art all work without code changes. See ART_SPEC.md.
+
+## Testing
+- vitest unit tests (shared, content, matchmaking) and server integration tests that boot a real
+  server and play complete battles over WebSockets (human vs human, bot fallback, invalid answers,
+  forfeit, reconnection).
+- `e2e/*.mjs` drive the real client in headless Chromium (offline flow; two browser contexts
+  with different UI languages matched online; bot fallback).
+
+## Scaling notes (later)
+Single process today. For multiple nodes: Colyseus Redis presence/driver, move the queue to a
+shared store, Postgres repository, sticky WebSocket routing.
