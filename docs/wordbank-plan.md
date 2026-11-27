@@ -79,4 +79,18 @@ lemma|reading|pos|cefr|zh-Hant|zh-Hans|en|ja|es|example|tags|status
     - 日文：like（好む）、watch（観る）、rent（賃借りする）、organize（企画する）、retirement（定年退職）。
     - 西文：team（equipo deportivo）、between（en medio de）、earn（ganar dinero）、whether（si…o no）。
   - 刻意沒收的字（和現有字的翻譯撞在一起）：tomorrow、evening、late、month、hour、climate；之後可改用「例句填空」題型收進來，那種題不會撞。
-- 日文、西文、中文的批次檔已建立（目前是空的），接著補。
+- **2026-11-28 四種語言都過 800 字**（全部 `draft`，0 錯誤 0 警告）：
+
+  | 語言 | 總數 | A1 | A2 | B1 | 新加 |
+  |---|---|---|---|---|---|
+  | 英文 | 852 | 263 | 307 | 252（＋B2 30） | 634 |
+  | 日文 | 827 | 263 | 314 | 250 | 706 |
+  | 西文 | 811 | 255 | 302 | 254 | 690 |
+  | 中文 | 821 | 263 | 303 | 255 | 700 |
+
+  - 每批的分身都列了「為了一題只有一個正確答案而選的較少見釋義」，母語審核時優先看。例：
+    - 日文：明日＝el día de mañana；働く＝上班；頑張る＝盡力；得意＝拿手。
+    - 西文：cara＝human face；mes＝ひと月；en＝在…裡；dimitir（偏西班牙用法）。
+    - 中文：房子＝住宅；矮＝short in height；风俗＝風習（避開日文「風俗」的另一個意思）。
+  - 西文用字以國際通用為主，西班牙與拉美不同時多半略過，少數已選定的（jugo、celular、enojado）待審。
+  - 改過的例句：西文 inscribirse、alojarse、ahorro 原例句文法不對，已重寫。
