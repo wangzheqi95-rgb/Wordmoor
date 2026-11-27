@@ -1,6 +1,6 @@
 import { Room, type Client } from "colyseus";
 import {
-  BattleSession, createRng, MSG, type AnswerMsg, type BotProfile, type Cefr, type LearningLang, type MatchStartMsg,
+  BattleSession, createRng, IDK_CHOICE, MSG, type AnswerMsg, type BotProfile, type Cefr, type LearningLang, type MatchStartMsg,
   type NativeLang, type RoundStartMsg, type Side,
 } from "@lingo/shared";
 import { randomInt } from "node:crypto";
@@ -76,7 +76,7 @@ export class BattleRoom extends Room {
       if (side === null || !msg || typeof msg !== "object") return;
       if (this.session.answer(side, Number(msg.round), Number(msg.choice), this.latency[side])) {
         const el = this.session.answerElapsed(side);
-        if (el !== null) this.answerTimes[side].push(el);
+        if (el !== null && Number(msg.choice) !== IDK_CHOICE) this.answerTimes[side].push(el); // "I don't know" is not a timed answer
       }
     });
     this.onMessage(MSG.pong, (client, msg: { t: number }) => {

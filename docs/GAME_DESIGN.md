@@ -2,22 +2,23 @@
 
 All numbers are constants in `packages/shared/src` (tunable in one place) and covered by tests.
 
-## Battle (`battle.ts`)
+## Battle (`battle.ts`, design doc §4 "v3", since 2026-11-28)
 | constant | value |
 |---|---|
-| HP | 100 each |
+| HP | 120 each |
 | rounds | 10 (or until HP 0) |
 | answer window | 7 s per round (+ up to 250 ms latency forgiveness) |
-| base damage (correct) | 10 |
-| speed bonus | up to +10, linear from instant to the time limit |
-| combo | ×(1 + 0.1 × consecutive correct before this one), max ×1.5 |
-| wrong answer | no damage, combo reset |
-| timeout | no damage, combo reset, **3 self-damage** (anti-idle) |
-
-`damage = round((10 + 10 × (1 − t/7000)) × (1 + min(0.1 × combo, 0.5)))`
+| correct | damage `round((10 + 3 × speed) × mult)` to the opponent; speed = 1 − t/7000 |
+| combo multiplier | `mult = 1 + 0.1 × consecutive correct before this one`, bonus max +0.4, cap ×1.5 |
+| wrong answer | **you** lose `round(6 × mult)` HP (`round(10 × mult)` if answered under 1.2 s), combo reset |
+| "I don't know" | you lose 1 HP, combo reset, the word goes to the review list |
+| timeout | you lose `round(6 × mult)` HP, combo reset |
+| comeback (逆境追擊) | decided after round 8: 20+ HP behind with 5+ real answers → +6 damage on later correct answers |
 
 Both answers in a round resolve simultaneously. Winner: the side above 0 HP; else higher HP; then
-more correct answers; then lower total time on correct answers; else draw.
+more correct answers; then lower total time on correct answers; else draw. The simulator
+(`battleV3.ts`, `npm run sim`) uses the same rules; a test checks both agree on 300 random games.
+Bots sometimes answer "I don't know" when unsure. Cards (shield, strike, remove) are not in the game yet.
 
 ## Questions (`quiz.ts`)
 Prompt: a word in the learning language, from the CEFR levels allowed for the match (see below),

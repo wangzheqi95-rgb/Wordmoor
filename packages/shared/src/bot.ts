@@ -1,5 +1,5 @@
 import type { Rng } from "./rng.js";
-import type { BattleConfig } from "./battle.js";
+import { IDK_CHOICE, type BattleConfig } from "./battle.js";
 
 export interface BotProfile {
   rating: number;
@@ -33,6 +33,8 @@ export function botAnswer(profile: BotProfile, correctIndex: number, optionCount
   const jitter = (rng() + rng() + rng()) / 3; // ~bell-shaped 0..1
   const elapsedMs = Math.round(Math.min(cfg.roundTimeMs - 300, Math.max(700, profile.meanMs * (0.5 + jitter))));
   if (rng() < profile.accuracy) return { choice: correctIndex, elapsedMs };
+  // When unsure, a bot sometimes admits it (like players should) instead of guessing.
+  if (rng() < 0.35) return { choice: IDK_CHOICE, elapsedMs };
   let wrong = Math.floor(rng() * (optionCount - 1));
   if (wrong >= correctIndex) wrong += 1;
   return { choice: wrong, elapsedMs };

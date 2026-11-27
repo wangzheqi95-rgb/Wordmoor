@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeReward, ECONOMY, ELO, expectedScore, kFactor, recordCorrect, recordMiss, reviewWeights, updateRating,
-  botProfileFor, botAnswer, createRng, DEFAULT_BATTLE_CONFIG, cefrForRating, cefrNeighbourhood,
+  botProfileFor, botAnswer, createRng, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, cefrForRating, cefrNeighbourhood,
 } from "../src/index.js";
 
 describe("elo", () => {
@@ -104,15 +104,18 @@ describe("bot + cefr", () => {
   it("bot answers are valid and within the time limit", () => {
     const rng = createRng(7);
     const p = botProfileFor(1000);
-    let correct = 0;
+    let correct = 0, idk = 0;
     for (let i = 0; i < 500; i++) {
       const a = botAnswer(p, 2, 4, DEFAULT_BATTLE_CONFIG, rng);
-      if (a.choice !== null) expect(a.choice).toBeGreaterThanOrEqual(0);
+      if (a.choice !== null && a.choice !== IDK_CHOICE) expect(a.choice).toBeGreaterThanOrEqual(0);
+      if (a.choice !== null) expect(a.choice).toBeLessThan(4);
+      if (a.choice === IDK_CHOICE) idk++;
       expect(a.elapsedMs).toBeLessThanOrEqual(DEFAULT_BATTLE_CONFIG.roundTimeMs);
       if (a.choice === 2) correct++;
     }
     expect(correct / 500).toBeGreaterThan(p.accuracy - 0.1);
     expect(correct / 500).toBeLessThan(p.accuracy + 0.1);
+    expect(idk).toBeGreaterThan(0); // unsure bots sometimes say "I don't know"
   });
   it("cefr helpers", () => {
     expect(cefrForRating(1000)).toBe("A1");

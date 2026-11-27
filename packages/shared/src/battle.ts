@@ -1,7 +1,17 @@
 /**
- * Pure, deterministic battle rules. Used by the server (authoritative) and by
- * the offline client engine. No clocks or randomness in here: callers pass
- * measured times in.
+ * Pure, deterministic battle rules (design doc §4, "v3": settled by the 20k-match simulator,
+ * docs/simulation-v3.4.md). Used by the server (authoritative) and by the offline client engine.
+ * No clocks or randomness in here: callers pass measured times in.
+ *
+ * Per round, both answers resolve at the same time:
+ * - correct: damage = round((base + speedBonus × speed) × mult) to the opponent (+ comeback bonus),
+ *   speed = 1 at an instant answer, 0 at the time limit; mult = 1 + 0.1 per combo step (max +0.4, cap 1.5)
+ * - wrong: you lose `wrongPenalty` × mult HP (`fastWrongPenalty` if answered under `fastWrongMs`), combo resets
+ * - "I don't know": you lose `idkPenalty` HP, combo resets (the honest choice is cheap)
+ * - timeout: you lose `timeoutSelfDamage` × mult HP, combo resets
+ * - comeback (逆境追擊): decided once after round `pursuitAfterRound`; a side that is `pursuitDeficit`+ HP
+ *   behind and has really answered `pursuitMinAnswered`+ times deals +`pursuitBonus` on later correct answers
+ * Ties (both alive after the last round) go to more HP, then more correct answers, then faster correct answers.
  */
 
 export interface BattleConfig {
@@ -12,11 +22,22 @@ export interface BattleConfig {
   baseDamage: number;
   /** Extra damage for an instant answer; scales linearly to 0 at the time limit. */
   maxSpeedBonus: number;
-  /** Damage multiplier bonus per consecutive correct answer before this one. */
+  /** Multiplier bonus per consecutive correct answer before this one, its cap, and the overall cap. */
   comboStep: number;
   maxComboBonus: number;
-  /** HP lost by a player who does not answer at all (discourages idling). */
+  multCap: number;
+  /** Self damage for a wrong answer (× multiplier), and for a very fast wrong answer (guessing). */
+  wrongPenalty: number;
+  fastWrongPenalty: number;
+  fastWrongMs: number;
+  /** Self damage for pressing "I don't know". */
+  idkPenalty: number;
+  /** Self damage (× multiplier) for not answering at all. */
   timeoutSelfDamage: number;
+  pursuitAfterRound: number;
+  pursuitDeficit: number;
+  pursuitBonus: number;
+  pursuitMinAnswered: number;
   /** Max latency (one-way) the server forgives when timing an answer. */
   latencyAllowanceMaxMs: number;
   /** Pause between rounds for result animations. */
@@ -24,19 +45,31 @@ export interface BattleConfig {
 }
 
 export const DEFAULT_BATTLE_CONFIG: BattleConfig = {
-  maxHp: 100,
+  maxHp: 120,
   rounds: 10,
   roundTimeMs: 7000,
   baseDamage: 10,
-  maxSpeedBonus: 10,
+  maxSpeedBonus: 3,
   comboStep: 0.1,
-  maxComboBonus: 0.5,
-  timeoutSelfDamage: 3,
+  maxComboBonus: 0.4,
+  multCap: 1.5,
+  wrongPenalty: 6,
+  fastWrongPenalty: 10,
+  fastWrongMs: 1200,
+  idkPenalty: 1,
+  timeoutSelfDamage: 6,
+  pursuitAfterRound: 8,
+  pursuitDeficit: 20,
+  pursuitBonus: 6,
+  pursuitMinAnswered: 5,
   latencyAllowanceMaxMs: 250,
   interRoundMs: 2200,
 };
 
-export type AnswerOutcome = "correct" | "wrong" | "timeout";
+/** Answer choice meaning "I don't know" (sent instead of an option index). */
+export const IDK_CHOICE = -1;
+
+export type AnswerOutcome = "correct" | "wrong" | "idk" | "timeout";
 export type Side = 0 | 1;
 export type BattleWinner = Side | "draw";
 
@@ -45,9 +78,14 @@ export interface PlayerBattleState {
   combo: number;
   correct: number;
   wrong: number;
+  idks: number;
   timeouts: number;
   /** Sum of (effective) answer times of correct answers; tie-breaker. */
   correctTimeMs: number;
+  /** Real answers (correct or wrong; not "I don't know" or timeouts). */
+  answered: number;
+  /** Comeback bonus active (decided after `pursuitAfterRound`). */
+  pursuit: boolean;
 }
 
 export interface BattleState {
@@ -60,7 +98,7 @@ export interface BattleState {
 }
 
 export interface RoundAnswer {
-  /** Chosen option index, or null for no answer. */
+  /** Chosen option index, IDK_CHOICE for "I don't know", or null for no answer. */
   choice: number | null;
   /** Effective answer time in ms (after latency allowance). Ignored for null. */
   elapsedMs: number;
@@ -70,30 +108,48 @@ export interface RoundResult {
   outcome: AnswerOutcome;
   /** Damage this player dealt to the opponent. */
   damageDealt: number;
-  /** Damage this player took from their own timeout. */
+  /** HP this player lost by their own answer (wrong, too-fast wrong, "I don't know", timeout). */
   selfDamage: number;
+  /** Why selfDamage applies ("fast-wrong" = a wrong answer given very quickly). */
+  reason: "correct" | "wrong" | "fast-wrong" | "idk" | "timeout";
   /** Combo after this round. */
   combo: number;
+  /** The comeback bonus added to this round's damage (0 if none). */
+  pursuitBonus: number;
 }
 
 export function createBattle(config: BattleConfig = DEFAULT_BATTLE_CONFIG): BattleState {
-  const p = (): PlayerBattleState => ({ hp: config.maxHp, combo: 0, correct: 0, wrong: 0, timeouts: 0, correctTimeMs: 0 });
+  const p = (): PlayerBattleState => ({ hp: config.maxHp, combo: 0, correct: 0, wrong: 0, idks: 0, timeouts: 0, correctTimeMs: 0, answered: 0, pursuit: false });
   return { config, round: 0, players: [p(), p()], finished: false, winner: null };
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+/** Round half up (the design doc's rounding rule; all values here are positive). */
+const roundHalfUp = (x: number) => Math.floor(x + 0.5);
 
 export function classifyAnswer(answer: RoundAnswer, correctIndex: number, cfg: BattleConfig): AnswerOutcome {
   if (answer.choice === null || answer.elapsedMs > cfg.roundTimeMs) return "timeout";
+  if (answer.choice === IDK_CHOICE) return "idk";
   return answer.choice === correctIndex ? "correct" : "wrong";
 }
 
-/** Damage for a correct answer given answer time and the combo BEFORE this answer. */
+/** Combo multiplier for a player whose combo BEFORE this answer is `combo`. */
+export function comboMultiplier(combo: number, cfg: BattleConfig): number {
+  return Math.min(cfg.multCap, 1 + Math.min(cfg.maxComboBonus, combo * cfg.comboStep));
+}
+
+/** Damage for a correct answer given answer time and the combo BEFORE this answer (no comeback bonus). */
 export function damageFor(elapsedMs: number, comboBefore: number, cfg: BattleConfig): number {
   const speed = 1 - clamp(elapsedMs / cfg.roundTimeMs, 0, 1);
-  const raw = cfg.baseDamage + cfg.maxSpeedBonus * speed;
-  const mult = 1 + Math.min(comboBefore * cfg.comboStep, cfg.maxComboBonus);
-  return Math.round(raw * mult);
+  return roundHalfUp((cfg.baseDamage + cfg.maxSpeedBonus * speed) * comboMultiplier(comboBefore, cfg));
+}
+
+/** Self damage for a missed round. */
+export function penaltyFor(outcome: Exclude<AnswerOutcome, "correct">, elapsedMs: number, comboBefore: number, cfg: BattleConfig): number {
+  const m = comboMultiplier(comboBefore, cfg);
+  if (outcome === "idk") return cfg.idkPenalty;
+  if (outcome === "timeout") return roundHalfUp(cfg.timeoutSelfDamage * m);
+  return roundHalfUp((elapsedMs < cfg.fastWrongMs ? cfg.fastWrongPenalty : cfg.wrongPenalty) * m);
 }
 
 /**
@@ -131,32 +187,43 @@ export function resolveRound(
 ): { state: BattleState; results: [RoundResult, RoundResult] } {
   if (state.finished) throw new Error("Battle already finished");
   const cfg = state.config;
+  const before = state.players;
   const players = state.players.map((p) => ({ ...p })) as [PlayerBattleState, PlayerBattleState];
   const results = answers.map((ans, i) => {
     const p = players[i];
+    const comboBefore = before[i].combo;
     const outcome = classifyAnswer(ans, correctIndex, cfg);
-    let damageDealt = 0;
-    let selfDamage = 0;
     if (outcome === "correct") {
-      damageDealt = damageFor(ans.elapsedMs, p.combo, cfg);
+      const bonus = before[i].pursuit ? cfg.pursuitBonus : 0;
+      const damageDealt = damageFor(ans.elapsedMs, comboBefore, cfg) + bonus;
       p.combo += 1;
       p.correct += 1;
+      p.answered += 1;
       p.correctTimeMs += Math.round(ans.elapsedMs);
-    } else {
-      p.combo = 0;
-      if (outcome === "wrong") p.wrong += 1;
-      else {
-        p.timeouts += 1;
-        selfDamage = cfg.timeoutSelfDamage;
-      }
+      return { outcome, damageDealt, selfDamage: 0, reason: "correct", combo: p.combo, pursuitBonus: bonus };
     }
-    return { outcome, damageDealt, selfDamage, combo: p.combo };
+    p.combo = 0;
+    const selfDamage = penaltyFor(outcome, ans.elapsedMs, comboBefore, cfg);
+    let reason: RoundResult["reason"] = outcome;
+    if (outcome === "wrong") {
+      p.wrong += 1;
+      p.answered += 1;
+      if (ans.elapsedMs < cfg.fastWrongMs) reason = "fast-wrong";
+    } else if (outcome === "idk") p.idks += 1;
+    else p.timeouts += 1;
+    return { outcome, damageDealt: 0, selfDamage, reason, combo: 0, pursuitBonus: 0 };
   }) as [RoundResult, RoundResult];
 
   players[0].hp = Math.max(0, players[0].hp - results[1].damageDealt - results[0].selfDamage);
   players[1].hp = Math.max(0, players[1].hp - results[0].damageDealt - results[1].selfDamage);
 
   const next: BattleState = { ...state, players, round: state.round + 1 };
+  if (next.round === cfg.pursuitAfterRound && cfg.pursuitBonus > 0) {
+    for (const i of [0, 1] as const) {
+      const other = players[1 - i];
+      players[i].pursuit = other.hp - players[i].hp >= cfg.pursuitDeficit && players[i].answered >= cfg.pursuitMinAnswered;
+    }
+  }
   if (players[0].hp <= 0 || players[1].hp <= 0 || next.round >= cfg.rounds) {
     next.finished = true;
     next.winner = decideWinner(next);

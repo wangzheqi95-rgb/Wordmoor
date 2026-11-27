@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
-import type { BattleEndMsg, MatchStartMsg, RoundResult, RoundResultMsg, RoundStartMsg } from "@lingo/shared";
+import { DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { BANK } from "../bank";
 import type { BattleDriver, DriverStatus } from "../battle/driver";
@@ -43,6 +43,7 @@ class HpBar {
     this.shown = max;
     this.draw(max);
   }
+  destroy(): void { this.g.destroy(); this.label.destroy(); }
   set(hp: number): void {
     this.scene.tweens.addCounter({
       from: this.shown, to: hp, duration: 500, ease: "Quad.easeOut",
@@ -82,6 +83,7 @@ export class BattleScene extends Phaser.Scene {
   private timerBar!: Phaser.GameObjects.Graphics;
   private timerTween: Phaser.Tweens.Tween | null = null;
   private buttons: Button[] = [];
+  private idkButton?: Button;
   private round = 0;
   private answered = true;
   private chosen: number | null = null;
@@ -111,6 +113,7 @@ export class BattleScene extends Phaser.Scene {
     this.input.keyboard?.on("keydown", (e: KeyboardEvent) => {
       const n = Number(e.key);
       if (n >= 1 && n <= 4) this.choose(n - 1);
+      else if (e.key === "0" || e.key === "?") this.choose(IDK_CHOICE);
     });
 
     const lang = state.learning!;
@@ -197,11 +200,11 @@ export class BattleScene extends Phaser.Scene {
 
     panel(this, L.oppInfo[0], L.oppInfo[1], L.infoW, 58);
     this.oppName = text(this, L.oppInfo[0] + 12, L.oppInfo[1] + 8, "", 18, { bold: true });
-    this.oppHp = new HpBar(this, L.oppInfo[0] + 12, L.oppInfo[1] + 36, L.infoW - 118, 100);
+    this.oppHp = new HpBar(this, L.oppInfo[0] + 12, L.oppInfo[1] + 36, L.infoW - 118, DEFAULT_BATTLE_CONFIG.maxHp);
 
     panel(this, L.youInfo[0], L.youInfo[1], L.infoW, 58);
     this.youName = text(this, L.youInfo[0] + 12, L.youInfo[1] + 8, "", 18, { bold: true });
-    this.youHp = new HpBar(this, L.youInfo[0] + 12, L.youInfo[1] + 36, L.infoW - 118, 100);
+    this.youHp = new HpBar(this, L.youInfo[0] + 12, L.youInfo[1] + 36, L.infoW - 118, DEFAULT_BATTLE_CONFIG.maxHp);
 
     panel(this, 20, L.promptY, W - 40, L.promptH);
     const bs = Math.max(2, Math.floor((L.promptH - 8) / 32));
@@ -212,6 +215,10 @@ export class BattleScene extends Phaser.Scene {
     this.message = text(this, W - 32, L.promptY + 6, "", 16, { origin: [1, 0], color: UI.accentText });
     this.timerBar = this.add.graphics();
 
+    // "I don't know": cheap (−1 HP), honest, and the word goes to the review list
+    const portrait = isPortrait(this);
+    this.idkButton = button(this, W - 24 - (portrait ? 64 : 78), L.promptY + L.promptH * 0.56, portrait ? 112 : 136, 34, t("battle.idk"), () => this.choose(IDK_CHOICE), 15);
+    this.idkButton.setEnabled(false);
     L.options.forEach((o, i) => {
       const b = button(this, o.x, o.y, o.w, o.h, "", () => this.choose(i), 20);
       b.setEnabled(false);
@@ -251,6 +258,8 @@ export class BattleScene extends Phaser.Scene {
     this.oppSprite.setFlipX(!m.opponent.isBot);
     this.oppName.setText(`${this.displayName(m.opponent)}${m.opponent.isBot ? "" : `  · ${m.opponent.rating}`}`);
     this.youName.setText(`${m.you.name}${this.mode !== "ai" ? ` · ${m.you.rating}` : ""}`);
+    this.oppHp?.destroy();
+    this.youHp?.destroy();
     this.oppHp = new HpBar(this, this.L.oppInfo[0] + 12, this.L.oppInfo[1] + 36, this.L.infoW - 118, m.maxHp);
     this.youHp = new HpBar(this, this.L.youInfo[0] + 12, this.L.youInfo[1] + 36, this.L.infoW - 118, m.maxHp);
     if (m.resume) {
@@ -279,6 +288,8 @@ export class BattleScene extends Phaser.Scene {
       b.setTint("normal");
       b.setEnabled(true);
     });
+    this.idkButton?.setTint("normal");
+    this.idkButton?.setEnabled(true);
     this.startTimer(m.timeLimitMs);
   }
 
@@ -300,7 +311,13 @@ export class BattleScene extends Phaser.Scene {
     this.answered = true;
     this.chosen = i;
     this.buttons.forEach((b, j) => { if (j !== i) b.setEnabled(false); });
-    this.buttons[i].setTint("selected");
+    if (i === IDK_CHOICE) {
+      this.idkButton?.setTint("selected");
+      this.buddy?.play("idk");
+    } else {
+      this.idkButton?.setEnabled(false);
+      this.buttons[i].setTint("selected");
+    }
     this.driver?.answer(this.round, i);
   }
 
@@ -309,31 +326,44 @@ export class BattleScene extends Phaser.Scene {
     this.timerTween?.stop();
     this.timerBar.clear();
     this.buttons.forEach((b) => b.setEnabled(false));
+    this.idkButton?.setEnabled(false);
     this.buttons[m.correctIndex].setTint("good");
     this.buttons[m.correctIndex].setEnabled(true);
-    if (m.yourChoice !== null && m.yourChoice !== m.correctIndex) {
+    if (m.yourChoice !== null && m.yourChoice >= 0 && m.yourChoice !== m.correctIndex) {
       this.buttons[m.yourChoice].setTint("bad");
       this.buttons[m.yourChoice].setEnabled(true);
     }
     sound.play(m.you.outcome === "correct" ? "correct" : "wrong");
-    this.buddy?.play(m.you.outcome === "correct" ? "correct" : m.you.outcome === "wrong" ? "wrong" : "timeout");
+    const react = { correct: "correct", wrong: "wrong", idk: "idle", timeout: "timeout" } as const;
+    if (m.you.outcome !== "idk") this.buddy?.play(react[m.you.outcome]);
     if (m.you.outcome !== "correct" && m.opponent.damageDealt > 0) this.time.delayedCall(800, () => this.buddy?.play("hit"));
     const line = this.outcomeLine(m.you);
     this.say(line.text, line.color);
     // You attack first, then the opponent.
     this.attack(this.youSprite, this.oppSprite, m.you.damageDealt, () => this.oppHp.set(m.hp.opponent), 0);
     this.attack(this.oppSprite, this.youSprite, m.opponent.damageDealt, () => this.youHp.set(m.hp.you), 650);
-    if (m.you.selfDamage) this.time.delayedCall(650, () => this.youHp.set(m.hp.you));
-    if (m.opponent.selfDamage) this.time.delayedCall(300, () => this.oppHp.set(m.hp.opponent));
+    if (m.you.selfDamage) this.time.delayedCall(650, () => { this.youHp.set(m.hp.you); this.floatNumber(this.youSprite, m.you.selfDamage, "#e0703a"); });
+    if (m.opponent.selfDamage) this.time.delayedCall(300, () => { this.oppHp.set(m.hp.opponent); this.floatNumber(this.oppSprite, m.opponent.selfDamage, "#e0703a"); });
   }
 
   private outcomeLine(r: RoundResult): { text: string; color: string } {
     if (r.outcome === "correct") {
       const combo = r.combo > 1 ? `  ${t("battle.combo", { n: r.combo })}` : "";
-      return { text: `${t("battle.correct")} ${t("battle.damage", { n: r.damageDealt })}${combo}`, color: UI.goodText };
+      const comeback = r.pursuitBonus ? `  ${t("battle.comeback", { n: r.pursuitBonus })}` : "";
+      return { text: `${t("battle.correct")} ${t("battle.damage", { n: r.damageDealt })}${combo}${comeback}`, color: UI.goodText };
     }
-    return { text: t(r.outcome === "wrong" ? "battle.wrong" : "battle.timeout"), color: UI.badText };
+    const cost = t("battle.selfDamage", { n: r.selfDamage });
+    if (r.outcome === "idk") return { text: `${t("battle.idkResult")} ${cost}`, color: UI.textDim };
+    const head = r.reason === "fast-wrong" ? t("battle.fastWrong") : t(r.outcome === "wrong" ? "battle.wrong" : "battle.timeout");
+    return { text: `${head} ${cost}`, color: UI.badText };
   }
+
+  /** A small number floating up from a fighter (self damage). */
+  private floatNumber(on: Phaser.GameObjects.Image, n: number, color: string): void {
+    const label = text(this, on.x + 30, on.y - 50, `-${n}`, 20, { origin: 0.5, color, bold: true }).setDepth(50);
+    this.tweens.add({ targets: label, y: label.y - 34, alpha: 0, duration: 900, onComplete: () => label.destroy() });
+  }
+
 
   private attack(from: Phaser.GameObjects.Image, to: Phaser.GameObjects.Image, dmg: number, after: () => void, delay: number): void {
     if (dmg <= 0) return;

@@ -65,6 +65,7 @@ export interface OpponentStatusMsg {
 /** Client -> server */
 export interface AnswerMsg {
   round: number;
+  /** Option index, or IDK_CHOICE (-1) for "I don't know". */
   choice: number;
 }
 

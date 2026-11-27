@@ -5,7 +5,7 @@
  * browser, and under a fake clock in tests.
  */
 import {
-  createBattle, DEFAULT_BATTLE_CONFIG, effectiveElapsed, forfeit, resolveRound, serverRoundDeadlineMs,
+  createBattle, DEFAULT_BATTLE_CONFIG, effectiveElapsed, forfeit, IDK_CHOICE, resolveRound, serverRoundDeadlineMs,
   type BattleConfig, type BattleState, type RoundAnswer, type RoundResult, type Side,
 } from "./battle.js";
 import { botAnswer, type BotProfile } from "./bot.js";
@@ -100,7 +100,8 @@ export class BattleSession {
     if (this.ended || !this.question || round !== this.currentRound) return false;
     const slot = this.answers[side];
     if (slot.received) return false;
-    if (!Number.isInteger(choice) || choice < 0 || choice >= this.question.optionIds.length) return false;
+    const idk = choice === IDK_CHOICE;
+    if (!Number.isInteger(choice) || (!idk && (choice < 0 || choice >= this.question.optionIds.length))) return false;
     const elapsed = effectiveElapsed(this.deps.now(), this.roundSentAt, oneWayLatencyMs, this.config);
     if (elapsed > this.config.roundTimeMs) return false;
     this.answers[side] = { choice, elapsedMs: elapsed, received: true };
