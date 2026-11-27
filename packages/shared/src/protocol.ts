@@ -1,3 +1,4 @@
+import type { DailyGoalsState } from "./daily.js";
 import type { RoundResult } from "./battle.js";
 import type { PlayerQuestion } from "./quiz.js";
 import type { Cefr, LearningLang, NativeLang } from "./types.js";
@@ -117,6 +118,8 @@ export interface ProfileResponse {
   level: number;
   bands: Partial<Record<LearningLang, Cefr>>;
   house: HouseState;
+  /** Today's daily goals and streak (design doc §6.5). */
+  goals?: DailyGoalsState;
 }
 
 export const MSG = {

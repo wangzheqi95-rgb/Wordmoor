@@ -1,4 +1,4 @@
-import type { GuestResponse, LearningLang, NativeLang, ProfileResponse, Cefr } from "@lingo/shared";
+import { DAILY_GOALS, type DailyGoalsState, type GuestResponse, type LearningLang, type NativeLang, type ProfileResponse, type Cefr } from "@lingo/shared";
 import { save, state } from "../state";
 import { serverHttpUrl } from "./config";
 
@@ -81,6 +81,12 @@ async function post<T>(path: string, body: object): Promise<T & { error?: string
     return { error: "offline" } as T & { error?: string };
   }
 }
+
+/** Daily goals (design doc §6.5): reviewing happens offline, so the client reports it; claims pay coins. */
+export const goalsApi = {
+  reportReview: (n: number) => post<{ goals?: DailyGoalsState }>("/api/goals/progress", { kind: "review", n: Math.min(DAILY_GOALS.maxReviewReport, Math.max(1, Math.floor(n))) }),
+  claim: (index: number) => post<{ coins?: number; earned?: number; streak?: number; goals?: DailyGoalsState }>("/api/goals/claim", { index }),
+};
 
 export const shopApi = {
   buy: (itemId: string) => post<HouseMutation>("/api/shop/buy", { itemId }),

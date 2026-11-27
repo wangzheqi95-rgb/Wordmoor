@@ -6,6 +6,7 @@ import {
 } from "@lingo/shared";
 import type { AppContext } from "./context.js";
 import { withUserLock } from "./locks.js";
+import { countGoal } from "./goals.js";
 import type { UserRecord } from "./repo/types.js";
 
 type Auth = (req: Request) => Promise<UserRecord | null>;
@@ -80,6 +81,7 @@ export function mountShopRoutes(app: express.Express, c: AppContext, auth: Auth)
       if (u.social.likesGiven.ids.includes(target)) return { status: 409, body: { error: "already-liked", likes: owner.social.likesReceived } };
       u.social.likesGiven.ids.push(target);
       owner.social.likesReceived += 1;
+      countGoal(u, "town", 1); // daily goal: a like is a town interaction too
       await c.repo.saveUser(u);
       await c.repo.saveUser(owner);
       return { status: 200, body: { likes: owner.social.likesReceived } };

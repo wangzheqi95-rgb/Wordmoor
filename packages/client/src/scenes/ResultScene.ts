@@ -3,6 +3,7 @@ import { music } from "../music";
 import { recordCorrect, recordMiss, type BattleEndMsg, type PlayerCard } from "@lingo/shared";
 import { t } from "../i18n";
 import { speak } from "../speech";
+import { goalsApi } from "../net/api";
 import { reviewList, save, state } from "../state";
 import { button, panel, text } from "../ui";
 
@@ -18,6 +19,11 @@ export class ResultScene extends Phaser.Scene {
     // Update the per-user review list (spaced repetition).
     let items = reviewList(lang);
     const now = Date.now();
+    // daily goal "review N words": review-list words answered correctly in offline practice
+    if (end.practice && state.account) {
+      const reviewed = end.correctIds.filter((id) => items.some((r) => r.entryId === id)).length;
+      if (reviewed > 0) void goalsApi.reportReview(reviewed);
+    }
     for (const id of end.correctIds) items = recordCorrect(items, id, now);
     for (const m of end.missed) items = recordMiss(items, m.entryId, now);
     state.review[lang] = items;

@@ -122,6 +122,12 @@ describe("server integration", () => {
     // the scripted player answered in ~20 ms every round: anti-cheat counted those answers
     expect((await server.context.repo.getUser(a.userId))!.flags.fastAnswers).toBeGreaterThanOrEqual(3);
     expect((await server.context.repo.getUser(b.userId))!.flags.fastAnswers).toBeGreaterThanOrEqual(0);
+    // daily goals: the finished match counts as "play a battle"; ~20 ms answers do not count as "correct words"
+    const ga = (await server.context.repo.getUser(a.userId))!.goals!;
+    for (const g of ga.goals) {
+      if (g.kind === "battle") expect(g.progress).toBe(1);
+      if (g.kind === "correct") expect(g.progress).toBe(0);
+    }
     const profA = await me(a.token);
     expect(profA.coins).toBe(ea.coins!.earned);
     expect(profA.ratings.en).toBe(ea.rating!.after);

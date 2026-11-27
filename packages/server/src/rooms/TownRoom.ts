@@ -1,6 +1,6 @@
 import { Room, type Client } from "colyseus";
 import {
-  CHAT, EMOTES, isLearningLang, isNativeLang, isNearby, isWalkable, PRESET_PHRASES, takeToken, TOWN, TOWN_MSG,
+  CHAT, EMOTES, utcDayKey, isLearningLang, isNativeLang, isNearby, isWalkable, PRESET_PHRASES, takeToken, TOWN, TOWN_MSG,
   TOWN_SPAWN, questionLevels, cefrCompatible, validateChatText, type Bucket, type ChatBubble, type ChatModeration,
   type ChatSend, type FriendAction, type InviteAnswer, type LearningLang, type NativeLang, type TownPlayer,
 } from "@lingo/shared";
@@ -9,6 +9,7 @@ import { userFromToken } from "../auth.js";
 import { createBattle } from "../battleFactory.js";
 import { ctx } from "../context.js";
 import { withUserLock } from "../locks.js";
+import { countGoal } from "../goals.js";
 import { loadFilter } from "../moderation/filter.js";
 import type { UserRecord } from "../repo/types.js";
 
@@ -144,6 +145,20 @@ export class TownRoom extends Room {
       }
       other.client.send(TOWN_MSG.bubble, bubble);
     }
+    void this.countTownGoal(me.player.id);
+  }
+
+  /** Daily goal "say hi in town": the first chat / emote / phrase of the day counts (one write per player per day). */
+  private townGoalDone = new Map<string, string>();
+  private async countTownGoal(userId: string): Promise<void> {
+    const day = utcDayKey(Date.now());
+    if (this.townGoalDone.get(userId) === day) return;
+    this.townGoalDone.set(userId, day);
+    const { repo } = ctx();
+    await withUserLock(userId, async () => {
+      const u = await repo.getUser(userId);
+      if (u && countGoal(u, "town", 1)) await repo.saveUser(u);
+    });
   }
 
   private async moderate(c: Client, m: ChatModeration): Promise<void> {

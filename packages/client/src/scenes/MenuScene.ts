@@ -1,12 +1,18 @@
 import Phaser from "phaser";
 import { music } from "../music";
-import { dueCount, learningLangKey, type ProfileResponse } from "@lingo/shared";
+import { DAILY_GOALS, dueCount, learningLangKey, type DailyGoalsState, type ProfileResponse } from "@lingo/shared";
+import { UI } from "../art/palette";
 import { t } from "../i18n";
-import { fetchProfile } from "../net/api";
+import { fetchProfile, goalsApi } from "../net/api";
+import { sound } from "../sound";
 import { reviewList, save, state } from "../state";
-import { button, panel, text } from "../ui";
+import { button, panel, text, type Button } from "../ui";
 
 export class MenuScene extends Phaser.Scene {
+  private goals: DailyGoalsState | null = null;
+  private goalsBtn: Button | null = null;
+  private overlay: Phaser.GameObjects.Container | null = null;
+
   constructor() { super("Menu"); }
 
   create(): void {
@@ -17,16 +23,21 @@ export class MenuScene extends Phaser.Scene {
     text(this, W / 2, 46, t("app.title"), 40, { origin: 0.5, color: "#f5b453", bold: true });
     text(this, W / 2, 88, t("app.tagline"), 18, { origin: 0.5, color: "#a99bb5" });
 
-    panel(this, 20, H - 64, W - 40, 44);
-    text(this, 34, H - 42, `${t("menu.learning", { lang: t(learningLangKey(lang)) })} · ${t("menu.band", { band: state.bands[lang] ?? "A1" })}`, 16, { origin: [0, 0.5] });
-    const status = text(this, W - 34, H - 42, t("menu.offline"), 16, { origin: [1, 0.5], color: "#a99bb5" });
+    // portrait is too narrow for both on one line: learning language above, account status below
+    const narrow = H > W;
+    panel(this, 20, narrow ? H - 92 : H - 64, W - 40, narrow ? 72 : 44);
+    text(this, 34, narrow ? H - 70 : H - 42, `${t("menu.learning", { lang: t(learningLangKey(lang)) })} · ${t("menu.band", { band: state.bands[lang] ?? "A1" })}`, 16, { origin: [0, 0.5] });
+    const status = text(this, narrow ? 34 : W - 34, H - 42, t("menu.offline"), 16, { origin: [narrow ? 0 : 1, 0.5], color: "#a99bb5" });
 
     const due = dueCount(reviewList(lang), Date.now());
     const primary: [string, () => void][] = [
       [t("menu.playAi"), () => this.scene.start("Battle", { mode: "ai" })],
       [t("menu.playOnline"), () => this.scene.start("Battle", { mode: "online" })],
     ];
+    this.goals = null;
+    this.overlay = null;
     const secondary: [string, () => void][] = [
+      [t("goals.button", { done: "–", total: 3 }), () => this.openGoals()],
       [t("menu.town"), () => this.scene.start("Town")],
       [`${t("menu.review")}${due ? ` (${due})` : ""}`, () => this.scene.start("Review")],
       [t("menu.room"), () => this.scene.start("House")],
@@ -48,7 +59,8 @@ export class MenuScene extends Phaser.Scene {
     const sTop = portrait ? top + 170 : top + 90;
     secondary.forEach(([label, fn], i) => {
       const c = i % cols, r = Math.floor(i / cols);
-      button(this, W / 2 + (c - (cols - 1) / 2) * (sw + 16), sTop + r * 62, sw, 48, label, fn, 18);
+      const b = button(this, W / 2 + (c - (cols - 1) / 2) * (sw + 16), sTop + r * 62, sw, 48, label, fn, 18);
+      if (i === 0) this.goalsBtn = b;
     });
 
     void fetchProfile().then((p: ProfileResponse | null) => {
@@ -61,9 +73,59 @@ export class MenuScene extends Phaser.Scene {
         this.scene.restart();
         return;
       }
+      if (p.goals) { this.goals = p.goals; this.refreshGoalsButton(); }
       const rating = p.ratings[lang] ?? 1000;
       status.setText(`${p.name} · ${t("menu.level", { level: p.level })} · ${t("menu.rating", { rating })} · ${t("menu.coins", { coins: p.coins })}`).setColor("#f5b453");
     });
+  }
+
+  private refreshGoalsButton(): void {
+    const g = this.goals;
+    if (!g || !this.goalsBtn) return;
+    const done = g.goals.filter((x) => x.progress >= x.target).length;
+    const ready = g.goals.some((x) => x.progress >= x.target && !x.claimed);
+    this.goalsBtn.setLabel(`${ready ? "★ " : ""}${t("goals.button", { done, total: g.goals.length })}`);
+  }
+
+  /** Today's goals (design doc §6.5): progress, claim buttons, streak. */
+  private openGoals(): void {
+    this.overlay?.destroy();
+    const W = this.scale.width, H = this.scale.height;
+    const pw = Math.min(520, W - 40), ph = 368, px = (W - pw) / 2, py = (H - ph) / 2;
+    const items: Phaser.GameObjects.GameObject[] = [];
+    const shade = this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0).setInteractive();
+    items.push(shade, panel(this, px, py, pw, ph));
+    items.push(text(this, W / 2, py + 26, t("goals.title"), 22, { origin: 0.5, color: "#f5b453", bold: true }));
+    const g = this.goals;
+    if (!g) {
+      items.push(text(this, W / 2, py + ph / 2, t("goals.offline"), 16, { origin: 0.5, color: UI.textDim, wrap: pw - 40, align: "center" }));
+    } else {
+      items.push(text(this, W / 2, py + 54, t("goals.streak", { n: g.streak }), 14, { origin: 0.5, color: "#f29bb8" }));
+      g.goals.forEach((goal, i) => {
+        const y = py + 100 + i * 64;
+        const done = goal.progress >= goal.target;
+        items.push(text(this, px + 20, y - 10, t(`goals.kind.${goal.kind}` as never, { n: goal.target }), 17, { origin: [0, 0.5], wrap: pw - 190 }));
+        const bar = this.add.graphics();
+        bar.fillStyle(0x2a2233, 1).fillRect(px + 20, y + 10, pw - 230, 8);
+        bar.fillStyle(done ? 0x8cb33f : 0xf5b453, 1).fillRect(px + 20, y + 10, (pw - 230) * Math.min(1, goal.progress / goal.target), 8);
+        items.push(bar, text(this, px + pw - 170, y + 14, `${goal.progress}/${goal.target}`, 13, { origin: [1, 0.5], color: UI.textDim }));
+        const label = goal.claimed ? t("goals.claimed") : t("goals.claim", { coins: DAILY_GOALS.coins });
+        const b = button(this, px + pw - 80, y, 130, 40, label, () => void this.claim(i), 15);
+        b.setEnabled(done && !goal.claimed);
+        items.push(b.container);
+      });
+      items.push(text(this, W / 2, py + ph - 78, t("goals.note"), 12, { origin: 0.5, color: UI.textDim, wrap: pw - 40, align: "center" }));
+    }
+    items.push(button(this, W / 2, py + ph - 30, 160, 40, t("common.back"), () => { this.overlay?.destroy(); this.overlay = null; }, 16).container);
+    this.overlay = this.add.container(0, 0, items).setDepth(100);
+  }
+
+  private async claim(index: number): Promise<void> {
+    const r = await goalsApi.claim(index);
+    if (r.goals) this.goals = r.goals;
+    if (!r.error) sound.play("coin");
+    this.refreshGoalsButton();
+    if (this.scene.isActive()) this.openGoals();
   }
 
   private drawBackdrop(): void {

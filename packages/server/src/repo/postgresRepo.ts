@@ -1,4 +1,4 @@
-import type { Cefr, LearningLang } from "@lingo/shared";
+import type { Cefr, DailyGoalsState, LearningLang } from "@lingo/shared";
 import { withDefaults, type LeaderboardRow, type MatchRecord, type Repository, type UserRecord } from "./types.js";
 
 /** Minimal SQL client: satisfied by node-postgres Pool/Client and by PGlite. */
@@ -45,7 +45,7 @@ export class PostgresRepository implements Repository {
   private userParams(u: UserRecord): unknown[] {
     return [u.id, u.name, u.tokenHash, u.native, u.coins, u.xp, u.gamesPlayed, u.daily.day, u.daily.earned, u.daily.earnedFromBots,
       u.daily.hadHumanWin, u.createdAt, u.lastSeenAt, JSON.stringify(u.house), JSON.stringify(u.social), JSON.stringify(u.settings),
-      JSON.stringify({ ...u.flags, bandsSetAt: u.bandsSetAt ?? {}, recentPrompts: u.recentPrompts ?? [] }), u.season, u.authUserId ?? null];
+      JSON.stringify({ ...u.flags, bandsSetAt: u.bandsSetAt ?? {}, recentPrompts: u.recentPrompts ?? [], ...(u.goals ? { goals: u.goals } : {}) }), u.season, u.authUserId ?? null];
   }
 
   private async writeStats(c: SqlClient, u: UserRecord): Promise<void> {
@@ -74,8 +74,9 @@ export class PostgresRepository implements Repository {
       createdAt: Number(r.created_ms), lastSeenAt: Number(r.last_seen_ms), coins: r.coins, xp: r.xp, gamesPlayed: r.games_played,
       ratings: {}, ratedGames: {}, seasonGames: {}, bands: {},
       daily: { day: r.daily_day, earned: r.daily_earned, earnedFromBots: r.daily_earned_bots, hadHumanWin: r.daily_had_human_win },
-      flags: (({ bandsSetAt: _b, recentPrompts: _r, ...f }) => f)(json(r.flags) as UserRecord["flags"] & { bandsSetAt?: unknown; recentPrompts?: unknown }) as UserRecord["flags"],
+      flags: (({ bandsSetAt: _b, recentPrompts: _r, goals: _g, ...f }) => f)(json(r.flags) as UserRecord["flags"] & { bandsSetAt?: unknown; recentPrompts?: unknown; goals?: unknown }) as UserRecord["flags"],
       recentPrompts: ((json(r.flags) as { recentPrompts?: string[] }).recentPrompts ?? []),
+      ...((json(r.flags) as { goals?: DailyGoalsState }).goals ? { goals: (json(r.flags) as { goals: DailyGoalsState }).goals } : {}),
       bandsSetAt: ((json(r.flags) as { bandsSetAt?: UserRecord["bandsSetAt"] }).bandsSetAt ?? {}),
       house: json(r.house) as UserRecord["house"],
       social: json(r.social) as UserRecord["social"], settings: json(r.settings) as UserRecord["settings"], season: r.season,

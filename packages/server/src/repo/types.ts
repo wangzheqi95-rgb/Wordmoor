@@ -1,4 +1,4 @@
-import { newHouse, type Cefr, type HouseState, type LearningLang, type NativeLang } from "@lingo/shared";
+import { newHouse, type Cefr, type DailyGoalsState, type HouseState, type LearningLang, type NativeLang } from "@lingo/shared";
 
 export interface DailyCounters {
   /** UTC day key YYYY-MM-DD */
@@ -47,6 +47,8 @@ export interface UserRecord {
   seasonGames?: Partial<Record<LearningLang, number>>;
   /** Prompt word ids of the last ranked matches (newest first), so words do not repeat across 5 matches. */
   recentPrompts?: string[];
+  /** Today's 3 daily goals and the streak (design doc §6.5 v3.6). */
+  goals?: DailyGoalsState;
 }
 
 export interface SocialState {

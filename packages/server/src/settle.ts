@@ -5,6 +5,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { ratingOf, rollDaily } from "./auth.js";
 import { withUserLock } from "./locks.js";
+import { countGoal } from "./goals.js";
 import type { Repository, UserRecord } from "./repo/types.js";
 
 const DAY = 24 * 3600_000;
@@ -85,6 +86,10 @@ async function settleLocked(repo: Repository, inp: SettleInput): Promise<[Battle
     u.lastSeenAt = now;
     // remember this match's words (5 matches x 10 rounds) so they are not asked again soon
     if (!inp.friendly) u.recentPrompts = [...summary.promptIds, ...(u.recentPrompts ?? [])].slice(0, RECENT_PROMPTS_KEPT);
+    // daily goals: a battle counts once the player really answered (same 3-answer rule as coins);
+    // "correct" counts answers slower than the instant-guess cut-off (correctIds)
+    if (s.answeredRounds >= 3) countGoal(u, "battle", 1, now);
+    countGoal(u, "correct", s.correctIds.length, now);
     await repo.saveUser(u);
 
     coins[side] = reward.coins;

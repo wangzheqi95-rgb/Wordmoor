@@ -24,3 +24,4 @@ export * from "./battleV3.js";
 export * from "./avatarSpec.js";
 export * from "./spell.js";
 export * from "./townGrid.js";
+export * from "./daily.js";

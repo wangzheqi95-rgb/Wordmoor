@@ -1,8 +1,10 @@
 import express, { type Request, type Response } from "express";
 import cors from "cors";
 import {
-  isCefr, isLearningLang, ECONOMY, levelForXp, seasonAt, daysLeftInSeason, type ProfileResponse, type GuestResponse,
+  isCefr, isLearningLang, ECONOMY, levelForXp, seasonAt, daysLeftInSeason, claimGoal, rollGoals, utcDayKey, DAILY_GOALS,
+  type ProfileResponse, type GuestResponse,
 } from "@lingo/shared";
+import { countGoal } from "./goals.js";
 import { createGuest, rollDaily, userFromToken } from "./auth.js";
 import type { AppContext } from "./context.js";
 import { mountShopRoutes } from "./shopRoutes.js";
@@ -43,14 +45,48 @@ export function createHttpApp(c: AppContext): express.Express {
     await withUserLock(u.id, async () => {
       const fresh = (await c.repo.getUser(u.id))!;
       rollDaily(fresh, Date.now());
+      fresh.goals = rollGoals(fresh.goals, fresh.id, utcDayKey(Date.now()));
       await c.repo.saveUser(fresh);
       Object.assign(u, fresh);
     });
     const body: ProfileResponse = {
       userId: u.id, name: u.name, coins: u.coins, ratings: u.ratings, gamesPlayed: u.gamesPlayed,
       earnedToday: u.daily.earned, dailyCap: ECONOMY.dailyCap, xp: u.xp, level: levelForXp(u.xp), bands: u.bands, house: u.house,
+      goals: u.goals,
     };
     res.json(body);
+  });
+
+  /**
+   * Daily goals. Battles and town interactions are counted by the server; reviewing happens offline in the
+   * browser, so the client reports it (capped per call; at most 5 count per day anyway).
+   */
+  app.post("/api/goals/progress", async (req: Request, res: Response) => {
+    const u = await auth(req);
+    if (!u) { res.status(401).json({ error: "unauthorized" }); return; }
+    const n = Number(req.body?.n);
+    if (req.body?.kind !== "review" || !Number.isInteger(n) || n < 1 || n > DAILY_GOALS.maxReviewReport) { res.status(400).json({ error: "bad-request" }); return; }
+    const goals = await withUserLock(u.id, async () => {
+      const fresh = (await c.repo.getUser(u.id))!;
+      if (countGoal(fresh, "review", n)) await c.repo.saveUser(fresh);
+      return fresh.goals;
+    });
+    res.json({ goals });
+  });
+
+  app.post("/api/goals/claim", async (req: Request, res: Response) => {
+    const u = await auth(req);
+    if (!u) { res.status(401).json({ error: "unauthorized" }); return; }
+    const out = await withUserLock(u.id, async () => {
+      const fresh = (await c.repo.getUser(u.id))!;
+      fresh.goals = rollGoals(fresh.goals, fresh.id, utcDayKey(Date.now()));
+      const r = claimGoal(fresh.goals, Number(req.body?.index));
+      if (!r.ok) return { status: 400, body: { error: r.error, goals: fresh.goals } };
+      fresh.coins += r.coins; // outside the battle cap (design doc §10.2)
+      await c.repo.saveUser(fresh);
+      return { status: 200, body: { coins: fresh.coins, earned: r.coins, streak: r.streak, goals: fresh.goals } };
+    });
+    res.status(out.status).json(out.body);
   });
 
   /**
