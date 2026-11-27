@@ -20,3 +20,4 @@ export * from "./season.js";
 export * from "./town.js";
 export * from "./anticheat.js";
 export * from "./monsters.js";
+export * from "./battleV3.js";
