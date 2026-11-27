@@ -97,6 +97,11 @@ export const goalsApi = {
   claim: (index: number) => post<{ coins?: number; earned?: number; streak?: number; goals?: DailyGoalsState }>("/api/goals/claim", { index }),
 };
 
+/** Adventure clears: best stars kept on the server, one-time first-clear coins. */
+export const adventureApi = {
+  clear: (id: string, lang: LearningLang, stars: number) => post<{ earned?: number; coins?: number; stars?: Record<string, number> }>("/api/adventure/clear", { id, lang, stars }),
+};
+
 export const shopApi = {
   buy: (itemId: string) => post<HouseMutation>("/api/shop/buy", { itemId }),
   sell: (uid: string) => post<HouseMutation>("/api/shop/sell", { uid }),

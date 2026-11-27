@@ -71,3 +71,28 @@ export function stageUnlocked(chapter: ChapterSpec, index: number, stars: Readon
 
 export const bossUnlocked = (chapter: ChapterSpec, stars: Readonly<Record<string, number>>): boolean =>
   (stars[chapter.stages[chapter.stages.length - 1].id] ?? 0) > 0;
+
+/**
+ * First-clear rewards (design doc §10.2: one-time 50-200 coins, outside the daily battle cap). Stages are played
+ * offline and reported by the client, so the amounts are small and paid once per stage: at most
+ * 6 x 50 + 200 = 500 coins per chapter per account.
+ */
+export const ADVENTURE_REWARDS = { stage: 50, boss: 200 } as const;
+
+/** Every stage id and boss id ("ch1-boss") with its first-clear reward. */
+export function adventureRewardFor(id: string): number | null {
+  for (const ch of CHAPTERS) {
+    if (ch.stages.some((s) => s.id === id)) return ADVENTURE_REWARDS.stage;
+    if (id === `${ch.id}-boss`) return ADVENTURE_REWARDS.boss;
+  }
+  return null;
+}
+
+/** Record a clear: keeps the best stars; returns the coins to pay (only the first time). */
+export function recordClear(stars: Record<string, number>, id: string, got: number): number {
+  const reward = adventureRewardFor(id);
+  if (reward === null || !Number.isInteger(got) || got < 1 || got > 3) return 0;
+  const first = !(stars[id] > 0);
+  stars[id] = Math.max(stars[id] ?? 0, got);
+  return first ? reward : 0;
+}

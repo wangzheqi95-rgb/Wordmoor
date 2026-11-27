@@ -6,7 +6,8 @@
  */
 import Phaser from "phaser";
 import { BOSSES, bossUnlocked, CHAPTERS, stageUnlocked, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
-import { chapterWords, starsFor } from "../adventure";
+import { chapterWords, mergeStars, starsFor } from "../adventure";
+import { fetchProfile } from "../net/api";
 import { loadBackdrop, sceneEntry } from "../art/backdrop";
 import { UI } from "../art/palette";
 import { t } from "../i18n";
@@ -33,6 +34,8 @@ export class AdventureScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height, portrait = isPortrait(this);
     const lang = state.learning!;
     const stars = starsFor(lang);
+    // stars earned on another device come from the server
+    void fetchProfile().then((p) => { if (p && this.scene.isActive() && mergeStars(lang, p.adventure?.[lang])) this.scene.restart(); });
     // placeholder map: the real C chapter map ("chapter1-map") is used as soon as it is imported
     const mapKey = this.textures.exists("scene_chapter1-map") ? "scene_chapter1-map" : this.textures.exists("scene_town") ? "scene_town" : null;
     if (mapKey) {

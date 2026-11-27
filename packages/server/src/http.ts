@@ -2,7 +2,7 @@ import express, { type Request, type Response } from "express";
 import cors from "cors";
 import {
   isCefr, isLearningLang, ECONOMY, levelForXp, seasonAt, daysLeftInSeason, claimGoal, rollGoals, utcDayKey, DAILY_GOALS,
-  HOUSE_VISITS, isAgeGroup, type ProfileResponse, type GuestResponse,
+  HOUSE_VISITS, isAgeGroup, adventureRewardFor, recordClear, type ProfileResponse, type GuestResponse,
 } from "@lingo/shared";
 import { countGoal } from "./goals.js";
 import { createGuest, rollDaily, userFromToken } from "./auth.js";
@@ -55,6 +55,7 @@ export function createHttpApp(c: AppContext): express.Express {
       userId: u.id, name: u.name, coins: u.coins, ratings: u.ratings, gamesPlayed: u.gamesPlayed,
       earnedToday: u.daily.earned, dailyCap: ECONOMY.dailyCap, xp: u.xp, level: levelForXp(u.xp), bands: u.bands, house: u.house,
       goals: u.goals,
+      adventure: u.adventure ?? {},
     };
     res.json(body);
   });
@@ -74,6 +75,27 @@ export function createHttpApp(c: AppContext): express.Express {
       return fresh.goals;
     });
     res.json({ goals });
+  });
+
+  /**
+   * Adventure clear (stages are played offline): keeps the best stars and pays the one-time first-clear reward
+   * (design doc §10.2; at most 500 coins per chapter, outside the battle cap).
+   */
+  app.post("/api/adventure/clear", async (req: Request, res: Response) => {
+    const u = await auth(req);
+    if (!u) { res.status(401).json({ error: "unauthorized" }); return; }
+    const id = String(req.body?.id ?? ""), lang = req.body?.lang, stars = Number(req.body?.stars);
+    if (!isLearningLang(lang) || adventureRewardFor(id) === null || !Number.isInteger(stars) || stars < 1 || stars > 3) { res.status(400).json({ error: "bad-request" }); return; }
+    const out = await withUserLock(u.id, async () => {
+      const fresh = (await c.repo.getUser(u.id))!;
+      fresh.adventure ??= {};
+      const mine = (fresh.adventure[lang] ??= {});
+      const earned = recordClear(mine, id, stars);
+      fresh.coins += earned;
+      await c.repo.saveUser(fresh);
+      return { earned, coins: fresh.coins, stars: mine };
+    });
+    res.json(out);
   });
 
   app.post("/api/goals/claim", async (req: Request, res: Response) => {

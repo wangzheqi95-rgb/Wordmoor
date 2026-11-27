@@ -49,6 +49,8 @@ export interface UserRecord {
   recentPrompts?: string[];
   /** Today's 3 daily goals and the streak (design doc §6.5 v3.6). */
   goals?: DailyGoalsState;
+  /** Adventure progress: best stars per stage / boss id, per learning language. */
+  adventure?: Partial<Record<LearningLang, Record<string, number>>>;
 }
 
 export interface SocialState {

@@ -2,8 +2,9 @@ import Phaser from "phaser";
 import { music } from "../music";
 import { stageStars, recordCorrect, recordMiss, type BattleEndMsg, type PlayerCard } from "@lingo/shared";
 import { t } from "../i18n";
+import { sound } from "../sound";
 import { speak } from "../speech";
-import { goalsApi } from "../net/api";
+import { adventureApi, goalsApi, isChildOffline } from "../net/api";
 import { recordStars } from "../adventure";
 import { reviewList, save, state } from "../state";
 import { button, panel, text } from "../ui";
@@ -42,9 +43,11 @@ export class ResultScene extends Phaser.Scene {
       recordStars(lang, data.stageId, stars);
       text(this, W / 2, y, `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`, 30, { origin: 0.5, color: "#f5b453" }); y += 34;
       text(this, W / 2, y, t("adv.starRules"), 13, { origin: 0.5, color: "#a99bb5" }); y += 24;
+      if (stars > 0) { this.reportClear(data.stageId, stars, y); y += 26; } // a row for "first clear +coins"
     } else if (data.chapterId && end.result === "win") {
       recordStars(lang, `${data.chapterId}-boss`, 3);
       text(this, W / 2, y, t("adv.bossCleared"), 18, { origin: 0.5, color: "#f5b453" }); y += 30;
+      this.reportClear(`${data.chapterId}-boss`, 3, y); y += 26;
     } else if (end.practice) {
       text(this, W / 2, y, t("result.practice"), 16, { origin: 0.5, color: "#a99bb5" }); y += 30;
     } else {
@@ -87,5 +90,15 @@ export class ResultScene extends Phaser.Scene {
     else button(this, W / 2 - 130, by, 230, 50, t("result.again"), () => this.scene.start("Battle", { mode, stageId: data.stageId ?? undefined, chapterId: data.chapterId ?? undefined }), 20);
     if (adventure) button(this, W / 2 + 130, by, 230, 50, t("adv.map"), () => this.scene.start("Adventure"), 20);
     else button(this, W / 2 + 130, by, 230, 50, t("result.menu"), () => this.scene.start("Menu"), 20);
+  }
+
+  /** Tell the server about an adventure clear; the first clear of a stage or boss pays coins once. */
+  private reportClear(id: string, stars: number, y: number): void {
+    if (!state.account || isChildOffline()) return;
+    void adventureApi.clear(id, state.learning!, stars).then((r) => {
+      if (!this.scene.isActive() || !r.earned) return;
+      sound.play("coin");
+      text(this, this.scale.width / 2, y, t("adv.firstClear", { n: r.earned }), 16, { origin: 0.5, color: "#f5b453", bold: true }).setStroke("#1a1423", 4);
+    });
   }
 }

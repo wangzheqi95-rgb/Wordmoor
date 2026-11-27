@@ -29,3 +29,13 @@ export function recordStars(lang: LearningLang, stageId: string, stars: number):
   m[stageId] = Math.max(m[stageId] ?? 0, stars);
   save();
 }
+
+/** Merge stars from the server (another device) into this device's; returns true if anything changed. */
+export function mergeStars(lang: LearningLang, server: Record<string, number> | undefined): boolean {
+  if (!server) return false;
+  let changed = false;
+  for (const [id, n] of Object.entries(server)) {
+    if (n > (starsFor(lang)[id] ?? 0)) { recordStars(lang, id, n); changed = true; }
+  }
+  return changed;
+}

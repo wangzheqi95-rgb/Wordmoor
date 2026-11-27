@@ -129,6 +129,8 @@ export interface ProfileResponse {
   house: HouseState;
   /** Today's daily goals and streak (design doc §6.5). */
   goals?: DailyGoalsState;
+  /** Adventure: best stars per stage / boss id, per learning language. */
+  adventure?: Partial<Record<LearningLang, Record<string, number>>>;
 }
 
 export const MSG = {

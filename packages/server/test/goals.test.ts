@@ -69,3 +69,21 @@ describe("daily goals API", () => {
     expect(u.goals!.streak).toBe(0); // the streak broke long ago
   });
 });
+
+describe("adventure clears (design doc §10.2 first-clear rewards)", () => {
+  it("pays the first clear once, keeps the best stars, refuses unknown stages", async () => {
+    const g = await guest();
+    const clear = (id: string, stars: number) => post(g.token, "/api/adventure/clear", { id, lang: "en", stars }) as Promise<{ status: number; body: { earned?: number; stars?: Record<string, number>; error?: string } }>;
+    expect((await clear("9-9", 3)).body.error).toBe("bad-request");
+    expect((await clear("1-1", 4)).body.error).toBe("bad-request");
+    expect((await clear("1-1", 1)).body.earned).toBe(50);
+    const again = await clear("1-1", 3);
+    expect(again.body.earned).toBe(0);
+    expect(again.body.stars!["1-1"]).toBe(3);
+    expect((await clear("1-1", 2)).body.stars!["1-1"]).toBe(3);
+    expect((await clear("ch1-boss", 3)).body.earned).toBe(200);
+    const me = (await (await fetch(`${base}/api/me`, { headers: { authorization: `Bearer ${g.token}` } })).json()) as ProfileResponse;
+    expect(me.adventure?.en?.["ch1-boss"]).toBe(3);
+    expect(me.coins).toBe(250);
+  });
+});
