@@ -3,6 +3,7 @@ import {
   CHAT, EMOTES, findPath, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, townMap, validateChatText, isWalkable,
   type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer, type TownTile,
 } from "@lingo/shared";
+import { paintGround, type GroundKind } from "../art/ground";
 import { UI } from "../art/palette";
 import { t } from "../i18n";
 import { EMOTE_GLYPHS, TownClient } from "../net/townClient";
@@ -14,6 +15,9 @@ const TILE = 16;
 const TILE_TEX: Record<TownTile, string> = {
   g: "tile_grass", p: "tile_path", w: "tile_water", t: "tile_tree", h: "tile_cottage", d: "tile_door", f: "tile_fountain", b: "tile_board", l: "tile_flowers",
 };
+
+/** Ground under each tile type (objects stand on grass or path). */
+const GROUND_OF: Record<TownTile, GroundKind> = { g: "grass", p: "path", w: "water", t: "grass", h: "grass", d: "grass", f: "path", b: "path", l: "grass" };
 
 interface Avatar {
   p: TownPlayer;
@@ -76,12 +80,19 @@ export class TownScene extends Phaser.Scene {
   private ui<T extends Phaser.GameObjects.GameObject>(o: T): T { this.uiObjs.push(o); this.cameras.main.ignore(o); return o; }
 
   private drawMap(): void {
-    const rt = this.add.renderTexture(0, 0, TOWN_W * TILE, TOWN_H * TILE).setOrigin(0);
     const m = townMap();
+    // ground (grass, path, water) is painted procedurally with soft edges; objects go on top
+    if (!this.textures.exists("town_ground")) {
+      const canvas = document.createElement("canvas");
+      canvas.width = TOWN_W * TILE; canvas.height = TOWN_H * TILE;
+      paintGround(canvas.getContext("2d")!, TOWN_W, TOWN_H, (x, y) => GROUND_OF[m[y][x]], TILE);
+      this.textures.addCanvas("town_ground", canvas);
+    }
+    this.world(this.add.image(0, 0, "town_ground").setOrigin(0));
+    const rt = this.add.renderTexture(0, 0, TOWN_W * TILE, TOWN_H * TILE).setOrigin(0);
     for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) {
       const tile = m[y][x];
-      if (tile !== "g") rt.drawFrame("tile_grass", undefined, x * TILE, y * TILE);
-      rt.drawFrame(TILE_TEX[tile], undefined, x * TILE, y * TILE);
+      if (tile !== "g" && tile !== "p" && tile !== "w") rt.drawFrame(TILE_TEX[tile], undefined, x * TILE, y * TILE);
     }
     this.world(rt);
   }

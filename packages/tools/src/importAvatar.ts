@@ -251,6 +251,95 @@ export function processFullFigureSheet(src: Image, n: number, opts: { stripFace?
   return { image: out, anchors, heads };
 }
 
+// ---- dressed sheets: the base figure re-drawn by Gemini wearing ONE part, in that part's key colours ----
+
+/**
+ * Key colours Gemini uses for each dressed sheet (source) and the game channel they map to.
+ * Index i of the source ramp maps to index min(i, len-1) of the game ramp.
+ */
+export const DRESSED_SOURCE_KEYS: Record<string, { channel: keyof typeof COLOR_KEYS; keys: string[] }> = {
+  top: { channel: "top", keys: ["#ffff00", "#c0c000", "#808000"] },
+  bottom: { channel: "bottom", keys: ["#00ffff", "#00c0c0", "#008080"] },
+  shoes: { channel: "shoes", keys: ["#0000ff", "#0000c0", "#000080"] },
+  hair: { channel: "hair", keys: ["#00ff00", "#00c000", "#008000"] },
+};
+
+const OTHER_KEYS = [...COLOR_KEYS.skin.map(hex), hex(OUTLINE_KEY), hex("#f2ecf7"), hex("#3b2d4a")];
+
+/**
+ * Pull one part out of a dressed full-figure sheet. Uses the BASE sheet's per-cell anchors, so
+ * the part lands exactly where the base body is (Gemini's 1-2 source px drift is < 1/3 logical px).
+ * Part pixels = cells whose colour snaps to the sheet's key colours; plus the drawn outline next
+ * to them (for hair only where it is the silhouette edge, so eyes under the fringe stay out).
+ */
+export function extractDressedPart(src: Image, anchors: CellAnchor[], kind: keyof typeof DRESSED_SOURCE_KEYS): Image {
+  const { channel, keys } = DRESSED_SOURCE_KEYS[kind];
+  const srcKeys = keys.map(hex), dst = COLOR_KEYS[channel].map(hex);
+  const palette = [...srcKeys, ...OTHER_KEYS];
+  const ol = hex(OUTLINE_KEY);
+  const n = anchors.length;
+  const out = createImage(AVATAR_W * n, AVATAR_H);
+  for (let k = 0; k < n; k++) {
+    const a = anchors[k];
+    const cell = keepLargestComponent(removeGreyBackground(crop(src, a.cellX, a.cellY, a.cellW, a.cellH)));
+    const fig = snapToAvatarPalette(anchoredDownsample(cell, a.scale, a.cx, a.bottom), palette);
+    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= AVATAR_W || y >= AVATAR_H ? -1 : (y * AVATAR_W + x) * 4);
+    const keyIdx = (i: number) => (i < 0 || fig.data[i + 3] < 128 ? -1 : srcKeys.findIndex((c) => c[0] === fig.data[i] && c[1] === fig.data[i + 1] && c[2] === fig.data[i + 2]));
+    const isOl = (i: number) => i >= 0 && fig.data[i + 3] >= 128 && fig.data[i] === ol[0] && fig.data[i + 1] === ol[1] && fig.data[i + 2] === ol[2];
+    const empty = (x: number, y: number) => { const i = at(x, y); return i < 0 || fig.data[i + 3] < 128; };
+    for (let y = 0; y < AVATAR_H; y++) for (let x = 0; x < AVATAR_W; x++) {
+      const i = at(x, y), o = (y * out.width + k * AVATAR_W + x) * 4;
+      const ki = keyIdx(i);
+      if (ki >= 0) { out.data.set([...dst[Math.min(ki, dst.length - 1)], 255], o); continue; }
+      if (!isOl(i)) continue;
+      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      const touchesPart = nb.some(([dx, dy]) => keyIdx(at(x + dx, y + dy)) >= 0);
+      const edge = nb.some(([dx, dy]) => empty(x + dx, y + dy));
+      if (touchesPart && (kind !== "hair" || edge)) out.data.set([...ol, 255], o);
+    }
+    fillPinholes(out, k);
+  }
+  return out;
+}
+
+/** Fill 1px gaps inside a part (part pixels on both left+right or both above+below) with the mid key of a neighbour. */
+export function fillPinholes(img: Image, cell: number): void {
+  const ox = cell * AVATAR_W;
+  const idx = (x: number, y: number) => (x < 0 || y < 0 || x >= AVATAR_W || y >= AVATAR_H ? -1 : (y * img.width + ox + x) * 4);
+  const solid = (x: number, y: number) => { const i = idx(x, y); return i >= 0 && img.data[i + 3] >= 128; };
+  const ol = hex(OUTLINE_KEY);
+  const isOl = (i: number) => img.data[i] === ol[0] && img.data[i + 1] === ol[1] && img.data[i + 2] === ol[2];
+  const holes: [number, number, number][] = [];
+  for (let y = 0; y < AVATAR_H; y++) for (let x = 0; x < AVATAR_W; x++) {
+    if (solid(x, y)) continue;
+    const pairs: [number, number][] = (solid(x - 1, y) && solid(x + 1, y)) ? [[x - 1, y], [x + 1, y]] : (solid(x, y - 1) && solid(x, y + 1)) ? [[x, y - 1], [x, y + 1]] : [];
+    if (!pairs.length) continue;
+    const src = pairs.map(([a, b]) => idx(a, b)).find((i) => !isOl(i)) ?? idx(...pairs[0]);
+    holes.push([x, y, src]);
+  }
+  for (const [x, y, src] of holes) img.data.set(img.data.subarray(src, src + 4), idx(x, y));
+}
+
+/** Hair from a dressed sheet -> 6 head cells (front, frontTilt, side, sideTilt, back, backTilt), head box at x=6/7, y=6. */
+export function hairHeadCells(part: Image, heads: { x: number; y: number }[]): Image {
+  const body = sheetCells("body");
+  const pick = { front: body.indexOf("down"), side: body.indexOf("sideStand"), back: body.indexOf("backStand") }; // first match = upper-pose cells
+  const cells = sheetCells("hairFront");
+  const out = createImage(AVATAR_W * cells.length, AVATAR_H);
+  cells.forEach((c, j) => {
+    const view = c.replace("Tilt", "") as keyof typeof pick;
+    const k = pick[view], h = heads[k];
+    const sx = (view === "side" ? 7 : 6) - h.x, sy = 6 - h.y;
+    for (let y = 0; y < AVATAR_H; y++) for (let x = 0; x < AVATAR_W; x++) {
+      const fx = x - sx, fy = y - sy;
+      if (fx < 0 || fy < 0 || fx >= AVATAR_W || fy >= AVATAR_H) continue;
+      const i = (fy * part.width + k * AVATAR_W + fx) * 4;
+      if (part.data[i + 3] >= 128) out.data.set(part.data.subarray(i, i + 4), (y * out.width + j * AVATAR_W + x) * 4);
+    }
+  });
+  return out;
+}
+
 if (process.argv[1]?.endsWith("importAvatar.ts")) {
   const dry = process.argv.includes("--dry");
   if (!existsSync(SRC)) { console.log(`no ${SRC} yet — nothing to import`); process.exit(0); }
@@ -259,6 +348,21 @@ if (process.argv[1]?.endsWith("importAvatar.ts")) {
   manifest.avatarParts ??= [];
   for (const f of readdirSync(SRC).filter((x) => x.endsWith(".png") && !x.includes("preview"))) {
     const m = /^([a-zA-Z]+)__([\w-]+)\.png$/.exec(f);
+    // dressed full-figure sheets (same 7x4 layout as the base): top / bottom / shoes / hair
+    if (m && m[1] in DRESSED_SOURCE_KEYS && f !== "body__base.png" && readPng(SRC + f).width === readPng(`${SRC}body__base.png`).width) {
+      const anchors = JSON.parse(readFileSync(`${SRC}body__base.anchors.json`, "utf8")) as CellAnchor[];
+      const baseHeads = manifest.avatarParts.find((p) => p.layer === "body" && p.id === "base")?.heads ?? [];
+      const part = extractDressedPart(readPng(SRC + f), anchors, m[1] as keyof typeof DRESSED_SOURCE_KEYS);
+      const layer = (m[1] === "hair" ? "hairFront" : m[1]) as AvatarLayer, id = m[2];
+      const img = m[1] === "hair" ? hairHeadCells(part, baseHeads) : part;
+      const file = `avatar/${layer}/${id}.png`;
+      console.log(`${f}: dressed sheet -> ${file}`);
+      if (dry) continue;
+      writePng(ASSETS + file, img);
+      manifest.avatarParts = manifest.avatarParts.filter((p) => !(p.layer === layer && p.id === id));
+      manifest.avatarParts.push({ layer, id, file, provided: true });
+      continue;
+    }
     if (!m || !(AVATAR_LAYERS as readonly string[]).includes(m[1])) { console.warn(`skip ${f}: name must be <layer>__<id>.png with layer in ${AVATAR_LAYERS.join(", ")}`); continue; }
     const layer = m[1] as AvatarLayer, id = m[2];
     let out: Image;

@@ -453,6 +453,30 @@
           "y": 3
         }
       ]
+    },
+    {
+      "layer": "bottom",
+      "id": "trousers",
+      "file": "avatar/bottom/trousers.png",
+      "provided": true
+    },
+    {
+      "layer": "hairFront",
+      "id": "bob",
+      "file": "avatar/hairFront/bob.png",
+      "provided": true
+    },
+    {
+      "layer": "shoes",
+      "id": "boots",
+      "file": "avatar/shoes/boots.png",
+      "provided": true
+    },
+    {
+      "layer": "top",
+      "id": "tunic",
+      "file": "avatar/top/tunic.png",
+      "provided": true
     }
   ]
 }

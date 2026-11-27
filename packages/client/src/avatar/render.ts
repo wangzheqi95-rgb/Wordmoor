@@ -67,6 +67,8 @@ export class AvatarRenderer {
 
   private drawLayer(ctx: CanvasRenderingContext2D, px: Px, layer: AvatarLayer, id: string, pose: FramePose, cfg: AvatarConfig) {
     if (id === "none") return;
+    // hair cut from a dressed sheet is all in hairFront; don't add the placeholder back hair
+    if (layer === "hairBack" && !this.scene.textures.exists(partKey(layer, id)) && this.scene.textures.exists(partKey("hairFront", id))) return;
     const tex = this.scene.textures.exists(partKey(layer, id)) ? this.scene.textures.get(partKey(layer, id)).getSourceImage() as HTMLImageElement : null;
     if (tex) {
       // Imported art: cells of 24x32 left to right; head layers are moved by the head offset.
@@ -81,10 +83,16 @@ export class AvatarRenderer {
       };
       // Body sheet cells are full figures: legs come from the leg-pose cell (below the hip line),
       // head/torso/arms from the upper-pose cell (above it).
-      if (layer === "body" && FULL_FIGURE_LEG_POSES.includes(pose.legs)) {
-        // whole-figure pose (sit, jump): the leg cell already contains the full body; only lift for jumps
-        ctx.drawImage(tex, cellIndex(layer, pose, "legs") * AVATAR_W, 0, AVATAR_W, AVATAR_H, 0, Math.min(0, pose.dy), AVATAR_W, AVATAR_H);
-      } else if (layer === "body") { blit(cellIndex(layer, pose, "legs"), [AVATAR_HIP_Y, AVATAR_H]); blit(cellIndex(layer, pose, "upper"), [0, AVATAR_HIP_Y]); } else blit(cellIndex(layer, pose));
+      // Clothing cut from dressed full-figure sheets has the same 26 cells as the body and is composed the same way.
+      const fullFigure = layer === "body" || (!headLayer && tex.width === sheetCells("body").length * AVATAR_W);
+      if (fullFigure && FULL_FIGURE_LEG_POSES.includes(pose.legs)) {
+        // whole-figure pose (sit, jump): the leg cell already contains the full figure; only lift for jumps
+        ctx.drawImage(tex, cellIndex("body", pose, "legs") * AVATAR_W, 0, AVATAR_W, AVATAR_H, 0, Math.min(0, pose.dy), AVATAR_W, AVATAR_H);
+      } else if (fullFigure) {
+        const y0 = pose.dy;
+        const part = (cell: number, r0: number, r1: number) => { if (cell >= 0) ctx.drawImage(tex, cell * AVATAR_W, r0, AVATAR_W, r1 - r0, 0, y0 + r0, AVATAR_W, r1 - r0); };
+        part(cellIndex("body", pose, "legs"), AVATAR_HIP_Y, AVATAR_H); part(cellIndex("body", pose, "upper"), 0, AVATAR_HIP_Y);
+      } else blit(cellIndex(layer, pose));
       return;
     }
     switch (layer) {

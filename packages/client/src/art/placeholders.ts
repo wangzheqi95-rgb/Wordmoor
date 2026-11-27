@@ -45,8 +45,8 @@ const PAINTERS: Record<string, Painter> = {
     px(c, "f", 0, 0, 16, 16);
     px(c, "g", 2, 4, 5, 1); px(c, "g", 9, 10, 5, 1); px(c, "h", 4, 4, 2, 1); px(c, "h", 11, 10, 2, 1);
   },
+  // object tiles have transparent backgrounds: the procedural ground shows through
   tile_tree: (c) => {
-    px(c, "b", 0, 0, 16, 16);
     px(c, "0", 2, 1, 12, 11); px(c, "a", 3, 2, 10, 9); px(c, "b", 4, 3, 5, 4); px(c, "c", 5, 3, 2, 2);
     px(c, "0", 6, 11, 4, 5); px(c, "i", 7, 11, 2, 5);
   },
@@ -59,15 +59,12 @@ const PAINTERS: Record<string, Painter> = {
     px(c, "k", 0, 7, 16, 9); px(c, "i", 4, 8, 8, 8); px(c, "j", 5, 9, 6, 7); px(c, "8", 9, 12, 1, 1);
   },
   tile_fountain: (c) => {
-    px(c, "l", 0, 0, 16, 16);
     px(c, "s", 1, 3, 14, 12); px(c, "t", 2, 4, 12, 10); px(c, "g", 3, 5, 10, 8); px(c, "h", 7, 2, 2, 8); px(c, "4", 7, 1, 2, 2);
   },
   tile_board: (c) => {
-    px(c, "l", 0, 0, 16, 16);
     px(c, "i", 2, 2, 12, 9); px(c, "k", 3, 3, 10, 7); px(c, "4", 4, 4, 4, 2); px(c, "4", 8, 6, 4, 2); px(c, "i", 4, 11, 2, 5); px(c, "i", 10, 11, 2, 5);
   },
   tile_flowers: (c) => {
-    px(c, "b", 0, 0, 16, 16);
     for (const [x, y, k] of [[3, 3, "q"], [9, 2, "8"], [12, 8, "p"], [5, 10, "9"], [10, 12, "q"], [2, 13, "8"]] as const) { px(c, k, x, y, 2, 2); px(c, "c", x, y + 2, 1, 1); }
   },
   furn_straw_bed: (c) => {

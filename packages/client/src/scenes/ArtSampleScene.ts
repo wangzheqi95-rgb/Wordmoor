@@ -5,13 +5,14 @@
  * player-facing, so it is exempt from the i18n rule).
  */
 import Phaser from "phaser";
+import { paintGround, type GroundKind } from "../art/ground";
 import { RAMPS, type AvatarConfig, type ColorChannel } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { PLACEHOLDER_PARTS } from "../avatar/placeholderParts";
 import { drawFrame, text } from "../ui";
 
-const DEFAULT: AvatarConfig = { hair: "short", eyes: "round", top: "tunic", bottom: "pants", shoes: "boots", accessory: "none", colors: { skin: 1, hair: 1, top: 0, bottom: 0, shoes: 0, accessory: 0 } };
+const DEFAULT: AvatarConfig = { hair: "bob", eyes: "round", top: "tunic", bottom: "trousers", shoes: "boots", accessory: "none", colors: { skin: 1, hair: 1, top: 0, bottom: 0, shoes: 0, accessory: 0 } };
 
 export class ArtSampleScene extends Phaser.Scene {
   private cfg: AvatarConfig = structuredClone(DEFAULT);
@@ -61,8 +62,20 @@ export class ArtSampleScene extends Phaser.Scene {
     const T = 16, Z = 3, ox = x + 6, oy = y + 26;
     const cols = Math.ceil((w - 12) / (T * Z)), rows = Math.ceil((h - 34) / (T * Z));
     const map = (cx: number, cy: number) => (cy === 2 ? "tile_path" : cy === 0 && cx >= 1 && cx <= 3 ? "tile_cottage" : cy === 0 && cx === 2 ? "tile_door" : cx === cols - 1 && cy < 2 ? "tile_tree" : (cx * 7 + cy * 3) % 11 === 0 ? "tile_flowers" : "tile_grass");
+    // procedural ground: a path along row 2 that bends down, plus a small pond
+    const ground = (cx: number, cy: number): GroundKind => (cy === 2 || (cx === 5 && cy > 2) ? "path" : (cx === 1 || cx === 2) && cy >= 4 && cy <= 5 ? "water" : "grass");
+    const key = `artsample_ground_${cols}x${rows}`;
+    if (!this.textures.exists(key)) {
+      const canvas = document.createElement("canvas");
+      canvas.width = cols * T; canvas.height = rows * T;
+      paintGround(canvas.getContext("2d")!, cols, rows, ground, T);
+      this.textures.addCanvas(key, canvas);
+    }
+    this.add.image(ox, oy, key).setOrigin(0).setScale(Z).setMask(mask);
     for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-      this.add.image(ox + cx * T * Z, oy + cy * T * Z, map(cx, cy)).setOrigin(0).setScale(Z).setMask(mask);
+      const k = map(cx, cy);
+      if (k === "tile_grass" || k === "tile_path" || (k === "tile_flowers" && ground(cx, cy) !== "grass")) continue;
+      this.add.image(ox + cx * T * Z, oy + cy * T * Z, k).setOrigin(0).setScale(Z).setMask(mask);
     }
     const walker = this.addSprite(ox + 40, oy + 3 * T * Z - 2, Z, "soft", "walkSide");
     walker.image.setMask(mask);

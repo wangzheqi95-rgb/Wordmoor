@@ -22,7 +22,7 @@ export const PLACEHOLDER_PARTS = {
   hair: ["short", "bob", "spiky", "ponytail"],
   eyes: ["round", "gentle"],
   top: ["tunic", "hoodie", "robe"],
-  bottom: ["pants", "skirt"],
+  bottom: ["trousers", "pants", "skirt"],
   shoes: ["boots", "sneakers"],
   accessory: ["none", "wizardHat", "glasses"],
 } as const;
