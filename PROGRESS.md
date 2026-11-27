@@ -88,4 +88,4 @@ M1–M5 完成並以瀏覽器 E2E 驗證；M3 的 Postgres/Supabase 儲存庫已
 - **Supabase**（要上線時）：建立 Supabase 專案，把資料庫連線字串給伺服器（`REPO=postgres DATABASE_URL=... RUN_MIGRATIONS=1`）；帳號由訪客升級為正式登入（Email/Google 等）需要你決定登入方式
 - **部署／網域／商店帳號**：都還沒做，需要你決定平台與帳號
 - **字庫審核**：找母語者看 docs/CONTENT_REVIEW.md 列的項目
-- **GitHub push**：遠端已設定為 github.com/wangzheqi95-rgb/Wordmoor，但這台 Mac 的 Claude Code 權限模式擋下 `git push`（不是 GitHub 登入問題）。請在專案的 Claude Code 設定加入允許 `Bash(git push:*)`，或自己在 lingo-duel 資料夾執行 `git push -u origin main`。
+- **GitHub push**：已可推送（2026-11-28 01:17 推上 a74e131，main 追蹤 origin/main）。
