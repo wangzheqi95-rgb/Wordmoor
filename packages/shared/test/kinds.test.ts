@@ -125,15 +125,33 @@ describe("spelling questions (boss seal, design doc §5.2.3 rule 6)", () => {
     expect(pq.hint).toBe("字1");
     expect(pq.options).toEqual(q.optionTexts);
   });
-  it("Japanese spells the kana reading; Mandarin and short words fall back to a meaning question", () => {
+  it("Japanese spells the kana reading, Mandarin the toned pinyin; short words fall back to a meaning question", () => {
     const ja = { ...en(1, "勉強"), id: "ja:勉強:noun", lang: "ja", reading: "べんきょう" } as WordEntry;
     expect(spellingOf(ja)).toBe("べんきょう");
     const kana = misspellings("べんきょう", "ja", createRng(2), new Set());
     expect(kana).toHaveLength(3);
     const zh = { ...en(1, "学校"), lang: "zh", reading: "xuéxiào" } as WordEntry;
-    expect(spellingOf(zh)).toBeNull();
+    expect(spellingOf(zh)).toBe("xuéxiào");
     const short = en(2, "tea");
     expect(buildQuestion([short, en(3, "milk"), en(4, "bread"), en(5, "rice")], short, ["en"], createRng(1), "spell").kind).toBe("meaning");
   });
 });
 
+
+import { toneVariants as _tv, spellingOf as _so, misspellings as _ms, createRng as _rng } from "../src/index.js";
+describe("Mandarin pinyin-tone question", () => {
+  it("changes only tones, never syllables", () => {
+    const v = _tv("píngguǒ");
+    expect(v.length).toBeGreaterThanOrEqual(3);
+    const strip = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
+    for (const x of v) { expect(x).not.toBe("píngguǒ"); expect(strip(x)).toBe("pingguo"); }
+  });
+  it("one-syllable words get the other three tones", () => {
+    expect(new Set(_tv("chá"))).toEqual(new Set(["chā", "chǎ", "chà"]));
+  });
+  it("zh words are spellable via pinyin and give 3 wrong options", () => {
+    const e = { id: "zh:茶:noun", lang: "zh", lemma: "茶", reading: "chá", pos: "noun", cefr: "A1", translations: { en: "tea" } } as never;
+    expect(_so(e)).toBe("chá");
+    expect(_ms("chá", "zh", _rng(1), new Set())).toHaveLength(3);
+  });
+});

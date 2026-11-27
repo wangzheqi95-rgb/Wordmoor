@@ -421,6 +421,10 @@ export class BattleScene extends Phaser.Scene {
       this.lemma.setText(`🔊  ${t("battle.listen")}`);
       this.reading.setText(t("battle.listenAgain")).setColor(UI.textDim);
       speakAlways(q.lemma, lang);
+    } else if (q.kind === "spell" && lang === "zh") {
+      // Mandarin tones (boss seal): the characters and meaning are shown, not spoken; pick the right pinyin
+      this.lemma.setFontSize(30).setText(`${q.lemma}　${q.hint ?? ""}`);
+      this.reading.setText(t("battle.toneHint")).setColor(UI.textDim);
     } else if (q.kind === "spell") {
       // spelling (boss seal): the meaning is shown, the word is spoken; pick the right spelling
       const written = lang === "ja" && q.reading && q.reading !== q.lemma ? `${q.lemma}　` : "";

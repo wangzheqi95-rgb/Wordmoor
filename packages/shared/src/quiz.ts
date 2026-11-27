@@ -164,12 +164,32 @@ export function blankSentence(e: WordEntry): string | null {
 
 /**
  * The spelling a "spell" question asks for: the word itself (English, Spanish: letters only, 4+), or the kana
- * reading (Japanese, 3+ kana). Mandarin has no spelling question (pinyin-and-tone questions instead).
+ * reading (Japanese, 3+ kana), or the pinyin with tone marks (Mandarin: the wrong options change the tones).
  */
 export function spellingOf(e: WordEntry): string | null {
   if (e.lang === "en" || e.lang === "es") return /^\p{L}{4,}$/u.test(e.lemma) ? e.lemma : null;
   if (e.lang === "ja") { const r = e.reading || e.lemma; return /^[ぁ-ゖァ-ヺー]{3,}$/.test(r) ? r : null; }
-  return null;
+  // Mandarin: the pinyin with tone marks (a "which tones are right" question)
+  return e.reading && [...e.reading].some((c) => TONE_OF.has(c)) ? e.reading : null;
+}
+
+/** Pinyin vowels by tone: index 0 is the bare vowel, 1-4 the tone marks. */
+const TONE_ROWS = ["aāáǎà", "eēéěè", "iīíǐì", "oōóǒò", "uūúǔù", "üǖǘǚǜ"];
+const TONE_OF = new Map<string, { row: string; tone: number }>();
+for (const row of TONE_ROWS) for (let t = 1; t <= 4; t++) TONE_OF.set(row[t], { row, tone: t });
+
+/** Pinyin with one or more tones changed (the syllables stay the same), e.g. píngguǒ → pīngguǒ, píngguò. */
+export function toneVariants(pinyin: string): string[] {
+  const ch = [...pinyin], marks = ch.map((c, i) => [i, TONE_OF.get(c)] as const).filter((m) => m[1]);
+  const out = new Set<string>();
+  for (const [i, m] of marks) for (let t = 1; t <= 4; t++) if (t !== m!.tone) { const c = [...ch]; c[i] = m!.row[t]; out.add(c.join("")); }
+  // two syllables changed at once (only adds variety for longer words)
+  for (let a = 0; a + 1 < marks.length; a++) {
+    const [i, mi] = marks[a], [j, mj] = marks[a + 1];
+    const c = [...ch]; c[i] = mi!.row[(mi!.tone % 4) + 1]; c[j] = mj!.row[(mj!.tone % 4) + 1]; out.add(c.join(""));
+  }
+  out.delete(pinyin);
+  return [...out];
 }
 
 const VOWELS = "aeiou";
@@ -183,6 +203,7 @@ const KANA_SWAP: Record<string, string> = {
 
 /** Three believable misspellings (swapped / dropped / doubled / changed letters or kana), none of them a real word in `avoid`. */
 export function misspellings(word: string, lang: LearningLang, rng: Rng, avoid: ReadonlySet<string>): string[] {
+  if (lang === "zh") return shuffle(rng, toneVariants(word)).slice(0, 3);
   const ch = [...word], n = ch.length, cands = new Set<string>();
   for (let i = 0; i + 1 < n; i++) if (ch[i] !== ch[i + 1]) { const c = [...ch]; [c[i], c[i + 1]] = [c[i + 1], c[i]]; cands.add(c.join("")); }
   for (let i = 1; i < n; i++) cands.add([...ch.slice(0, i), ...ch.slice(i + 1)].join(""));
