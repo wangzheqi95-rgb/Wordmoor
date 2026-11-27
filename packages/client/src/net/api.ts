@@ -146,3 +146,12 @@ export async function saveServerSettings(s: { chatFreeText?: boolean; houseVisit
 export async function likeHouse(userId: string): Promise<{ likes?: number; error?: string }> {
   return post<{ likes?: number }>(`/api/house/${encodeURIComponent(userId)}/like`, {});
 }
+
+/** Friends' weekly board and the daily gift (shared/friends.ts). */
+export const friendsApi = {
+  async weekly(): Promise<import("@lingo/shared").FriendWeeklyResponse | null> {
+    if (!state.account) return null;
+    try { return await req("/api/friends/weekly", {}, 4000); } catch { return null; }
+  },
+  gift: (to: string) => post<{ ok?: boolean; coins?: number }>("/api/friends/gift", { to }),
+};

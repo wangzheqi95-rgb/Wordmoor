@@ -1,4 +1,4 @@
-import { newHouse, type Cefr, type DailyGoalsState, type GuestNote, type HouseState, type HouseVisits, type LearningLang, type NativeLang } from "@lingo/shared";
+import { newHouse, type Cefr, type DailyGoalsState, type GiftState, type GuestNote, type HouseState, type HouseVisits, type LearningLang, type NativeLang, type WeeklyStats } from "@lingo/shared";
 
 export interface DailyCounters {
   /** UTC day key YYYY-MM-DD */
@@ -51,6 +51,10 @@ export interface UserRecord {
   goals?: DailyGoalsState;
   /** Adventure progress: best stars per stage / boss id, per learning language. */
   adventure?: Partial<Record<LearningLang, Record<string, number>>>;
+  /** This week's correct answers and battles (friends' weekly board). */
+  weekly?: WeeklyStats;
+  /** Friend gifts sent / received today. */
+  gifts?: GiftState;
 }
 
 export interface SocialState {

@@ -45,7 +45,7 @@ export class PostgresRepository implements Repository {
   private userParams(u: UserRecord): unknown[] {
     return [u.id, u.name, u.tokenHash, u.native, u.coins, u.xp, u.gamesPlayed, u.daily.day, u.daily.earned, u.daily.earnedFromBots,
       u.daily.hadHumanWin, u.createdAt, u.lastSeenAt, JSON.stringify(u.house), JSON.stringify(u.social), JSON.stringify(u.settings),
-      JSON.stringify({ ...u.flags, bandsSetAt: u.bandsSetAt ?? {}, recentPrompts: u.recentPrompts ?? [], ...(u.goals ? { goals: u.goals } : {}), ...(u.adventure ? { adventure: u.adventure } : {}) }), u.season, u.authUserId ?? null];
+      JSON.stringify({ ...u.flags, bandsSetAt: u.bandsSetAt ?? {}, recentPrompts: u.recentPrompts ?? [], ...(u.goals ? { goals: u.goals } : {}), ...(u.adventure ? { adventure: u.adventure } : {}), ...(u.weekly ? { weekly: u.weekly } : {}), ...(u.gifts ? { gifts: u.gifts } : {}) }), u.season, u.authUserId ?? null];
   }
 
   private async writeStats(c: SqlClient, u: UserRecord): Promise<void> {
@@ -74,10 +74,12 @@ export class PostgresRepository implements Repository {
       createdAt: Number(r.created_ms), lastSeenAt: Number(r.last_seen_ms), coins: r.coins, xp: r.xp, gamesPlayed: r.games_played,
       ratings: {}, ratedGames: {}, seasonGames: {}, bands: {},
       daily: { day: r.daily_day, earned: r.daily_earned, earnedFromBots: r.daily_earned_bots, hadHumanWin: r.daily_had_human_win },
-      flags: (({ bandsSetAt: _b, recentPrompts: _r, goals: _g, adventure: _a, ...f }) => f)(json(r.flags) as UserRecord["flags"] & { bandsSetAt?: unknown; recentPrompts?: unknown; goals?: unknown; adventure?: unknown }) as UserRecord["flags"],
+      flags: (({ bandsSetAt: _b, recentPrompts: _r, goals: _g, adventure: _a, weekly: _w, gifts: _gi, ...f }) => f)(json(r.flags) as UserRecord["flags"] & { bandsSetAt?: unknown; recentPrompts?: unknown; goals?: unknown; adventure?: unknown; weekly?: unknown; gifts?: unknown }) as UserRecord["flags"],
       recentPrompts: ((json(r.flags) as { recentPrompts?: string[] }).recentPrompts ?? []),
       ...((json(r.flags) as { goals?: DailyGoalsState }).goals ? { goals: (json(r.flags) as { goals: DailyGoalsState }).goals } : {}),
       ...((json(r.flags) as { adventure?: UserRecord["adventure"] }).adventure ? { adventure: (json(r.flags) as { adventure: UserRecord["adventure"] }).adventure } : {}),
+      ...((json(r.flags) as { weekly?: UserRecord["weekly"] }).weekly ? { weekly: (json(r.flags) as { weekly: UserRecord["weekly"] }).weekly } : {}),
+      ...((json(r.flags) as { gifts?: UserRecord["gifts"] }).gifts ? { gifts: (json(r.flags) as { gifts: UserRecord["gifts"] }).gifts } : {}),
       bandsSetAt: ((json(r.flags) as { bandsSetAt?: UserRecord["bandsSetAt"] }).bandsSetAt ?? {}),
       house: json(r.house) as UserRecord["house"],
       social: json(r.social) as UserRecord["social"], settings: json(r.settings) as UserRecord["settings"], season: r.season,

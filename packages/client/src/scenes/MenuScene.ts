@@ -1,9 +1,9 @@
 import Phaser from "phaser";
 import { music } from "../music";
-import { DAILY_GOALS, dueCount, learningLangKey, type DailyGoalsState, type ProfileResponse } from "@lingo/shared";
+import { DAILY_GOALS, FRIEND_GIFT, dueCount, learningLangKey, type DailyGoalsState, type ProfileResponse } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { t } from "../i18n";
-import { fetchProfile, goalsApi, isChildOffline } from "../net/api";
+import { fetchProfile, friendsApi, goalsApi, isChildOffline } from "../net/api";
 import { sound } from "../sound";
 import { reviewList, save, state } from "../state";
 import { button, panel, text, type Button } from "../ui";
@@ -46,6 +46,7 @@ export class MenuScene extends Phaser.Scene {
       [t("menu.avatar"), () => this.scene.start("Avatar", { fromMenu: true })],
       [t("menu.shop"), () => this.scene.start("Shop")],
       [t("menu.leaderboard"), () => this.scene.start("Leaderboard")],
+      [t("friends.button"), () => void this.openFriends()],
       [t("menu.settings"), () => this.scene.start("Settings")],
     ];
     const portrait = H > W;
@@ -53,7 +54,7 @@ export class MenuScene extends Phaser.Scene {
     const bw = portrait ? W - 60 : 420;
     // under-13s play offline until a parent agrees (design doc §16.1): server features are off
     const child = isChildOffline();
-    const needsServer = new Set([t("menu.playOnline"), t("menu.town"), t("menu.shop"), t("menu.leaderboard"), t("menu.room")]);
+    const needsServer = new Set([t("menu.playOnline"), t("menu.town"), t("menu.shop"), t("menu.leaderboard"), t("menu.room"), t("friends.button")]);
     primary.forEach(([label, fn], i) => {
       const x = portrait ? W / 2 : W / 2 + (i === 0 ? -(bw / 2 + 8) : bw / 2 + 8);
       const y = portrait ? top + i * 70 : top;
@@ -126,6 +127,47 @@ export class MenuScene extends Phaser.Scene {
     }
     items.push(button(this, W / 2, py + ph - 30, 160, 40, t("common.back"), () => { this.overlay?.destroy(); this.overlay = null; }, 16).container);
     this.overlay = this.add.container(0, 0, items).setDepth(100);
+  }
+
+  /** Friends' weekly board (correct answers this week) with a daily gift button (design doc §16). */
+  private async openFriends(): Promise<void> {
+    this.overlay?.destroy();
+    const W = this.scale.width, H = this.scale.height;
+    const pw = Math.min(560, W - 32), ph = Math.min(460, H - 40), px = (W - pw) / 2, py = (H - ph) / 2;
+    const items: Phaser.GameObjects.GameObject[] = [];
+    items.push(this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0).setInteractive(), panel(this, px, py, pw, ph));
+    items.push(text(this, W / 2, py + 26, t("friends.title"), 22, { origin: 0.5, color: "#f5b453", bold: true }));
+    const close = () => { this.overlay?.destroy(); this.overlay = null; };
+    items.push(button(this, W / 2, py + ph - 30, 160, 40, t("common.back"), close, 16).container);
+    this.overlay = this.add.container(0, 0, items).setDepth(100);
+    const r = await friendsApi.weekly();
+    if (!this.scene.isActive() || !this.overlay) return;
+    const add = (o: Phaser.GameObjects.GameObject) => { this.overlay!.add(o); return o; };
+    if (!r) { add(text(this, W / 2, py + ph / 2, t("goals.offline"), 16, { origin: 0.5, color: UI.textDim, wrap: pw - 40, align: "center" })); return; }
+    add(text(this, W / 2, py + 54, t("friends.sub", { coins: FRIEND_GIFT.coins }), 13, { origin: 0.5, color: UI.textDim, wrap: pw - 40, align: "center" }));
+    if (r.rows.length <= 1) add(text(this, W / 2, py + 150, t("friends.none"), 15, { origin: 0.5, color: UI.textDim, wrap: pw - 60, align: "center" }));
+    const rowH = 40, maxRows = Math.floor((ph - 170) / rowH);
+    r.rows.slice(0, maxRows).forEach((row, i) => {
+      const y = py + 96 + i * rowH;
+      const color = row.me ? "#f5b453" : UI.text;
+      add(text(this, px + 22, y, `${i + 1}.`, 15, { origin: [0, 0.5], color: UI.textDim }));
+      add(text(this, px + 56, y, row.me ? t("friends.me", { name: row.name }) : row.name, 16, { origin: [0, 0.5], color }));
+      add(text(this, px + pw - 150, y, t("friends.score", { n: row.correct, b: row.battles }), 14, { origin: [1, 0.5], color }));
+      if (!row.me) {
+        const b = button(this, px + pw - 70, y, 110, 32, row.giftedToday ? "🎁 ✓" : t("friends.gift"), () => void this.sendGift(row.id), 14);
+        b.setEnabled(row.canGift);
+        add(b.container);
+      }
+    });
+    const note = r.giftBlocked === "new-account" ? t("friends.newAccount", { days: FRIEND_GIFT.minAccountDays, games: FRIEND_GIFT.minGames })
+      : r.giftsLeft > 0 ? t("friends.giftsLeft", { n: r.giftsLeft }) : t("friends.giftDone");
+    add(text(this, W / 2, py + ph - 66, note, 12, { origin: 0.5, color: "#f29bb8", wrap: pw - 40, align: "center" }));
+  }
+
+  private async sendGift(to: string): Promise<void> {
+    const r = await friendsApi.gift(to);
+    if (!r.error) sound.play("coin");
+    if (this.scene.isActive()) void this.openFriends();
   }
 
   private async claim(index: number): Promise<void> {
