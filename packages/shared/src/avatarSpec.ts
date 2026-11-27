@@ -4,6 +4,8 @@
  */
 export const AVATAR_W = 24;
 export const AVATAR_H = 32;
+/** Hip line: for the body sheet, rows above come from the upper-pose cell, rows from here down from the leg-pose cell. */
+export const AVATAR_HIP_Y = 24;
 
 /** Back-to-front draw order. */
 export const AVATAR_LAYERS = ["hairBack", "body", "bottom", "shoes", "top", "face", "hairFront", "accessory"] as const;

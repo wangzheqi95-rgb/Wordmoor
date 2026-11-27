@@ -56,13 +56,31 @@ export function snapToAvatarPalette(img: Image): Image {
   return o;
 }
 
+/**
+ * Find the grid layout (columns x rows, row-major) whose cells best match the 24:32 cell shape.
+ * Accepts one long row (exact export) or a compact grid (e.g. 7 x 4 for 26 cells from Gemini).
+ */
+export function detectLayout(width: number, height: number, n: number): { cols: number; rows: number } {
+  let best = { cols: n, rows: 1, err: Infinity };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    if (cols * rows - n >= cols) continue; // a whole empty row is not a valid layout
+    const aspect = width / cols / (height / rows);
+    const err = Math.abs(Math.log(aspect / (AVATAR_W / AVATAR_H)));
+    if (err < best.err) best = { cols, rows, err };
+  }
+  return { cols: best.cols, rows: best.rows };
+}
+
 export function processAvatarSheet(src: Image, layer: AvatarLayer): Image {
   const n = sheetCells(layer).length;
   const noBg = removeBackground(src);
-  const cw = Math.floor(noBg.width / n);
+  const { cols, rows } = detectLayout(noBg.width, noBg.height, n);
+  const cw = Math.floor(noBg.width / cols), chh = Math.floor(noBg.height / rows);
   const out = createImage(AVATAR_W * n, AVATAR_H);
   for (let k = 0; k < n; k++) {
-    const cell = snapToAvatarPalette(gridDownsample(crop(noBg, k * cw, 0, cw, noBg.height), AVATAR_W, AVATAR_H));
+    const cx = (k % cols) * cw, cy = Math.floor(k / cols) * chh;
+    const cell = snapToAvatarPalette(gridDownsample(crop(noBg, cx, cy, cw, chh), AVATAR_W, AVATAR_H));
     for (let y = 0; y < AVATAR_H; y++) out.data.set(cell.data.subarray(y * AVATAR_W * 4, (y + 1) * AVATAR_W * 4), (y * out.width + k * AVATAR_W) * 4);
   }
   return out;

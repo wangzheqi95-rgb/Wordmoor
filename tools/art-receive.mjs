@@ -2,13 +2,14 @@
 // Not started by any script; run manually with `node tools/art-receive.mjs` and stop it right after use.
 // Binds 127.0.0.1 only. PNG names only, 20 MB cap, never overwrites. Stop it when done.
 import { createServer } from "node:http";
-import { existsSync, writeFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, writeFileSync, readdirSync, statSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const DIR = fileURLToPath(new URL("../art-source/", import.meta.url));
 const ORIGIN = "https://gemini.google.com";
 const MAX = 20 * 1024 * 1024;
-const okName = (n) => typeof n === "string" && /^[A-Za-z0-9._-]+\.png$/.test(n) && !n.startsWith(".");
+// Optional single "avatar/" subfolder; no other path parts allowed.
+const okName = (n) => typeof n === "string" && /^(avatar\/)?[A-Za-z0-9_-][A-Za-z0-9._-]*\.png$/.test(n) && !n.includes("..");
 const received = [];
 
 function cors(res) {
@@ -41,6 +42,7 @@ function save(res, name, buf) {
   if (buf.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") return reply(res, 415, { error: "not-a-png" });
   const path = DIR + name;
   if (existsSync(path)) return reply(res, 409, { error: "exists" });
+  if (name.startsWith("avatar/")) mkdirSync(DIR + "avatar", { recursive: true });
   writeFileSync(path, buf, { flag: "wx" });
   received.push({ name, bytes: buf.length });
   console.log(`saved ${name} (${buf.length} bytes)`);
@@ -80,7 +82,8 @@ createServer(async (req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
     if (req.method === "OPTIONS") { cors(res); res.writeHead(204); res.end(); return; }
     if (req.method === "GET" && url.pathname === "/status") {
-      const files = readdirSync(DIR).filter((f) => f.endsWith(".png")).map((f) => ({ name: f, bytes: statSync(DIR + f).size }));
+      const list = (sub) => (existsSync(DIR + sub) ? readdirSync(DIR + sub) : []).filter((f) => f.endsWith(".png")).map((f) => ({ name: sub + f, bytes: statSync(DIR + sub + f).size }));
+      const files = [...list(""), ...list("avatar/")];
       return reply(res, 200, { received, files });
     }
     if (req.method === "GET" && url.pathname === "/recv") {

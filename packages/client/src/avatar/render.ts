@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import {
-  AVATAR_ACTIONS, AVATAR_H, AVATAR_LAYERS, AVATAR_W, COLOR_KEYS, OUTLINE_KEY, RAMPS, SOFT_OUTLINE, sheetCells,
+  AVATAR_ACTIONS, AVATAR_H, AVATAR_HIP_Y, AVATAR_LAYERS, AVATAR_W, COLOR_KEYS, OUTLINE_KEY, RAMPS, SOFT_OUTLINE, sheetCells,
   type AvatarConfig, type AvatarLayer, type ColorChannel, type FramePose,
 } from "@lingo/shared";
 import { drawAccessory, drawBody, drawBottom, drawFace, drawHair, drawShoes, drawTop, headBox, type Px } from "./placeholderParts";
@@ -59,14 +59,17 @@ export class AvatarRenderer {
     if (tex) {
       // Imported art: cells of 24x32 left to right; head layers are moved by the head offset.
       const headLayer = layer === "hairBack" || layer === "hairFront" || layer === "face" || layer === "accessory";
-      const blit = (cell: number) => {
+      const blit = (cell: number, rows: [number, number] = [0, AVATAR_H]) => {
         if (cell < 0) return;
         const hb = headBox(pose);
         const ox = headLayer ? hb.x - (pose.view === "side" ? 7 : 6) : 0;
         const oy = headLayer ? hb.y - 6 : (layer === "bottom" || layer === "shoes" ? Math.max(0, pose.dy) : pose.dy);
-        ctx.drawImage(tex, cell * AVATAR_W, 0, AVATAR_W, AVATAR_H, ox, oy, AVATAR_W, AVATAR_H);
+        const [r0, r1] = rows;
+        ctx.drawImage(tex, cell * AVATAR_W, r0, AVATAR_W, r1 - r0, ox, oy + r0, AVATAR_W, r1 - r0);
       };
-      if (layer === "body") { blit(cellIndex(layer, pose, "legs")); blit(cellIndex(layer, pose, "upper")); } else blit(cellIndex(layer, pose));
+      // Body sheet cells are full figures: legs come from the leg-pose cell (below the hip line),
+      // head/torso/arms from the upper-pose cell (above it).
+      if (layer === "body") { blit(cellIndex(layer, pose, "legs"), [AVATAR_HIP_Y, AVATAR_H]); blit(cellIndex(layer, pose, "upper"), [0, AVATAR_HIP_Y]); } else blit(cellIndex(layer, pose));
       return;
     }
     switch (layer) {

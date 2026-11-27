@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AVATAR_H, AVATAR_W, COLOR_KEYS, sheetCells } from "@lingo/shared";
 import { createImage } from "../src/sprite.js";
-import { gridDownsample, processAvatarSheet } from "../src/importAvatar.js";
+import { detectLayout, gridDownsample, processAvatarSheet } from "../src/importAvatar.js";
 
 /** A synthetic 'top' sheet: each cell has a key-yellow torso block at a cell-specific x (to check alignment is kept). */
 function synthSheet(scale: number) {
@@ -41,5 +41,14 @@ describe("avatar part import", () => {
     cell.data.set([255, 0, 255, 255], (10 * AVATAR_W + 5) * 4);
     const out = gridDownsample(cell, AVATAR_W, AVATAR_H);
     expect(Array.from(out.data.slice((10 * AVATAR_W + 5) * 4, (10 * AVATAR_W + 5) * 4 + 4))).toEqual([255, 0, 255, 255]);
+  });
+});
+
+describe("sheet layout detection", () => {
+  it("one row, a 7x4 grid for 26 body cells, and 4x4 for 14 top cells", () => {
+    expect(detectLayout(24 * 26 * 8, 32 * 8, 26)).toEqual({ cols: 26, rows: 1 });
+    expect(detectLayout(1344, 1024, 26)).toEqual({ cols: 7, rows: 4 });
+    expect(detectLayout(768, 1024, 14)).toEqual({ cols: 4, rows: 4 });
+    expect(detectLayout(1152, 256, 6)).toEqual({ cols: 6, rows: 1 });
   });
 });
