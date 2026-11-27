@@ -23,31 +23,42 @@ const SRC = `${ROOT}art-source/scenes/`;
 const OUT = `${ROOT}packages/client/public/assets/scenes/`;
 
 export interface WalkGrid { cols: number; rows: number; cells: string[] }
-export interface SceneEntry { name: string; file: string; fg?: string; walk: string; width: number; height: number; cols: number; rows: number }
+export interface SceneEntry { name: string; file: string; fg?: string; walk: string; width: number; height: number; cols: number; rows: number; cell: number; ox: number; oy: number }
 
-export function gridSize(name: string, width: number, height: number): { cols: number; rows: number } {
-  if (name === "town") return { cols: TOWN_W, rows: TOWN_H };
-  // house interiors: one image per house tier, grid = the tier's floor plus one wall row (furniture uses it)
+/**
+ * Grid for a scene: square cells, never stretching the image.
+ * - town: 48 columns across the full width, rows to match the image (16:9 -> 48x27, 3:2 -> 48x32)
+ * - house-<tier>: the tier's floor grid plus one wall row, cells as large as fit, grid centred (any aspect works)
+ * - other scenes: cells of about 32 image pixels
+ * Returns the cell size in image pixels and the grid's top-left offset in the image.
+ */
+export function gridSize(name: string, width: number, height: number): { cols: number; rows: number; cell: number; ox: number; oy: number } {
+  const fit = (cols: number, rows: number) => {
+    const cell = Math.min(width / cols, height / rows);
+    return { cols, rows, cell, ox: (width - cols * cell) / 2, oy: (height - rows * cell) / 2 };
+  };
+  if (name === "town") { const cell = width / TOWN_W; return { cols: TOWN_W, rows: Math.max(1, Math.floor(height / cell)), cell, ox: 0, oy: 0 }; }
   const tier = HOUSE_TIERS.find((t) => `house-${t.id}` === name);
-  if (tier) return { cols: tier.grid.w, rows: tier.grid.h + 1 };
-  return { cols: Math.max(1, Math.round(width / 32)), rows: Math.max(1, Math.round(height / 32)) };
+  if (tier) return fit(tier.grid.w, tier.grid.h + 1);
+  return fit(Math.max(1, Math.round(width / 32)), Math.max(1, Math.round(height / 32)));
 }
 
 /** Walk grid from a black/white mask: a cell is walkable when most of its centre area is light. */
-export function gridFromMask(mask: Image, cols: number, rows: number): WalkGrid {
+export function gridFromMask(mask: Image, cols: number, rows: number, cell?: number, ox = 0, oy = 0): WalkGrid {
+  const cw = cell ?? mask.width / cols, ch = cell ?? mask.height / rows;
   const cells: string[] = [];
   for (let r = 0; r < rows; r++) {
     let line = "";
     for (let c = 0; c < cols; c++) {
-      const x0 = Math.floor(((c + 0.25) * mask.width) / cols), x1 = Math.ceil(((c + 0.75) * mask.width) / cols);
-      const y0 = Math.floor(((r + 0.25) * mask.height) / rows), y1 = Math.ceil(((r + 0.75) * mask.height) / rows);
+      const x0 = Math.floor(ox + (c + 0.25) * cw), x1 = Math.ceil(ox + (c + 0.75) * cw);
+      const y0 = Math.floor(oy + (r + 0.25) * ch), y1 = Math.ceil(oy + (r + 0.75) * ch);
       let light = 0, total = 0;
-      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      for (let y = Math.max(0, y0); y < Math.min(mask.height, y1); y++) for (let x = Math.max(0, x0); x < Math.min(mask.width, x1); x++) {
         const i = (y * mask.width + x) * 4;
         total++;
         if (mask.data[i + 3] >= 128 && mask.data[i] + mask.data[i + 1] + mask.data[i + 2] > 3 * 128) light++;
       }
-      line += light * 2 > total ? "1" : "0";
+      line += total > 0 && light * 2 > total ? "1" : "0";
     }
     cells.push(line);
   }
@@ -77,7 +88,7 @@ export function run(dry = false): SceneEntry[] {
   for (const f of readdirSync(SRC).filter((x) => /^[a-z0-9-]+\.png$/.test(x))) {
     const name = f.replace(/\.png$/, "");
     const base = readPng(SRC + f);
-    const { cols, rows } = gridSize(name, base.width, base.height);
+    const { cols, rows, cell, ox, oy } = gridSize(name, base.width, base.height);
     let grid: WalkGrid;
     if (existsSync(`${SRC}${name}.walk.json`)) {
       const g = JSON.parse(readFileSync(`${SRC}${name}.walk.json`, "utf8")) as unknown;
@@ -91,7 +102,7 @@ export function run(dry = false): SceneEntry[] {
       fgImage = keyOutMagenta(readPng(`${SRC}${name}.fg.png`));
       if (fgImage.width !== base.width || fgImage.height !== base.height) throw new Error(`${name}.fg.png must be ${base.width}x${base.height}`);
     }
-    const entry: SceneEntry = { name, file: `scenes/${name}.png`, ...(hasFg ? { fg: `scenes/${name}.fg.png` } : {}), walk: `scenes/${name}.walk.json`, width: base.width, height: base.height, cols, rows };
+    const entry: SceneEntry = { name, file: `scenes/${name}.png`, ...(hasFg ? { fg: `scenes/${name}.fg.png` } : {}), walk: `scenes/${name}.walk.json`, width: base.width, height: base.height, cols, rows, cell, ox, oy };
     out.push(entry);
     if (dry) continue;
     mkdirSync(OUT, { recursive: true });

@@ -9,7 +9,7 @@ import {
   type BattleConfig, type BattleState, type RoundAnswer, type RoundResult, type Side,
 } from "./battle.js";
 import { botAnswer, type BotProfile } from "./bot.js";
-import type { MatchStartMsg, MissedWord, PlayerCard, RoundResultMsg, RoundStartMsg } from "./protocol.js";
+import type { BattleStats, MatchStartMsg, MissedWord, PlayerCard, RoundResultMsg, RoundStartMsg } from "./protocol.js";
 import { MSG } from "./protocol.js";
 import { buildQuestion, pickPrompt, toPlayerQuestion, type Question } from "./quiz.js";
 import type { Rng } from "./rng.js";
@@ -45,10 +45,18 @@ export interface SessionOptions {
 
 export interface SideSummary {
   missed: MissedWord[];
+  /** Words answered correctly and not suspiciously fast (under LEARN_MIN_MS does not count as learning). */
   correctIds: string[];
   answeredRounds: number;
   correct: number;
+  stats: BattleStats;
 }
+
+/** Correct answers faster than this are not counted as learning progress (design doc §4.6). */
+export const LEARN_MIN_MS = 600;
+/** How long the answer stays revealed: after both correct, or when anyone missed (design doc §4.2). */
+export const REVEAL_CORRECT_MS = 1200;
+export const REVEAL_MISS_MS = 2500;
 
 export interface BattleSummary {
   state: BattleState;
@@ -70,7 +78,7 @@ export class BattleSession {
   private deadline: unknown = null;
   private used = new Set<string>();
   private byId: Map<string, WordEntry>;
-  private history: { question: Question; results: [RoundResult, RoundResult] }[] = [];
+  private history: { question: Question; results: [RoundResult, RoundResult]; elapsed: [number, number] }[] = [];
   private endReason: BattleSummary["reason"] = "rounds";
   private ended = false;
   onFinish: ((s: BattleSummary) => void) | null = null;
@@ -193,7 +201,7 @@ export class BattleSession {
     ];
     const { state, results } = resolveRound(this.state, q.correctIndex, answers);
     this.state = state;
-    this.history.push({ question: q, results });
+    this.history.push({ question: q, results, elapsed: [answers[0].elapsedMs, answers[1].elapsedMs] });
     this.question = null;
     ([0, 1] as Side[]).forEach((side) => {
       const other = (1 - side) as Side;
@@ -210,7 +218,9 @@ export class BattleSession {
       this.endReason = p[0].hp <= 0 || p[1].hp <= 0 ? "hp" : "rounds";
       this.finish();
     } else {
-      this.schedule(() => this.startRound(), this.config.interRoundMs);
+      // the reveal lasts longer when someone missed, so the right answer can be read (and heard)
+      const missed = results.some((r) => r.outcome !== "correct");
+      this.schedule(() => this.startRound(), Math.max(this.config.interRoundMs - 1000, missed ? REVEAL_MISS_MS : REVEAL_CORRECT_MS));
     }
   }
 
@@ -223,15 +233,21 @@ export class BattleSession {
       const native = this.opts.participants[side].native;
       const missed: MissedWord[] = [];
       const correctIds: string[] = [];
-      let answered = 0;
+      let answered = 0, correctMs = 0, correct = 0;
+      let fastest: { ms: number; lemma: string } | null = null;
       for (const h of this.history) {
         const r = h.results[side];
         const e = this.byId.get(h.question.promptId)!;
         if (r.outcome !== "timeout") answered++;
-        if (r.outcome === "correct") correctIds.push(e.id);
-        else missed.push({ entryId: e.id, lemma: e.lemma, reading: e.reading, meaning: e.translations[native] ?? "" });
+        if (r.outcome === "correct") {
+          const ms = h.elapsed[side];
+          correct++; correctMs += ms;
+          if (!fastest || ms < fastest.ms) fastest = { ms, lemma: e.lemma };
+          if (ms >= LEARN_MIN_MS) correctIds.push(e.id);
+        } else missed.push({ entryId: e.id, lemma: e.lemma, reading: e.reading, meaning: e.translations[native] ?? "" });
       }
-      return { missed, correctIds, answeredRounds: answered, correct: this.state.players[side].correct };
+      const stats: BattleStats = { rounds: this.history.length, correct, avgCorrectMs: correct ? Math.round(correctMs / correct) : null, fastestMs: fastest?.ms ?? null, fastestLemma: fastest?.lemma ?? null };
+      return { missed, correctIds, answeredRounds: answered, correct: this.state.players[side].correct, stats };
     }) as [SideSummary, SideSummary];
     this.onFinish?.({ state: this.state, reason: this.endReason, sides });
   }

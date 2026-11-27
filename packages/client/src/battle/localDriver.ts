@@ -60,6 +60,7 @@ export class LocalDriver implements BattleDriver {
         missed: s.sides[0].missed,
         correctIds: s.sides[0].correctIds,
         practice: true,
+        stats: s.sides[0].stats,
       };
       setTimeout(() => h.battleEnd(msg), 1200);
     };

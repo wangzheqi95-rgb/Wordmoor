@@ -46,6 +46,16 @@ export interface MissedWord {
   meaning: string;
 }
 
+/** Match stats for the end screen. */
+export interface BattleStats {
+  rounds: number;
+  correct: number;
+  /** Average time of correct answers (ms), or null if none. */
+  avgCorrectMs: number | null;
+  fastestMs: number | null;
+  fastestLemma: string | null;
+}
+
 export interface BattleEndMsg {
   result: "win" | "loss" | "draw";
   reason: "hp" | "rounds" | "forfeit";
@@ -56,6 +66,7 @@ export interface BattleEndMsg {
   rating?: { before: number; after: number };
   coins?: { earned: number; total: number; capped: boolean };
   xp?: number;
+  stats?: BattleStats;
 }
 
 export interface OpponentStatusMsg {

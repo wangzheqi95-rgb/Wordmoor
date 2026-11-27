@@ -10,6 +10,7 @@ import { t } from "../i18n";
 import { OnlineDriver } from "../net/onlineDriver";
 import { state } from "../state";
 import { sound } from "../sound";
+import { speak } from "../speech";
 import { button, drawFrame, fitSprite, isPortrait, panel, text, type Button } from "../ui";
 
 const SPRITE_BOX = 128;
@@ -84,6 +85,8 @@ export class BattleScene extends Phaser.Scene {
   private timerTween: Phaser.Tweens.Tween | null = null;
   private buttons: Button[] = [];
   private idkButton?: Button;
+  /** The open round's question (for the reveal line and pronunciation). */
+  private question: RoundStartMsg["question"] | null = null;
   private round = 0;
   private answered = true;
   private chosen: number | null = null;
@@ -276,11 +279,12 @@ export class BattleScene extends Phaser.Scene {
 
   private onRoundStart(m: RoundStartMsg): void {
     this.round = m.round;
+    this.question = m.question;
     this.answered = false;
     this.chosen = null;
     this.roundText.setText(t("battle.round", { n: m.round, total: m.totalRounds }));
     this.lemma.setText(m.question.lemma);
-    this.reading.setText(m.question.reading && state.settings.showReading ? m.question.reading : t("battle.prompt"));
+    this.reading.setText(m.question.reading && state.settings.showReading ? m.question.reading : t("battle.prompt")).setColor(UI.textDim);
     this.message.setText("");
     m.question.options.forEach((o, i) => {
       const b = this.buttons[i];
@@ -338,7 +342,14 @@ export class BattleScene extends Phaser.Scene {
     if (m.you.outcome !== "idk") this.buddy?.play(react[m.you.outcome]);
     if (m.you.outcome !== "correct" && m.opponent.damageDealt > 0) this.time.delayedCall(800, () => this.buddy?.play("hit"));
     const line = this.outcomeLine(m.you);
-    this.say(line.text, line.color);
+    const hit = m.opponent.damageDealt > 0 ? `  ·  ${t("battle.oppHit", { n: m.opponent.damageDealt })}` : "";
+    this.say(line.text + hit, line.color);
+    // reveal: the word, its reading and the right meaning stay on screen, and the word is spoken
+    const q = this.question;
+    if (q) {
+      this.reading.setText(`${q.reading ? `${q.reading}  ` : ""}＝ ${q.options[m.correctIndex]}`).setColor(UI.goodText);
+      speak(q.lemma, state.learning!);
+    }
     // You attack first, then the opponent.
     this.attack(this.youSprite, this.oppSprite, m.you.damageDealt, () => this.oppHp.set(m.hp.opponent), 0);
     this.attack(this.oppSprite, this.youSprite, m.opponent.damageDealt, () => this.youHp.set(m.hp.you), 650);

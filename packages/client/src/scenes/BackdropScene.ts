@@ -14,7 +14,7 @@ import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { UI } from "../art/palette";
 import { drawFrame, text } from "../ui";
 
-interface SceneEntry { name: string; file: string; fg?: string; walk: string; width: number; height: number; cols: number; rows: number }
+interface SceneEntry { name: string; file: string; fg?: string; walk: string; width: number; height: number; cols: number; rows: number; cell?: number; ox?: number; oy?: number }
 interface WalkGrid { cols: number; rows: number; cells: string[] }
 
 const CFG: AvatarConfig = { hair: "bob", eyes: "round", top: "tunic", bottom: "trousers", shoes: "boots", accessory: "none", colors: { skin: 1, hair: 1, top: 0, bottom: 0, shoes: 0, accessory: 0 } };
@@ -23,6 +23,8 @@ export class BackdropScene extends Phaser.Scene {
   private entry!: SceneEntry;
   private walk: boolean[][] = [];
   private cw = 32; private ch = 32;
+  /** Grid offset inside the image (square cells, grid centred when the aspect differs). */
+  private gx = 0; private gy = 0;
   private me!: AvatarSprite;
   private meShadow!: Phaser.GameObjects.Image;
   private cell = { x: 0, y: 0 };
@@ -57,7 +59,8 @@ export class BackdropScene extends Phaser.Scene {
     const e = this.entry;
     const grid = this.cache.json.get(`scene_${e.name}_walk`) as WalkGrid;
     this.walk = grid.cells.map((l) => [...l].map((c) => c === "1"));
-    this.cw = e.width / e.cols; this.ch = e.height / e.rows;
+    this.cw = this.ch = e.cell ?? Math.min(e.width / e.cols, e.height / e.rows);
+    this.gx = e.ox ?? 0; this.gy = e.oy ?? 0;
 
     // world: base image, characters (depth = feet y), foreground on top of everything in the world
     this.add.image(0, 0, `scene_${e.name}`).setOrigin(0).setDepth(-1);
@@ -112,7 +115,7 @@ export class BackdropScene extends Phaser.Scene {
     const paint = (ptr: Phaser.Input.Pointer) => {
       if (!this.editing || !ptr.isDown || ptr.y < 50) return;
       const wp = cam.getWorldPoint(ptr.x, ptr.y);
-      const cx = Math.floor(wp.x / this.cw), cy = Math.floor(wp.y / this.ch);
+      const cx = Math.floor((wp.x - this.gx) / this.cw), cy = Math.floor((wp.y - this.gy) / this.ch);
       const val = !(ptr.rightButtonDown() || this.keys?.SHIFT?.isDown);
       const r = Math.floor(this.brush / 2);
       for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (this.inGrid(x, y)) this.walk[y][x] = val;
@@ -122,7 +125,7 @@ export class BackdropScene extends Phaser.Scene {
       if (ptr.y < 50) return;
       if (this.editing) { paint(ptr); return; }
       const wp = cam.getWorldPoint(ptr.x, ptr.y);
-      this.route = this.findPath(this.cell, { x: Math.floor(wp.x / this.cw), y: Math.floor(wp.y / this.ch) });
+      this.route = this.findPath(this.cell, { x: Math.floor((wp.x - this.gx) / this.cw), y: Math.floor((wp.y - this.gy) / this.ch) });
     });
     this.input.on("pointermove", paint);
     if (this.input.keyboard) {
@@ -159,7 +162,7 @@ export class BackdropScene extends Phaser.Scene {
   // ---- grid helpers -------------------------------------------------------------------------
   private inGrid(x: number, y: number) { return x >= 0 && y >= 0 && x < this.entry.cols && y < this.entry.rows; }
   private isWalk(x: number, y: number) { return this.inGrid(x, y) && this.walk[y][x]; }
-  private cellCentre(x: number, y: number) { return { x: (x + 0.5) * this.cw, y: (y + 0.85) * this.ch }; }
+  private cellCentre(x: number, y: number) { return { x: this.gx + (x + 0.5) * this.cw, y: this.gy + (y + 0.85) * this.ch }; }
   private firstWalkable(): { x: number; y: number } {
     const cx = Math.floor(this.entry.cols / 2), cy = Math.floor(this.entry.rows / 2);
     return this.nearestWalkable(cx, cy) ?? { x: cx, y: cy };
@@ -193,11 +196,12 @@ export class BackdropScene extends Phaser.Scene {
     const g = this.overlay.clear();
     if (!this.editing) return;
     for (let y = 0; y < this.entry.rows; y++) for (let x = 0; x < this.entry.cols; x++) {
-      g.fillStyle(this.walk[y][x] ? 0x5fd35f : 0xe0484f, this.walk[y][x] ? 0.22 : 0.38).fillRect(x * this.cw, y * this.ch, this.cw, this.ch);
+      g.fillStyle(this.walk[y][x] ? 0x5fd35f : 0xe0484f, this.walk[y][x] ? 0.22 : 0.38).fillRect(this.gx + x * this.cw, this.gy + y * this.ch, this.cw, this.ch);
     }
     g.lineStyle(1, 0xffffff, 0.15);
-    for (let x = 0; x <= this.entry.cols; x++) g.lineBetween(x * this.cw, 0, x * this.cw, this.entry.height);
-    for (let y = 0; y <= this.entry.rows; y++) g.lineBetween(0, y * this.ch, this.entry.width, y * this.ch);
+    const x1 = this.gx + this.entry.cols * this.cw, y1 = this.gy + this.entry.rows * this.ch;
+    for (let x = 0; x <= this.entry.cols; x++) g.lineBetween(this.gx + x * this.cw, this.gy, this.gx + x * this.cw, y1);
+    for (let y = 0; y <= this.entry.rows; y++) g.lineBetween(this.gx, this.gy + y * this.ch, x1, this.gy + y * this.ch);
   }
 
   private refreshStatus(extra = ""): void {

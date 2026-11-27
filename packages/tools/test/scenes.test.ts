@@ -3,11 +3,16 @@ import { createImage } from "../src/sprite.js";
 import { gridFromMask, gridSize, keyOutMagenta, validGrid } from "../src/importScenes.js";
 
 describe("scene backdrops", () => {
-  it("town uses the server's 48x32 grid; other scenes ~32px cells", () => {
-    expect(gridSize("town", 1376, 768)).toEqual({ cols: 48, rows: 32 });
-    expect(gridSize("house", 1024, 768)).toEqual({ cols: 32, rows: 24 });
-    expect(gridSize("house-hut", 1024, 896)).toEqual({ cols: 8, rows: 7 });
-    expect(gridSize("house-manor", 1408, 960)).toEqual({ cols: 22, rows: 15 });
+  it("square cells, never stretched: town 48 wide, houses fit their tier grid, others ~32px", () => {
+    expect(gridSize("town", 1376, 768)).toMatchObject({ cols: 48, rows: 26, ox: 0, oy: 0 });
+    expect(gridSize("town", 1536, 1024)).toMatchObject({ cols: 48, rows: 32, cell: 32 });
+    const hut = gridSize("house-hut", 1024, 768); // 8x7 grid in a 4:3 image
+    expect(hut).toMatchObject({ cols: 8, rows: 7 });
+    expect(hut.cell).toBeCloseTo(768 / 7);
+    expect(hut.ox).toBeCloseTo((1024 - 8 * (768 / 7)) / 2);
+    expect(hut.oy).toBe(0);
+    expect(gridSize("house-manor", 1376, 768)).toMatchObject({ cols: 22, rows: 15 });
+    expect(gridSize("demo", 1376, 768)).toMatchObject({ cols: 43, rows: 24 });
   });
   it("reads a black/white mask per cell", () => {
     const m = createImage(40, 20);

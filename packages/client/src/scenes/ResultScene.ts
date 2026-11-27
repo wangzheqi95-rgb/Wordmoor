@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { recordCorrect, recordMiss, type BattleEndMsg, type PlayerCard } from "@lingo/shared";
 import { t } from "../i18n";
+import { speak } from "../speech";
 import { reviewList, save, state } from "../state";
 import { button, panel, text } from "../ui";
 
@@ -36,6 +37,16 @@ export class ResultScene extends Phaser.Scene {
       if (end.xp) { text(this, W / 2, y, t("result.xp", { n: end.xp }), 16, { origin: 0.5, color: "#c9e07a" }); y += 28; }
     }
 
+    // this match's numbers: accuracy, average and fastest correct answer
+    if (end.stats) {
+      const st = end.stats, sec = (ms: number | null) => (ms === null ? "–" : (ms / 1000).toFixed(1));
+      const line = st.correct > 0 && st.fastestLemma
+        ? t("result.stats", { c: st.correct, n: st.rounds, avg: sec(st.avgCorrectMs), fast: sec(st.fastestMs), word: st.fastestLemma })
+        : t("result.statsNone", { n: st.rounds });
+      text(this, W / 2, y, line, 16, { origin: 0.5, color: "#e8dcc4" });
+      y += 28;
+    }
+
     const listTop = y + 10;
     const listH = H - listTop - 100;
     panel(this, 30, listTop, W - 60, listH);
@@ -46,10 +57,11 @@ export class ResultScene extends Phaser.Scene {
       const rows = Math.max(1, Math.floor((listH - 50) / 28));
       end.missed.slice(0, rows).forEach((m, i) => {
         const yy = listTop + 44 + i * 28;
-        text(this, 46, yy, `${m.lemma}${m.reading ? ` (${m.reading})` : ""}`, 18);
+        const word = text(this, 46, yy, `🔊 ${m.lemma}${m.reading ? ` (${m.reading})` : ""}`, 18);
+        word.setInteractive({ useHandCursor: true }).on("pointerup", () => speak(m.lemma, lang));
         text(this, W - 46, yy, m.meaning, 18, { origin: [1, 0], color: "#a6dcef" });
       });
-      text(this, W - 46, listTop + 12, t("result.addedReview"), 14, { origin: [1, 0], color: "#a99bb5" });
+      text(this, W - 46, listTop + 12, `${t("result.addedReview")} · ${t("result.tapToHear")}`, 14, { origin: [1, 0], color: "#a99bb5" });
     }
     const by = H - 50;
     if (mode === "friendly") button(this, W / 2 - 130, by, 230, 50, t("menu.town"), () => this.scene.start("Town"), 20);
