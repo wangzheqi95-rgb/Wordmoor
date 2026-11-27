@@ -8,6 +8,7 @@ import Phaser from "phaser";
 import { music } from "../music";
 import { paintGround, type GroundKind } from "../art/ground";
 import { addShadow } from "../art/lighting";
+import { loadBackdrop, sceneEntry } from "../art/backdrop";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { nextStep } from "../flow";
@@ -27,8 +28,17 @@ export class TitleScene extends Phaser.Scene {
 
   constructor() { super("Title"); }
 
+  /** C look (2026-11-28): the town backdrop and the style-A character; "classic" in the look page keeps the old one. */
+  private useC(): boolean { return AvatarRenderer.useA(this) && !!sceneEntry(this, "town"); }
+
+  preload(): void {
+    const e = sceneEntry(this, "town");
+    if (e && AvatarRenderer.useA(this)) loadBackdrop(this, e);
+  }
+
   create(): void {
     music.play("title");
+    if (this.useC() && this.textures.exists("scene_town")) { this.createC(); return; }
     const W = this.scale.width, H = this.scale.height;
     const Z = 2, T = 16, cols = Math.ceil(W / (T * Z)) + 1, rows = Math.ceil(H / (T * Z)) + 1;
     const portrait = H > W;
@@ -76,6 +86,42 @@ export class TitleScene extends Phaser.Scene {
     start.container.setDepth(1e5);
     const login = button(this, W / 2, by + 64, bw * 0.7, 40, t("title.login"), () => this.toast(t("title.loginSoon")), 16);
     login.container.setDepth(1e5);
+  }
+
+  /**
+   * C look: the town picture fills the screen (whole pixels kept crisp), centred on the plaza by the well, drifting
+   * slowly; a soft vignette at the top and bottom keeps the title and buttons readable; the style-A hero stands on
+   * the plaza and dozes / wakes like the classic one.
+   */
+  private createC(): void {
+    const W = this.scale.width, H = this.scale.height, portrait = H > W;
+    const IW = 1376, IH = 768, FX = 705, FY = 500; // open plaza just below the well (picture pixels), where the hero stands
+    const z = Math.max(W / IW, H / IH) * (portrait ? 1.35 : 1.12);
+    const bg = this.add.image(0, 0, "scene_town").setOrigin(0).setScale(z);
+    const clampX = (x: number) => Math.min(0, Math.max(W - IW * z, x)), clampY = (y: number) => Math.min(0, Math.max(H - IH * z, y));
+    const hy = portrait ? H * 0.66 : H * 0.7;
+    bg.setPosition(clampX(W / 2 - FX * z), clampY(hy - FY * z));
+    this.tweens.add({ targets: bg, x: clampX(bg.x - 24), duration: 14000, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    const shade = this.add.graphics().setDepth(5);
+    shade.fillGradientStyle(0x2b1d33, 0x2b1d33, 0x2b1d33, 0x2b1d33, 0.42, 0.42, 0, 0).fillRect(0, 0, W, H * 0.3);
+    shade.fillGradientStyle(0x2b1d33, 0x2b1d33, 0x2b1d33, 0x2b1d33, 0, 0, 0.5, 0.5).fillRect(0, H * 0.68, W, H * 0.32);
+
+    const ty = portrait ? H * 0.13 : H * 0.15;
+    const title = text(this, W / 2, ty, t("app.title"), portrait ? 48 : 56, { origin: 0.5, color: "#fff6dc", bold: true }).setDepth(10);
+    title.setStroke("#5c3220", 9).setShadow(0, 5, "#2b1d33", 0, true, true);
+    text(this, W / 2, ty + (portrait ? 46 : 52), t("app.tagline"), 18, { origin: 0.5, color: "#5c3220", bold: true }).setStroke("#fff6dc", 5).setDepth(10);
+    this.tweens.add({ targets: title, y: title.y - 4, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+
+    const hx = W / 2, S = portrait ? 4 : 4.5;
+    addShadow(this, hx, hy, 22, S * 0.9).setDepth(19);
+    this.hero = new AvatarSprite(this, new AvatarRenderer(this, "a"), state.avatar ?? defaultAvatar(), hx, hy, S, "soft");
+    this.hero.image.setDepth(20).setInteractive({ useHandCursor: true }).on("pointerup", () => this.poke());
+    this.idleSince = this.time.now;
+    this.input.on("pointerdown", () => { this.idleSince = this.time.now; });
+
+    const bw = Math.min(300, W - 60), by = portrait ? H - 150 : H - 112;
+    button(this, W / 2, by, bw, 56, t("title.start"), () => this.start(), 22).container.setDepth(1e5);
+    button(this, W / 2, by + 64, bw * 0.7, 40, t("title.login"), () => this.toast(t("title.loginSoon")), 16).container.setDepth(1e5);
   }
 
   /** Continue the first-run steps (also used by tests); the age check comes first (design doc §1.1). */

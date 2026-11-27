@@ -6,6 +6,7 @@
 import Phaser from "phaser";
 import { RAMPS, type AvatarConfig, type ColorChannel, type I18nKey } from "@lingo/shared";
 import { addShadow } from "../art/lighting";
+import { loadBackdrop, sceneEntry } from "../art/backdrop";
 import { UI } from "../art/palette";
 import { defaultAvatar, randomAvatar } from "../avatar/defaults";
 import { PLACEHOLDER_PARTS } from "../avatar/placeholderParts";
@@ -28,20 +29,37 @@ export class AvatarScene extends Phaser.Scene {
 
   init(data: { fromMenu?: boolean }): void { this.fromMenu = !!data?.fromMenu; }
 
+  preload(): void {
+    const e = sceneEntry(this, "house-hut");
+    if (e && AvatarRenderer.useA(this)) loadBackdrop(this, e);
+  }
+
   create(): void {
     const W = this.scale.width, H = this.scale.height, portrait = isPortrait(this);
     this.cfg = structuredClone(state.avatar ?? defaultAvatar());
     this.values = [];
-    text(this, W / 2, 36, t("avatar.title"), 28, { origin: 0.5, color: "#f5b453", bold: true });
-
-    // preview on a little patch of grass
+    const useA = AvatarRenderer.useA(this);
     const px = portrait ? W / 2 : W * 0.28, py = portrait ? 330 : H - 110;
     const S = portrait ? 6 : 7;
-    const g = this.add.graphics();
-    g.fillStyle(0x86cc3f, 1).fillEllipse(px, py, 220, 54);
-    g.fillStyle(0x62b548, 1).fillEllipse(px, py + 6, 200, 40);
+    if (useA && this.textures.exists("scene_house-hut")) {
+      // C look (2026-11-28): the player's cozy room behind the mirror-like preview; a dim veil keeps the pickers readable
+      const z = Math.max(W / 1200, H / 896);
+      this.add.image(W / 2, H / 2, "scene_house-hut").setScale(z);
+      const veil = this.add.graphics();
+      veil.fillStyle(0x2b1d33, 0.5).fillRect(0, 0, W, H);
+      veil.fillStyle(0xfff3d6, 0.18).fillEllipse(px, py - 70, 260, 300); // soft light on the character
+      veil.fillStyle(0x6b4a3a, 0.9).fillEllipse(px, py, 200, 40); // a round rug
+      veil.fillStyle(0xc9845a, 0.9).fillEllipse(px, py, 176, 30);
+      const head = text(this, W / 2, 36, t("avatar.title"), 30, { origin: 0.5, color: "#fff6dc", bold: true });
+      head.setStroke("#5c3220", 7);
+    } else {
+      text(this, W / 2, 36, t("avatar.title"), 28, { origin: 0.5, color: "#f5b453", bold: true });
+      // preview on a little patch of grass
+      const g = this.add.graphics();
+      g.fillStyle(0x86cc3f, 1).fillEllipse(px, py, 220, 54);
+      g.fillStyle(0x62b548, 1).fillEllipse(px, py + 6, 200, 40);
+    }
     addShadow(this, px, py, 16, S);
-    const useA = AvatarRenderer.useA(this);
     // style A is one finished character for now (outfits open once its layered parts are confirmed)
     this.sprite = new AvatarSprite(this, new AvatarRenderer(this, useA ? "a" : 1), this.cfg, px, py, useA ? 4 : S, "soft");
     if (AvatarRenderer.styleA(this)) {
@@ -51,7 +69,7 @@ export class AvatarScene extends Phaser.Scene {
         save();
         this.scene.restart({ fromMenu: this.fromMenu });
       }, 14);
-      if (useA) text(this, px, sy + 26, t("avatar.styleANote"), 12, { origin: 0.5, color: UI.textDim, wrap: 260, align: "center" });
+      if (useA) text(this, px, sy + 26, t("avatar.styleANote"), 12, { origin: 0.5, color: UI.textDim, wrap: 260, align: "center" }).setStroke("#2b1d33", 4);
     }
     this.sprite.image.setInteractive({ useHandCursor: true }).on("pointerup", () => this.sprite.play("correct"));
 
@@ -81,7 +99,7 @@ export class AvatarScene extends Phaser.Scene {
     // pickers: two columns in landscape, one compact column block in portrait
     const cols = portrait ? 2 : 1;
     const rowH = portrait ? 46 : 40, colW = portrait ? (W - 40) / 2 : 360;
-    const x0 = portrait ? 20 : W * 0.56 - colW / 2, y0 = portrait ? 400 : 76;
+    const x0 = portrait ? 20 : Math.max(W * 0.56 - colW / 2, px + 150), y0 = portrait ? 400 : 76;
     this.rows.forEach((row, i) => {
       const c = i % cols, r = Math.floor(i / cols);
       const x = x0 + c * colW, y = y0 + r * rowH;
