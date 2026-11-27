@@ -20,16 +20,20 @@ export class ArtSampleScene extends Phaser.Scene {
   private labels: Record<string, Phaser.GameObjects.Text> = {};
   private avatarRenderer!: AvatarRenderer;
   private battleAvatar!: AvatarSprite;
+  /** ?res=16 (default, the game's grid) or ?res=32 (everything at double logical resolution, for comparison). */
+  private R: 1 | 2 = 1;
 
   constructor() { super("ArtSample"); }
 
   create(): void {
-    this.avatarRenderer = new AvatarRenderer(this);
+    this.R = new URLSearchParams(location.search).get("res") === "32" ? 2 : 1;
+    this.avatarRenderer = new AvatarRenderer(this, this.R);
     const W = this.scale.width, H = this.scale.height;
     this.cameras.main.setBackgroundColor(UI.bg);
     const pw = (W - 24) / 2, ph = (H - 24) / 2;
     const panels = [[8, 8], [16 + pw, 8], [8, 16 + ph], [16 + pw, 16 + ph]] as const;
-    const titles = ["小鎮一角（16px 格・柔和）", "分層角色（點按鈕換部件）", "對戰（粗框）", "小屋一角（16px 格・柔和）"];
+    const grid = this.R === 1 ? "16px 格・角色 24×32" : "32px 格・角色 48×64";
+    const titles = [`小鎮一角（${grid}）`, "分層角色（點按鈕換部件）", "對戰（粗框）", `小屋一角（${grid}）`];
     panels.forEach(([x, y], i) => {
       const g = this.add.graphics();
       drawFrame(g, x + 4, y + 4, pw - 8, ph - 8, UI.panel);
@@ -58,13 +62,23 @@ export class ArtSampleScene extends Phaser.Scene {
   }
 
   // ---- panels ---------------------------------------------------------------------
+  /** World zoom for town/house panels: both show a tile as 32 screen px (16px grid x2, 32px grid x1), so the same area is visible. */
+  private get Z(): number { return this.R === 1 ? 2 : 1; }
+
+  /** Place an object by its bottom centre at tile (tx, ty); 2x art when ?res=32. */
+  private obj(key: string, ox: number, oy: number, tx: number, ty: number, mask: Phaser.Display.Masks.GeometryMask): void {
+    const k = this.R === 2 ? key.replace(/^(obj|furn)_/, "$12x_") : key;
+    if (!this.textures.exists(k)) return;
+    const t = 16 * this.R * this.Z;
+    this.add.image(Math.round(ox + tx * t), Math.round(oy + ty * t), k).setOrigin(0.5, 1).setScale(this.Z).setDepth(ty).setMask(mask);
+  }
+
   private town(x: number, y: number, w: number, h: number, mask: Phaser.Display.Masks.GeometryMask): void {
-    const T = 16, Z = 3, ox = x + 6, oy = y + 26;
+    const T = 16 * this.R, Z = this.Z, ox = x + 6, oy = y + 26;
     const cols = Math.ceil((w - 12) / (T * Z)), rows = Math.ceil((h - 34) / (T * Z));
-    const map = (cx: number, cy: number) => (cy === 2 ? "tile_path" : cy === 0 && cx >= 1 && cx <= 3 ? "tile_cottage" : cy === 0 && cx === 2 ? "tile_door" : cx === cols - 1 && cy < 2 ? "tile_tree" : (cx * 7 + cy * 3) % 11 === 0 ? "tile_flowers" : "tile_grass");
-    // procedural ground: a path along row 2 that bends down, plus a small pond
-    const ground = (cx: number, cy: number): GroundKind => (cy === 2 || (cx === 5 && cy > 2) ? "path" : (cx === 1 || cx === 2) && cy >= 4 && cy <= 5 ? "water" : "grass");
-    const key = `artsample_ground_${cols}x${rows}`;
+    // procedural ground: a road along row 3 with a branch down column 6, and a small pond
+    const ground = (cx: number, cy: number): GroundKind => (cy === 3 || (cx === 6 && cy > 3) ? "path" : (cx === 0 || cx === 1) && cy >= 5 && cy <= 6 ? "water" : "grass");
+    const key = `artsample_ground_${cols}x${rows}_${T}`;
     if (!this.textures.exists(key)) {
       const canvas = document.createElement("canvas");
       canvas.width = cols * T; canvas.height = rows * T;
@@ -72,13 +86,13 @@ export class ArtSampleScene extends Phaser.Scene {
       this.textures.addCanvas(key, canvas);
     }
     this.add.image(ox, oy, key).setOrigin(0).setScale(Z).setMask(mask);
-    for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-      const k = map(cx, cy);
-      if (k === "tile_grass" || k === "tile_path" || (k === "tile_flowers" && ground(cx, cy) !== "grass")) continue;
-      this.add.image(ox + cx * T * Z, oy + cy * T * Z, k).setOrigin(0).setScale(Z).setMask(mask);
-    }
-    const walker = this.addSprite(ox + 40, oy + 3 * T * Z - 2, Z, "soft", "walkSide");
-    walker.image.setMask(mask);
+    const o = (k: string, tx: number, ty: number) => this.obj(k, ox, oy, tx, ty, mask);
+    o("obj_cottage", 2.4, 3); o("obj_tree", 5.3, 2.9); o("obj_bush", 7.2, 2.9); o("obj_lamp", 8.4, 3);
+    o("obj_tree", 0.4, 1.4); o("obj_board", 3.6, 5.2); o("obj_bench", 4.8, 4.9); o("obj_well", 8.2, 5.4); o("obj_fountain", 10.6, 6.6); o("obj_tree", 11.8, 2.8);
+    o("obj_tree", 13.6, 2.2); o("obj_bush", 15.2, 2.9); o("obj_lamp", 12.6, 5); o("obj_bench", 15, 6.4); o("obj_tree", 17.5, 3); o("obj_bush", 1.6, 9);
+    const t = T * Z;
+    const walker = this.addSprite(ox + 40, oy + 3.9 * t, Z, "soft", "walkSide");
+    walker.image.setMask(mask).setDepth(3.9);
     let dir = 1;
     this.time.addEvent({ delay: 30, loop: true, callback: () => {
       walker.image.x += dir * 1.2;
@@ -86,11 +100,11 @@ export class ArtSampleScene extends Phaser.Scene {
       if (walker.image.x < ox + 30) { dir = 1; }
       walker.image.setFlipX(dir < 0);
     } });
-    this.addSprite(ox + 4.5 * T * Z, oy + 2 * T * Z - 2, Z, "soft", "idleDown").image.setMask(mask);
+    this.addSprite(ox + 6.5 * t, oy + 5.2 * t, Z, "soft", "idleDown").image.setMask(mask).setDepth(5.2);
   }
 
   private avatarPanel(x: number, y: number, w: number, h: number): void {
-    const S = 4;
+    const S = 4 / this.R;
     const ax = x + 70, ay = y + h - 20;
     this.addSprite(ax, ay, S, "soft", "idle");
     const walk = this.addSprite(ax + 110, ay, S, "soft", "walkDown");
@@ -152,7 +166,7 @@ export class ArtSampleScene extends Phaser.Scene {
     const g = this.add.graphics().setMask(mask);
     g.fillStyle(UI.bg, 0.92).fillRect(ox, oy + fh * 0.62, fw, fh * 0.38);
     if (this.textures.exists("grimoire")) this.add.image(ox + fw * 0.78, oy + fh * 0.34, "grimoire").setScale(1.5).setMask(mask);
-    this.battleAvatar = this.addSprite(ox + 50, oy + fh - 6, 3, "battle", "idle");
+    this.battleAvatar = this.addSprite(ox + 50, oy + fh - 6, 4 / this.R, "battle", "idle");
     const reactions: [string, string][] = [["答對", "correct"], ["答錯", "wrong"], ["超時", "timeout"], ["不知道", "idk"], ["受擊", "hit"], ["用卡", "card"], ["勝利", "win"], ["落敗", "lose"]];
     reactions.forEach(([label, action], i) => {
       const cx = ox + 110 + (i % 4) * 82, cy = oy + fh * 0.66 + Math.floor(i / 4) * 30;
@@ -164,13 +178,17 @@ export class ArtSampleScene extends Phaser.Scene {
   }
 
   private house(x: number, y: number, w: number, h: number, mask: Phaser.Display.Masks.GeometryMask): void {
-    const T = 16, Z = 3, ox = x + 6, oy = y + 26;
-    const cols = Math.ceil((w - 12) / (T * Z)), rows = Math.ceil((h - 34) / (T * Z));
+    const Z = this.Z, t = 16 * this.R * Z, ox = x + 6, oy = y + 26;
+    const cols = Math.ceil((w - 12) / t), rows = Math.ceil((h - 34) / t);
+    // floor and wall are still the 16px placeholders (scaled up in the 32px view)
     for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
-      this.add.image(ox + cx * T * Z, oy + cy * T * Z, cy === 0 ? "tile_wall" : "tile_floor").setOrigin(0).setScale(Z).setMask(mask);
+      this.add.image(ox + cx * t, oy + cy * t, cy === 0 ? "tile_wall" : "tile_floor").setOrigin(0).setScale(Z * this.R).setMask(mask);
     }
-    const put = (key: string, gx: number, gy: number) => { if (this.textures.exists(key)) this.add.image(ox + gx * T * Z, oy + gy * T * Z, key).setOrigin(0).setScale(Z).setMask(mask); };
-    put("furn_straw_bed", 0, 1); put("furn_bookshelf", 3, 0.5); put("furn_plank_table", 5, 2); put("furn_stool", 4, 2); put("furn_potted_fern", 8, 1); put("furn_woven_rug", 3, 3);
-    this.addSprite(ox + 6 * T * Z, oy + 4 * T * Z, Z, "soft", "idleDown").image.setMask(mask);
+    const o = (k: string, tx: number, ty: number) => this.obj(k, ox, oy, tx, ty, mask);
+    o("furn_woven_rug", 4.2, 4.3);
+    o("furn_straw_bed", 1.2, 2.9); o("furn_bookshelf", 3.2, 1.6); o("furn_desk", 5.2, 2.0); o("furn_mirror", 6.8, 1.7); o("furn_potted_fern", 8.0, 1.8);
+    o("furn_plank_table", 7.0, 4.4); o("furn_stool", 8.4, 4.5);
+    this.addSprite(ox + 3 * t, oy + 4.6 * t, Z, "soft", "idleDown").image.setMask(mask).setDepth(4.6);
   }
+
 }

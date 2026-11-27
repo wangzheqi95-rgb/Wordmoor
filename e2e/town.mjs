@@ -36,6 +36,8 @@ try {
   await b.waitForFunction(() => window.__game.scene.getScene("Town").others.size === 1, null, { timeout: 10000 });
   await a.waitForFunction(() => window.__game.scene.getScene("Town").others.size === 1, null, { timeout: 10000 });
   assert(true, "both players see each other in town");
+  await a.waitForTimeout(600);
+  await a.screenshot({ path: `${outDir}town.png` });
 
   // a walks 3 tiles right by tapping (path-finding); b sees the movement
   const start = await townEval(a, "return { x: s.me.p.x, y: s.me.p.y };");

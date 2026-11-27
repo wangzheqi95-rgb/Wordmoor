@@ -74,8 +74,13 @@ export class HouseScene extends Phaser.Scene {
         if (this.edit) tile.setInteractive().on("pointerup", () => void this.tapCell(x, y));
       }
     }
-    for (const it of this.house.items.filter((i) => i.at)) {
-      const img = this.add.image(this.grid.x + it.at!.x * TILE * zoom, this.grid.y + it.at!.y * TILE * zoom, `furn_${it.itemId}`).setOrigin(0).setScale(zoom);
+    // draw back-to-front (by footprint bottom) instead of using depth, so UI added later stays on top
+    const bottomOf = (i: OwnedItem) => i.at!.y + (itemById(i.itemId)?.size.h ?? 1);
+    for (const it of this.house.items.filter((i) => i.at).sort((a, b) => bottomOf(a) - bottomOf(b))) {
+      // anchored at the bottom centre of its footprint: 3/4-view art taller than the footprint rises above it
+      const size = itemById(it.itemId)?.size ?? { w: 1, h: 1 };
+      const bottom = this.grid.y + (it.at!.y + size.h) * TILE * zoom;
+      const img = this.add.image(this.grid.x + (it.at!.x + size.w / 2) * TILE * zoom, bottom, `furn_${it.itemId}`).setOrigin(0.5, 1).setScale(zoom);
       if (this.edit) {
         img.setInteractive({ useHandCursor: true }).on("pointerup", () => { this.selected = it; this.toast = ""; this.draw(); });
         if (this.selected?.uid === it.uid) img.setTint(0xf5b453);

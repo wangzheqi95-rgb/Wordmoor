@@ -21,9 +21,13 @@ export class BootScene extends Phaser.Scene {
           entries: ManifestEntry[];
           sounds?: Record<string, { file: string; provided: boolean }>;
           avatarParts?: { layer: string; id: string; file: string; provided: boolean; heads?: { x: number; y: number }[] }[];
+          avatarParts2x?: { layer: string; id: string; file: string; provided: boolean }[];
         }
       | undefined;
-    this.entries = manifest?.entries ?? [];
+    // Double-resolution art (obj2x_, furn2x_, avatar 48x64) is only for the dev comparison page.
+    const artSample = new URLSearchParams(location.search).get("scene") === "artsample";
+    this.entries = (manifest?.entries ?? []).filter((e) => artSample || !/^(obj|furn)2x_/.test(e.key));
+    if (artSample) for (const p of manifest?.avatarParts2x ?? []) if (p.provided) this.load.image(`av2_${p.layer}_${p.id}`, `assets/${p.file}`);
     sound.register(manifest?.sounds);
     const failed = new Set<string>();
     for (const p of manifest?.avatarParts ?? []) {

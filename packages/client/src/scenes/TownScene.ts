@@ -90,9 +90,25 @@ export class TownScene extends Phaser.Scene {
     }
     this.world(this.add.image(0, 0, "town_ground").setOrigin(0));
     const rt = this.add.renderTexture(0, 0, TOWN_W * TILE, TOWN_H * TILE).setOrigin(0);
+    // Objects with real art (obj_*) stand as sprites anchored at their bottom centre and sorted by
+    // depth with the players; tiles without art fall back to the 16px placeholder tiles.
+    const sprite = (key: string, cx: number, bottom: number) => this.world(this.add.image(cx * TILE, bottom * TILE, key).setOrigin(0.5, 1).setDepth(bottom * TILE - 1));
+    const has = (k: string) => this.textures.exists(k) && this.textures.get(k).key !== "__MISSING";
+    const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < TOWN_W && y < TOWN_H ? m[y][x] : "g");
+    const border = (x: number, y: number) => x === 0 || y === 0 || x === TOWN_W - 1 || y === TOWN_H - 1;
     for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) {
       const tile = m[y][x];
-      if (tile !== "g" && tile !== "p" && tile !== "w") rt.drawFrame(TILE_TEX[tile], undefined, x * TILE, y * TILE);
+      if (tile === "g" || tile === "p" || tile === "w") continue;
+      if ((tile === "h" || tile === "d") && has("obj_cottage")) {
+        // one cottage sprite per 4x3 block, drawn from its top-left tile
+        if ((at(x - 1, y) === "h" || at(x - 1, y) === "d") || (at(x, y - 1) === "h" || at(x, y - 1) === "d")) continue;
+        sprite("obj_cottage", x + 2, y + 3);
+        continue;
+      }
+      if (tile === "t" && has("obj_tree")) { sprite(border(x, y) && (x + y) % 2 === 1 && has("obj_bush") ? "obj_bush" : "obj_tree", x + 0.5, y + 1); continue; }
+      if (tile === "f" && has("obj_fountain")) { if (at(x - 1, y) !== "f" && at(x, y - 1) !== "f") sprite("obj_fountain", x + 1, y + 2); continue; }
+      if (tile === "b" && has("obj_board")) { sprite("obj_board", x + 0.5, y + 1); continue; }
+      rt.drawFrame(TILE_TEX[tile], undefined, x * TILE, y * TILE);
     }
     this.world(rt);
   }

@@ -77,34 +77,34 @@
     {
       "key": "furn_straw_bed",
       "kind": "furniture",
-      "file": "furniture/straw-bed.png",
-      "provided": false,
+      "file": "objects/furn_straw_bed.png",
+      "provided": true,
       "frameWidth": 32,
-      "frameHeight": 16
+      "frameHeight": 30
     },
     {
       "key": "furn_plank_table",
       "kind": "furniture",
-      "file": "furniture/plank-table.png",
-      "provided": false,
+      "file": "objects/furn_plank_table.png",
+      "provided": true,
       "frameWidth": 32,
-      "frameHeight": 16
+      "frameHeight": 23
     },
     {
       "key": "furn_stool",
       "kind": "furniture",
-      "file": "furniture/stool.png",
-      "provided": false,
-      "frameWidth": 16,
+      "file": "objects/furn_stool.png",
+      "provided": true,
+      "frameWidth": 13,
       "frameHeight": 16
     },
     {
       "key": "furn_potted_fern",
       "kind": "furniture",
-      "file": "furniture/potted-fern.png",
-      "provided": false,
-      "frameWidth": 16,
-      "frameHeight": 16
+      "file": "objects/furn_potted_fern.png",
+      "provided": true,
+      "frameWidth": 13,
+      "frameHeight": 32
     },
     {
       "key": "furn_candle_stand",
@@ -117,18 +117,18 @@
     {
       "key": "furn_bookshelf",
       "kind": "furniture",
-      "file": "furniture/bookshelf.png",
-      "provided": false,
-      "frameWidth": 32,
-      "frameHeight": 16
+      "file": "objects/furn_bookshelf.png",
+      "provided": true,
+      "frameWidth": 23,
+      "frameHeight": 40
     },
     {
       "key": "furn_woven_rug",
       "kind": "furniture",
-      "file": "furniture/woven-rug.png",
-      "provided": false,
+      "file": "objects/furn_woven_rug.png",
+      "provided": true,
       "frameWidth": 48,
-      "frameHeight": 32
+      "frameHeight": 27
     },
     {
       "key": "furn_stone_hearth",
@@ -297,6 +297,214 @@
       "provided": true,
       "frameWidth": 344,
       "frameHeight": 145
+    },
+    {
+      "key": "obj_cottage",
+      "kind": "town",
+      "file": "objects/obj_cottage.png",
+      "provided": true,
+      "frameWidth": 64,
+      "frameHeight": 63
+    },
+    {
+      "key": "obj2x_cottage",
+      "kind": "town",
+      "file": "objects2x/obj_cottage.png",
+      "provided": true,
+      "frameWidth": 128,
+      "frameHeight": 126
+    },
+    {
+      "key": "obj_tree",
+      "kind": "town",
+      "file": "objects/obj_tree.png",
+      "provided": true,
+      "frameWidth": 32,
+      "frameHeight": 38
+    },
+    {
+      "key": "obj2x_tree",
+      "kind": "town",
+      "file": "objects2x/obj_tree.png",
+      "provided": true,
+      "frameWidth": 64,
+      "frameHeight": 77
+    },
+    {
+      "key": "obj_bush",
+      "kind": "town",
+      "file": "objects/obj_bush.png",
+      "provided": true,
+      "frameWidth": 24,
+      "frameHeight": 21
+    },
+    {
+      "key": "obj2x_bush",
+      "kind": "town",
+      "file": "objects2x/obj_bush.png",
+      "provided": true,
+      "frameWidth": 48,
+      "frameHeight": 41
+    },
+    {
+      "key": "obj_lamp",
+      "kind": "town",
+      "file": "objects/obj_lamp.png",
+      "provided": true,
+      "frameWidth": 11,
+      "frameHeight": 32
+    },
+    {
+      "key": "obj2x_lamp",
+      "kind": "town",
+      "file": "objects2x/obj_lamp.png",
+      "provided": true,
+      "frameWidth": 22,
+      "frameHeight": 64
+    },
+    {
+      "key": "obj_board",
+      "kind": "town",
+      "file": "objects/obj_board.png",
+      "provided": true,
+      "frameWidth": 32,
+      "frameHeight": 32
+    },
+    {
+      "key": "obj2x_board",
+      "kind": "town",
+      "file": "objects2x/obj_board.png",
+      "provided": true,
+      "frameWidth": 64,
+      "frameHeight": 64
+    },
+    {
+      "key": "obj_well",
+      "kind": "town",
+      "file": "objects/obj_well.png",
+      "provided": true,
+      "frameWidth": 23,
+      "frameHeight": 32
+    },
+    {
+      "key": "obj2x_well",
+      "kind": "town",
+      "file": "objects2x/obj_well.png",
+      "provided": true,
+      "frameWidth": 46,
+      "frameHeight": 64
+    },
+    {
+      "key": "obj_bench",
+      "kind": "town",
+      "file": "objects/obj_bench.png",
+      "provided": true,
+      "frameWidth": 27,
+      "frameHeight": 24
+    },
+    {
+      "key": "obj2x_bench",
+      "kind": "town",
+      "file": "objects2x/obj_bench.png",
+      "provided": true,
+      "frameWidth": 54,
+      "frameHeight": 48
+    },
+    {
+      "key": "obj_fountain",
+      "kind": "town",
+      "file": "objects/obj_fountain.png",
+      "provided": true,
+      "frameWidth": 48,
+      "frameHeight": 48
+    },
+    {
+      "key": "obj2x_fountain",
+      "kind": "town",
+      "file": "objects2x/obj_fountain.png",
+      "provided": true,
+      "frameWidth": 96,
+      "frameHeight": 96
+    },
+    {
+      "key": "furn2x_straw_bed",
+      "kind": "furniture",
+      "file": "objects2x/furn_straw_bed.png",
+      "provided": true,
+      "frameWidth": 64,
+      "frameHeight": 59
+    },
+    {
+      "key": "furn2x_plank_table",
+      "kind": "furniture",
+      "file": "objects2x/furn_plank_table.png",
+      "provided": true,
+      "frameWidth": 64,
+      "frameHeight": 46
+    },
+    {
+      "key": "furn2x_stool",
+      "kind": "furniture",
+      "file": "objects2x/furn_stool.png",
+      "provided": true,
+      "frameWidth": 26,
+      "frameHeight": 32
+    },
+    {
+      "key": "furn2x_bookshelf",
+      "kind": "furniture",
+      "file": "objects2x/furn_bookshelf.png",
+      "provided": true,
+      "frameWidth": 47,
+      "frameHeight": 80
+    },
+    {
+      "key": "furn2x_woven_rug",
+      "kind": "furniture",
+      "file": "objects2x/furn_woven_rug.png",
+      "provided": true,
+      "frameWidth": 96,
+      "frameHeight": 53
+    },
+    {
+      "key": "furn2x_potted_fern",
+      "kind": "furniture",
+      "file": "objects2x/furn_potted_fern.png",
+      "provided": true,
+      "frameWidth": 26,
+      "frameHeight": 64
+    },
+    {
+      "key": "furn_mirror",
+      "kind": "furniture",
+      "file": "objects/furn_mirror.png",
+      "provided": true,
+      "frameWidth": 16,
+      "frameHeight": 30
+    },
+    {
+      "key": "furn2x_mirror",
+      "kind": "furniture",
+      "file": "objects2x/furn_mirror.png",
+      "provided": true,
+      "frameWidth": 32,
+      "frameHeight": 61
+    },
+    {
+      "key": "furn_desk",
+      "kind": "furniture",
+      "file": "objects/furn_desk.png",
+      "provided": true,
+      "frameWidth": 29,
+      "frameHeight": 32
+    },
+    {
+      "key": "furn2x_desk",
+      "kind": "furniture",
+      "file": "objects2x/furn_desk.png",
+      "provided": true,
+      "frameWidth": 58,
+      "frameHeight": 64
     }
   ],
   "sounds": {
@@ -476,6 +684,38 @@
       "layer": "top",
       "id": "tunic",
       "file": "avatar/top/tunic.png",
+      "provided": true
+    }
+  ],
+  "avatarParts2x": [
+    {
+      "layer": "body",
+      "id": "base",
+      "file": "avatar2x/body/base.png",
+      "provided": true
+    },
+    {
+      "layer": "bottom",
+      "id": "trousers",
+      "file": "avatar2x/bottom/trousers.png",
+      "provided": true
+    },
+    {
+      "layer": "hair",
+      "id": "bob",
+      "file": "avatar2x/hair/bob.png",
+      "provided": true
+    },
+    {
+      "layer": "shoes",
+      "id": "boots",
+      "file": "avatar2x/shoes/boots.png",
+      "provided": true
+    },
+    {
+      "layer": "top",
+      "id": "tunic",
+      "file": "avatar2x/top/tunic.png",
       "provided": true
     }
   ]

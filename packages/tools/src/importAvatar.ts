@@ -167,10 +167,11 @@ function bbox(img: Image) {
 }
 
 /** Resample with a fixed scale so the content's feet sit on row `footRow` and its centre on x=12. */
-export function anchoredDownsample(cell: Image, scale: number, cx: number, bottom: number, footRow = AVATAR_H - 2): Image {
-  const out = createImage(AVATAR_W, AVATAR_H);
-  for (let y = 0; y < AVATAR_H; y++) for (let x = 0; x < AVATAR_W; x++) {
-    const sx0 = cx + (x - AVATAR_W / 2) * scale, sy0 = bottom - (footRow + 1 - y) * scale;
+export function anchoredDownsample(cell: Image, scale: number, cx: number, bottom: number, footRow = AVATAR_H - 2, r = 1): Image {
+  const AW = AVATAR_W * r, AH = AVATAR_H * r;
+  const out = createImage(AW, AH);
+  for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
+    const sx0 = cx + (x - AW / 2) * scale, sy0 = bottom - (footRow + 1 - y) * scale;
     const votes = new Map<string, { n: number; c: number[] }>();
     let transparent = 0, total = 0;
     for (let yy = Math.floor(sy0 + scale * 0.25); yy < Math.ceil(sy0 + scale * 0.75); yy++) for (let xx = Math.floor(sx0 + scale * 0.25); xx < Math.ceil(sx0 + scale * 0.75); xx++) {
@@ -183,7 +184,7 @@ export function anchoredDownsample(cell: Image, scale: number, cx: number, botto
       v.n++; votes.set(k, v);
     }
     if (total === 0 || transparent * 2 >= total || votes.size === 0) continue;
-    out.data.set([...[...votes.values()].sort((a, b) => b.n - a.n)[0].c, 255], (y * AVATAR_W + x) * 4);
+    out.data.set([...[...votes.values()].sort((a, b) => b.n - a.n)[0].c, 255], (y * AW + x) * 4);
   }
   return out;
 }
@@ -272,23 +273,24 @@ const OTHER_KEYS = [...COLOR_KEYS.skin.map(hex), hex(OUTLINE_KEY), hex("#f2ecf7"
  * Part pixels = cells whose colour snaps to the sheet's key colours; plus the drawn outline next
  * to them (for hair only where it is the silhouette edge, so eyes under the fringe stay out).
  */
-export function extractDressedPart(src: Image, anchors: CellAnchor[], kind: keyof typeof DRESSED_SOURCE_KEYS): Image {
+export function extractDressedPart(src: Image, anchors: CellAnchor[], kind: keyof typeof DRESSED_SOURCE_KEYS, r = 1): Image {
+  const AW = AVATAR_W * r, AH = AVATAR_H * r;
   const { channel, keys } = DRESSED_SOURCE_KEYS[kind];
   const srcKeys = keys.map(hex), dst = COLOR_KEYS[channel].map(hex);
   const palette = [...srcKeys, ...OTHER_KEYS];
   const ol = hex(OUTLINE_KEY);
   const n = anchors.length;
-  const out = createImage(AVATAR_W * n, AVATAR_H);
+  const out = createImage(AW * n, AH);
   for (let k = 0; k < n; k++) {
     const a = anchors[k];
     const cell = keepLargestComponent(removeGreyBackground(crop(src, a.cellX, a.cellY, a.cellW, a.cellH)));
-    const fig = snapToAvatarPalette(anchoredDownsample(cell, a.scale, a.cx, a.bottom), palette);
-    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= AVATAR_W || y >= AVATAR_H ? -1 : (y * AVATAR_W + x) * 4);
+    const fig = snapToAvatarPalette(anchoredDownsample(cell, a.scale / r, a.cx, a.bottom, AH - 2 * r + (r - 1), r), palette);
+    const at = (x: number, y: number) => (x < 0 || y < 0 || x >= AW || y >= AH ? -1 : (y * AW + x) * 4);
     const keyIdx = (i: number) => (i < 0 || fig.data[i + 3] < 128 ? -1 : srcKeys.findIndex((c) => c[0] === fig.data[i] && c[1] === fig.data[i + 1] && c[2] === fig.data[i + 2]));
     const isOl = (i: number) => i >= 0 && fig.data[i + 3] >= 128 && fig.data[i] === ol[0] && fig.data[i + 1] === ol[1] && fig.data[i + 2] === ol[2];
     const empty = (x: number, y: number) => { const i = at(x, y); return i < 0 || fig.data[i + 3] < 128; };
-    for (let y = 0; y < AVATAR_H; y++) for (let x = 0; x < AVATAR_W; x++) {
-      const i = at(x, y), o = (y * out.width + k * AVATAR_W + x) * 4;
+    for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
+      const i = at(x, y), o = (y * out.width + k * AW + x) * 4;
       const ki = keyIdx(i);
       if (ki >= 0) { out.data.set([...dst[Math.min(ki, dst.length - 1)], 255], o); continue; }
       if (!isOl(i)) continue;
@@ -297,20 +299,21 @@ export function extractDressedPart(src: Image, anchors: CellAnchor[], kind: keyo
       const edge = nb.some(([dx, dy]) => empty(x + dx, y + dy));
       if (touchesPart && (kind !== "hair" || edge)) out.data.set([...ol, 255], o);
     }
-    fillPinholes(out, k);
+    fillPinholes(out, k, r);
   }
   return out;
 }
 
 /** Fill 1px gaps inside a part (part pixels on both left+right or both above+below) with the mid key of a neighbour. */
-export function fillPinholes(img: Image, cell: number): void {
-  const ox = cell * AVATAR_W;
-  const idx = (x: number, y: number) => (x < 0 || y < 0 || x >= AVATAR_W || y >= AVATAR_H ? -1 : (y * img.width + ox + x) * 4);
+export function fillPinholes(img: Image, cell: number, r = 1): void {
+  const AW = AVATAR_W * r, AH = AVATAR_H * r;
+  const ox = cell * AW;
+  const idx = (x: number, y: number) => (x < 0 || y < 0 || x >= AW || y >= AH ? -1 : (y * img.width + ox + x) * 4);
   const solid = (x: number, y: number) => { const i = idx(x, y); return i >= 0 && img.data[i + 3] >= 128; };
   const ol = hex(OUTLINE_KEY);
   const isOl = (i: number) => img.data[i] === ol[0] && img.data[i + 1] === ol[1] && img.data[i + 2] === ol[2];
   const holes: [number, number, number][] = [];
-  for (let y = 0; y < AVATAR_H; y++) for (let x = 0; x < AVATAR_W; x++) {
+  for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
     if (solid(x, y)) continue;
     const pairs: [number, number][] = (solid(x - 1, y) && solid(x + 1, y)) ? [[x - 1, y], [x + 1, y]] : (solid(x, y - 1) && solid(x, y + 1)) ? [[x, y - 1], [x, y + 1]] : [];
     if (!pairs.length) continue;
@@ -336,6 +339,19 @@ export function hairHeadCells(part: Image, heads: { x: number; y: number }[]): I
       const i = (fy * part.width + k * AVATAR_W + fx) * 4;
       if (part.data[i + 3] >= 128) out.data.set(part.data.subarray(i, i + 4), (y * out.width + j * AVATAR_W + x) * 4);
     }
+  });
+  return out;
+}
+
+
+/** Double-resolution body (48x64) for the resolution comparison: same anchors, face kept as Gemini drew it. */
+export function processBodyHiRes(src: Image, anchors: CellAnchor[], r = 2): Image {
+  const AW = AVATAR_W * r, AH = AVATAR_H * r;
+  const out = createImage(AW * anchors.length, AH);
+  anchors.forEach((a, k) => {
+    const cell = keepLargestComponent(removeGreyBackground(crop(src, a.cellX, a.cellY, a.cellW, a.cellH)));
+    const small = outlineSilhouette(snapToAvatarPalette(anchoredDownsample(cell, a.scale / r, a.cx, a.bottom, AH - 2 * r + (r - 1), r)));
+    for (let y = 0; y < AH; y++) out.data.set(small.data.subarray(y * AW * 4, (y + 1) * AW * 4), (y * out.width + k * AW) * 4);
   });
   return out;
 }
@@ -379,6 +395,24 @@ if (process.argv[1]?.endsWith("importAvatar.ts")) {
     writePng(ASSETS + file, out);
     manifest.avatarParts = manifest.avatarParts.filter((p) => !(p.layer === layer && p.id === id));
     manifest.avatarParts.push({ layer, id, file, provided: true, ...(heads ? { heads } : {}) });
+  }
+  // Double-resolution set (48x64) for the 16px-vs-32px comparison on the art sample page.
+  if (existsSync(`${SRC}body__base.anchors.json`)) {
+    const anchors = JSON.parse(readFileSync(`${SRC}body__base.anchors.json`, "utf8")) as CellAnchor[];
+    const hi: { layer: string; id: string; file: string; provided: boolean }[] = [];
+    const emit = (layer: string, id: string, img: Image) => {
+      const file = `avatar2x/${layer}/${id}.png`;
+      console.log(`  2x ${layer}/${id} -> ${file}`);
+      if (!dry) writePng(ASSETS + file, img);
+      hi.push({ layer, id, file, provided: true });
+    };
+    emit("body", "base", processBodyHiRes(readPng(`${SRC}body__base.png`), anchors));
+    for (const f of readdirSync(SRC).filter((x) => x.endsWith(".png"))) {
+      const m = /^([a-zA-Z]+)__([\w-]+)\.png$/.exec(f);
+      if (!m || !(m[1] in DRESSED_SOURCE_KEYS) || f === "body__base.png") continue;
+      emit(m[1], m[2], extractDressedPart(readPng(SRC + f), anchors, m[1] as keyof typeof DRESSED_SOURCE_KEYS, 2));
+    }
+    (manifest as Record<string, unknown>).avatarParts2x = hi;
   }
   if (!dry) writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 }

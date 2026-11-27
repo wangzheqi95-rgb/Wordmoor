@@ -32,10 +32,12 @@ function cellIndex(layer: AvatarLayer, pose: FramePose, part: "upper" | "legs" =
 }
 
 export class AvatarRenderer {
-  constructor(private scene: Phaser.Scene) {}
+  /** res 2 = the 48x64 comparison set (dev art sample only): Gemini's own faces, no face/accessory layers. */
+  constructor(private scene: Phaser.Scene, readonly res: 1 | 2 = 1) {}
 
   /** Texture key for one composed, recoloured frame (cached). */
   frame(cfg: AvatarConfig, action: string, index: number, mode: OutlineMode): string {
+    if (this.res === 2) return this.frameHi(cfg, action, index, mode);
     const key = `avf_${JSON.stringify(cfg)}_${action}_${index}_${mode}`;
     if (this.scene.textures.exists(key)) return key;
     const pose = AVATAR_ACTIONS[action].frames[index];
@@ -59,6 +61,32 @@ export class AvatarRenderer {
     for (const layer of AVATAR_LAYERS) {
       const headLayer = layer === "hairBack" || layer === "hairFront" || layer === "face" || layer === "accessory";
       this.drawLayer(ctx, px, layer, partFor(cfg, layer), headLayer ? headPose : pose, cfg);
+    }
+    this.recolor(ctx, cfg, mode);
+    this.scene.textures.addCanvas(key, canvas);
+    return key;
+  }
+
+  private frameHi(cfg: AvatarConfig, action: string, index: number, mode: OutlineMode): string {
+    const key = `avf2_${JSON.stringify(cfg)}_${action}_${index}_${mode}`;
+    if (this.scene.textures.exists(key)) return key;
+    const R = 2, W = AVATAR_W * R, H = AVATAR_H * R, HIP = AVATAR_HIP_Y * R;
+    const pose = AVATAR_ACTIONS[action].frames[index];
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingEnabled = false;
+    const parts: [string, string][] = [["body", "base"], ["bottom", cfg.bottom], ["shoes", cfg.shoes], ["top", cfg.top], ["hair", cfg.hair]];
+    for (const [layer, id] of parts) {
+      const k = `av2_${layer}_${id}`;
+      if (id === "none" || !this.scene.textures.exists(k)) continue;
+      const tex = this.scene.textures.get(k).getSourceImage() as HTMLImageElement;
+      if (FULL_FIGURE_LEG_POSES.includes(pose.legs)) {
+        ctx.drawImage(tex, cellIndex("body", pose, "legs") * W, 0, W, H, 0, Math.min(0, pose.dy) * R, W, H);
+        continue;
+      }
+      const part = (cell: number, r0: number, r1: number) => { if (cell >= 0) ctx.drawImage(tex, cell * W, r0, W, r1 - r0, 0, pose.dy * R + r0, W, r1 - r0); };
+      part(cellIndex("body", pose, "legs"), HIP, H); part(cellIndex("body", pose, "upper"), 0, HIP);
     }
     this.recolor(ctx, cfg, mode);
     this.scene.textures.addCanvas(key, canvas);
@@ -110,7 +138,8 @@ export class AvatarRenderer {
 
   /** Swap key colours for the chosen ramps; soft or bold outline. */
   private recolor(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, mode: OutlineMode) {
-    const img = ctx.getImageData(0, 0, AVATAR_W, AVATAR_H);
+    const AW = ctx.canvas.width, AH = ctx.canvas.height;
+    const img = ctx.getImageData(0, 0, AW, AH);
     const d = img.data;
     const map = new Map<string, number[]>();
     for (const ch of Object.keys(COLOR_KEYS) as ColorChannel[]) {
@@ -128,11 +157,11 @@ export class AvatarRenderer {
     }
     if (mode === "battle") {
       // bold style: add an outer 1px stroke around the whole figure
-      const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < AVATAR_W && y < AVATAR_H && d[(y * AVATAR_W + x) * 4 + 3] === 255;
+      const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < AW && y < AH && d[(y * AW + x) * 4 + 3] === 255;
       const add: number[] = [];
-      for (let y = 0; y < AVATAR_H; y++) for (let x = 0; x < AVATAR_W; x++) {
+      for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
         if (solid(x, y)) continue;
-        if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) add.push((y * AVATAR_W + x) * 4);
+        if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) add.push((y * AW + x) * 4);
       }
       for (const i of add) d.set([...outline, 255], i);
     }
