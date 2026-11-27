@@ -28,7 +28,8 @@ const MAPS: Record<string, { key: string; spots: [number, number][] }> = {
   ch2: { key: "bg_chapter2_map", spots: [[840, 630], [315, 630], [210, 340], [545, 445], [1120, 565], [1190, 305], [840, 180]] },
   // small station, bus stop, by the river, shops, park, hospital, big station platform (boss; the map has six clearings)
   ch3: { key: "bg_chapter3_map", spots: [[405, 140], [128, 345], [160, 630], [1238, 155], [1055, 345], [910, 625], [1215, 690]] },
-  ch4: { key: "bg_chapter4_map", spots: [] },
+  // spring meadow, spring path, sunflowers, forest by the stream, autumn grove, snowfield, windmill hilltop (boss)
+  ch4: { key: "bg_chapter4_map", spots: [[200, 240], [165, 640], [525, 630], [620, 245], [885, 425], [1210, 645], [1220, 205]] },
 };
 
 export class AdventureScene extends Phaser.Scene {

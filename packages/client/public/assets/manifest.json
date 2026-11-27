@@ -609,6 +609,38 @@
       "provided": true,
       "frameWidth": 1376,
       "frameHeight": 768
+    },
+    {
+      "key": "bg_battle_hill",
+      "kind": "background",
+      "file": "backgrounds/battle-hill.png",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_snowfield",
+      "kind": "background",
+      "file": "backgrounds/battle-snowfield.png",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_skytop",
+      "kind": "background",
+      "file": "backgrounds/battle-skytop.png",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_chapter4_map",
+      "kind": "background",
+      "file": "backgrounds/chapter4-map.png",
+      "provided": true,
+      "frameWidth": 1376,
+      "frameHeight": 768
     }
   ],
   "sounds": {
@@ -1236,6 +1268,12 @@
       "frameHeight": 152
     },
     {
+      "id": "leafFox",
+      "file": "monstersC/leafFox.png",
+      "frameWidth": 155,
+      "frameHeight": 112
+    },
+    {
       "id": "mapScroll",
       "file": "monstersC/mapScroll.png",
       "frameWidth": 141,
@@ -1260,10 +1298,28 @@
       "frameHeight": 122
     },
     {
+      "id": "rainCloud",
+      "file": "monstersC/rainCloud.png",
+      "frameWidth": 157,
+      "frameHeight": 115
+    },
+    {
       "id": "schoolbagMimic",
       "file": "monstersC/schoolbagMimic.png",
       "frameWidth": 153,
       "frameHeight": 129
+    },
+    {
+      "id": "seasonKeeper",
+      "file": "monstersC/seasonKeeper.png",
+      "frameWidth": 240,
+      "frameHeight": 224
+    },
+    {
+      "id": "snowBunny",
+      "file": "monstersC/snowBunny.png",
+      "frameWidth": 157,
+      "frameHeight": 142
     },
     {
       "id": "stationmaster",
@@ -1278,6 +1334,18 @@
       "frameHeight": 138
     },
     {
+      "id": "sunflowerImp",
+      "file": "monstersC/sunflowerImp.png",
+      "frameWidth": 160,
+      "frameHeight": 146
+    },
+    {
+      "id": "thunderDrum",
+      "file": "monstersC/thunderDrum.png",
+      "frameWidth": 176,
+      "frameHeight": 133
+    },
+    {
       "id": "ticketMoth",
       "file": "monstersC/ticketMoth.png",
       "frameWidth": 137,
@@ -1288,6 +1356,12 @@
       "file": "monstersC/waxCrab.png",
       "frameWidth": 218,
       "frameHeight": 112
+    },
+    {
+      "id": "windKite",
+      "file": "monstersC/windKite.png",
+      "frameWidth": 174,
+      "frameHeight": 146
     }
   ]
 }

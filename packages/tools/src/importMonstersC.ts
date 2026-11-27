@@ -20,7 +20,7 @@ const OUT = `${ROOT}packages/client/public/assets/monstersC/`;
 const MANIFEST = `${ROOT}packages/client/public/assets/manifest.json`;
 /** Exact downscale factor (source pixels per output pixel): ~150-170 px tall in battle; small monsters keep more. */
 const DOWN_DEFAULT = 3;
-const DOWN_BY_ID: Record<string, number> = { waxCrab: 2, paperBat: 2, gatekeeper: 2, stationmaster: 2 };
+const DOWN_BY_ID: Record<string, number> = { waxCrab: 2, paperBat: 2, gatekeeper: 2, stationmaster: 2, seasonKeeper: 2 };
 const MIN_PIECE = 40;
 /** Sheets whose art faces right (checked by eye) are mirrored so every monster faces the player. */
 const FACES_RIGHT = new Set(["candleGhost", "stoneGolem", "clockkeeper"]);
