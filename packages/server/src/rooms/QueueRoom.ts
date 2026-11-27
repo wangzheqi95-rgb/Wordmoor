@@ -113,7 +113,9 @@ export class QueueRoom extends Room {
       seats = [this.seat(a), { userId: null, name: `monster.${monster}`, native: a.native, rating: bot.rating, sprite: monster, bot }];
       levels = [a.ticket.band];
     }
-    const options: BattleRoomOptions = { learning: players[0].ticket.learning, levels, seats };
+    // v3.6: no word repeats within a player's last 5 ranked matches
+    const avoid = [...new Set(players.flatMap((p) => p.user.recentPrompts ?? []))];
+    const options: BattleRoomOptions = { learning: players[0].ticket.learning, levels, seats, avoid };
     try {
       const reservations = await createBattle(options);
       players.forEach((p, i) => p.client.send(MSG.matched, { reservation: reservations[i] }));

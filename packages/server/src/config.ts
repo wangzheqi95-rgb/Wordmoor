@@ -24,7 +24,7 @@ export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
     battle: DEFAULT_BATTLE_CONFIG,
     queue: DEFAULT_QUEUE_CONFIG,
     introMs: 1800,
-    reconnectGraceSec: 20,
+    reconnectGraceSec: 5, // design doc v3.6: 5 s to come back; missed rounds count as timeouts
     joinTimeoutSec: 15,
     corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(",") : "*",
     guestsPerIpPerHour: Number(env.GUESTS_PER_IP_PER_HOUR ?? 30),

@@ -9,6 +9,9 @@ import type { Repository, UserRecord } from "./repo/types.js";
 
 const DAY = 24 * 3600_000;
 
+/** Words of the last 5 ranked matches (10 rounds each) are kept per player (design doc v3.6). */
+export const RECENT_PROMPTS_KEPT = 50;
+
 export interface SettleInput {
   learning: LearningLang;
   /** userId per side, or null for the bot. */
@@ -80,6 +83,8 @@ async function settleLocked(repo: Repository, inp: SettleInput): Promise<[Battle
     if (verdict.suspicious) u.flags.suspiciousBattles = (u.flags.suspiciousBattles ?? 0) + 1;
     u.flags.underReview = needsReview(u.flags);
     u.lastSeenAt = now;
+    // remember this match's words (5 matches x 10 rounds) so they are not asked again soon
+    if (!inp.friendly) u.recentPrompts = [...summary.promptIds, ...(u.recentPrompts ?? [])].slice(0, RECENT_PROMPTS_KEPT);
     await repo.saveUser(u);
 
     coins[side] = reward.coins;

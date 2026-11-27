@@ -45,6 +45,8 @@ export interface UserRecord {
   season: number;
   /** Rated games per language in the current season (ladder eligibility). */
   seasonGames?: Partial<Record<LearningLang, number>>;
+  /** Prompt word ids of the last ranked matches (newest first), so words do not repeat across 5 matches. */
+  recentPrompts?: string[];
 }
 
 export interface SocialState {

@@ -41,6 +41,8 @@ export interface SessionOptions {
   config?: BattleConfig;
   /** Delay before round 1 (intro animation). */
   introMs?: number;
+  /** Words to avoid (recent ranked matches); ignored when the bank would get too thin. */
+  avoid?: readonly string[];
 }
 
 export interface SideSummary {
@@ -60,6 +62,8 @@ export const REVEAL_MISS_MS = 2500;
 
 export interface BattleSummary {
   state: BattleState;
+  /** Prompt word ids asked in this match, in order. */
+  promptIds: string[];
   reason: "hp" | "rounds" | "forfeit";
   sides: [SideSummary, SideSummary];
 }
@@ -89,6 +93,12 @@ export class BattleSession {
     this.config = opts.config ?? DEFAULT_BATTLE_CONFIG;
     this.state = createBattle(this.config);
     this.byId = new Map(deps.bank.map((e) => [e.id, e]));
+    // Avoid recently asked words when enough others remain at the match's levels (3x the rounds).
+    if (opts.avoid?.length) {
+      const avoid = new Set(opts.avoid), levels = new Set(opts.levels);
+      const left = deps.bank.filter((e) => e.lang === opts.learning && levels.has(e.cefr) && !avoid.has(e.id)).length;
+      if (left >= this.config.rounds * 3) for (const id of avoid) this.used.add(id);
+    }
   }
 
   get currentRound(): number {
@@ -249,6 +259,6 @@ export class BattleSession {
       const stats: BattleStats = { rounds: this.history.length, correct, avgCorrectMs: correct ? Math.round(correctMs / correct) : null, fastestMs: fastest?.ms ?? null, fastestLemma: fastest?.lemma ?? null };
       return { missed, correctIds, answeredRounds: answered, correct: this.state.players[side].correct, stats };
     }) as [SideSummary, SideSummary];
-    this.onFinish?.({ state: this.state, reason: this.endReason, sides });
+    this.onFinish?.({ state: this.state, reason: this.endReason, sides, promptIds: this.history.map((h) => h.question.promptId) });
   }
 }

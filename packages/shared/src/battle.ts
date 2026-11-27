@@ -11,7 +11,8 @@
  * - timeout: you lose `timeoutSelfDamage` × mult HP, combo resets
  * - comeback (逆境追擊): decided once after round `pursuitAfterRound`; a side that is `pursuitDeficit`+ HP
  *   behind and has really answered `pursuitMinAnswered`+ times deals +`pursuitBonus` on later correct answers
- * Ties (both alive after the last round) go to more HP, then more correct answers, then faster correct answers.
+ * End (v3.6): both at 0 HP in the same round = draw; one at 0 = the other wins; after the last round more HP
+ * wins, then more total damage dealt to the opponent; otherwise a draw (no extra round).
  */
 
 export interface BattleConfig {
@@ -86,6 +87,8 @@ export interface PlayerBattleState {
   answered: number;
   /** Comeback bonus active (decided after `pursuitAfterRound`). */
   pursuit: boolean;
+  /** Total damage dealt to the opponent (tie-break after HP). */
+  dealt: number;
 }
 
 export interface BattleState {
@@ -119,7 +122,7 @@ export interface RoundResult {
 }
 
 export function createBattle(config: BattleConfig = DEFAULT_BATTLE_CONFIG): BattleState {
-  const p = (): PlayerBattleState => ({ hp: config.maxHp, combo: 0, correct: 0, wrong: 0, idks: 0, timeouts: 0, correctTimeMs: 0, answered: 0, pursuit: false });
+  const p = (): PlayerBattleState => ({ hp: config.maxHp, combo: 0, correct: 0, wrong: 0, idks: 0, timeouts: 0, correctTimeMs: 0, answered: 0, pursuit: false, dealt: 0 });
   return { config, round: 0, players: [p(), p()], finished: false, winner: null };
 }
 
@@ -171,11 +174,11 @@ export function decideWinner(state: BattleState): BattleWinner {
   const [a, b] = state.players;
   const aDead = a.hp <= 0;
   const bDead = b.hp <= 0;
-  if (aDead && !bDead) return 1;
-  if (bDead && !aDead) return 0;
+  if (aDead && bDead) return "draw";
+  if (aDead) return 1;
+  if (bDead) return 0;
   if (a.hp !== b.hp) return a.hp > b.hp ? 0 : 1;
-  if (a.correct !== b.correct) return a.correct > b.correct ? 0 : 1;
-  if (a.correctTimeMs !== b.correctTimeMs) return a.correctTimeMs < b.correctTimeMs ? 0 : 1;
+  if (a.dealt !== b.dealt) return a.dealt > b.dealt ? 0 : 1;
   return "draw";
 }
 
@@ -216,6 +219,8 @@ export function resolveRound(
 
   players[0].hp = Math.max(0, players[0].hp - results[1].damageDealt - results[0].selfDamage);
   players[1].hp = Math.max(0, players[1].hp - results[0].damageDealt - results[1].selfDamage);
+  players[0].dealt += results[0].damageDealt;
+  players[1].dealt += results[1].damageDealt;
 
   const next: BattleState = { ...state, players, round: state.round + 1 };
   if (next.round === cfg.pursuitAfterRound && cfg.pursuitBonus > 0) {

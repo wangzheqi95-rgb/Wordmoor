@@ -105,12 +105,24 @@ describe("resolveRound", () => {
 });
 
 describe("decideWinner / forfeit", () => {
-  it("ties broken by correct count then speed", () => {
+  it("v3.6 end rules: double KO draw; then HP; then damage dealt; else draw", () => {
     const s = createBattle();
-    s.players[0].correct = 3; s.players[1].correct = 2;
+    s.players[0].hp = 0; s.players[1].hp = 0;
+    expect(decideWinner(s)).toBe("draw");
+    s.players[0].hp = 30; s.players[1].hp = 20;
     expect(decideWinner(s)).toBe(0);
-    s.players[1].correct = 3; s.players[0].correctTimeMs = 5000; s.players[1].correctTimeMs = 4000;
+    s.players[1].hp = 30; s.players[0].dealt = 90; s.players[1].dealt = 95;
     expect(decideWinner(s)).toBe(1);
+    s.players[0].dealt = 95; s.players[0].correct = 9;
+    expect(decideWinner(s)).toBe("draw"); // correct answers and speed no longer break ties
+  });
+  it("the same round KO-ing both players is a draw", () => {
+    let s = createBattle();
+    for (let i = 0; i < 9 && !s.finished; i++) s = resolveRound(s, 0, [ans(1, 3000), ans(1, 3000)]).state; // both lose 6 a round
+    s = { ...s, players: [{ ...s.players[0], hp: 5 }, { ...s.players[1], hp: 5 }] };
+    const r = resolveRound(s, 0, [ans(1), ans(1)]);
+    expect(r.state.finished).toBe(true);
+    expect(r.state.winner).toBe("draw");
   });
   it("forfeit gives the win to the other side", () => {
     expect(forfeit(createBattle(), 0).winner).toBe(1);

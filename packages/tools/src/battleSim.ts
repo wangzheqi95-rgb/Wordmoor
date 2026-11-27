@@ -72,20 +72,22 @@ function decide(p: PlayerModel, s: V3State, i: 0 | 1, used: Used, rng: () => num
   return { action: guessEV(n, s, i, ms, cfg) > -cfg.idk ? guess() : { kind: "idk" }, cards };
 }
 
-export interface MatchLog { winner: 0 | 1 | "draw"; rounds: number; hpAfter8: [number, number] | null; removeUsedBy0: boolean }
+export interface MatchLog { winner: 0 | 1 | "draw"; rounds: number; hpAfter8: [number, number] | null; removeUsedBy0: boolean; pursuitTriggered: boolean }
 
 export function playMatch(a: PlayerModel, b: PlayerModel, rng: () => number, cfg: V3Config = V3): MatchLog {
   const gauss = gaussFactory(rng);
   let s = newV3State(cfg);
   const used: [Used, Used] = [{ remove: false, shield: false, strike: false }, { remove: false, shield: false, strike: false }];
   let hpAfter8: [number, number] | null = null;
+  let pursuitTriggered = false;
   while (!s.finished) {
     const da = decide(a, s, 0, used[0], rng, gauss, cfg);
     const db = decide(b, s, 1, used[1], rng, gauss, cfg);
     s = resolveV3(s, [da.action, db.action], [da.cards, db.cards], cfg).state;
     if (s.round === 8 && !s.finished) hpAfter8 = [...s.hp] as [number, number];
+    if (s.pursuit[0] || s.pursuit[1]) pursuitTriggered = true;
   }
-  return { winner: s.winner!, rounds: s.round, hpAfter8, removeUsedBy0: used[0].remove };
+  return { winner: s.winner!, rounds: s.round, hpAfter8, removeUsedBy0: used[0].remove, pursuitTriggered };
 }
 
 export function winRate(a: PlayerModel, b: PlayerModel, n: number, seed: number, cfg: V3Config = V3): { win: number; rounds: number } {

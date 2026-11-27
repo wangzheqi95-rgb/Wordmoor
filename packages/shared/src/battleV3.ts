@@ -30,6 +30,14 @@ export interface V3Config {
   pursuitDeficit: number;
   pursuitBonus: number;
   pursuitMinAnswered: number;
+  /**
+   * Who qualifies for the comeback bonus: "answered" = 20+ behind with `pursuitMinAnswered`+ real answers
+   * (v3.5); "accuracy" = 20+ behind with `pursuitMinCorrect`+ correct in the first rounds and an accuracy no
+   * more than `pursuitAccGap` below the opponent's (v3.6 proposal, against deliberately falling behind).
+   */
+  pursuitRule?: "answered" | "accuracy";
+  pursuitMinCorrect?: number;
+  pursuitAccGap?: number;
 }
 
 export const V3: V3Config = {
@@ -63,6 +71,8 @@ export interface V3State {
   answered: [number, number];
   /** 逆境追擊 active for this side. */
   pursuit: [boolean, boolean];
+  /** Total damage dealt to the opponent (tie-break after HP). */
+  dealt: [number, number];
   finished: boolean;
   winner: 0 | 1 | "draw" | null;
 }
@@ -75,7 +85,7 @@ export interface V3SideResult {
 }
 
 export function newV3State(cfg: V3Config = V3): V3State {
-  return { round: 0, hp: [cfg.hp, cfg.hp], combo: [0, 0], correct: [0, 0], correctMs: [0, 0], answered: [0, 0], pursuit: [false, false], finished: false, winner: null };
+  return { round: 0, hp: [cfg.hp, cfg.hp], combo: [0, 0], correct: [0, 0], correctMs: [0, 0], answered: [0, 0], pursuit: [false, false], dealt: [0, 0], finished: false, winner: null };
 }
 
 /** Round half up (the doc's rounding rule). */
@@ -94,7 +104,7 @@ export function resolveV3(
   if (s.finished) throw new Error("finished");
   const roundNo = s.round + 1;
   const decider = roundNo >= cfg.deciderFrom;
-  const st: V3State = { ...s, hp: [...s.hp] as [number, number], combo: [...s.combo] as [number, number], correct: [...s.correct] as [number, number], correctMs: [...s.correctMs] as [number, number], answered: [...s.answered] as [number, number], pursuit: [...s.pursuit] as [boolean, boolean] };
+  const st: V3State = { ...s, hp: [...s.hp] as [number, number], combo: [...s.combo] as [number, number], correct: [...s.correct] as [number, number], correctMs: [...s.correctMs] as [number, number], answered: [...s.answered] as [number, number], pursuit: [...s.pursuit] as [boolean, boolean], dealt: [...(s.dealt ?? [0, 0])] as [number, number] };
   const results = ([0, 1] as const).map((i) => {
     const a = actions[i];
     const m = multiplier(s.combo[i], cfg);
@@ -125,20 +135,27 @@ export function resolveV3(
     let incoming = results[1 - i].damageDealt;
     if (cards[i].shield) incoming = roundHalfUp(incoming * cfg.shieldFactor);
     st.hp[i] -= incoming + results[i].selfDamage;
+    st.dealt[1 - i] += incoming;
   }
   st.round = roundNo;
   if (roundNo === cfg.pursuitAfterRound && cfg.pursuitBonus > 0) {
     for (const i of [0, 1] as const) {
       const j = 1 - i;
-      st.pursuit[i] = st.hp[j] - st.hp[i] >= cfg.pursuitDeficit && st.answered[i] >= cfg.pursuitMinAnswered;
+      const behind = st.hp[j] - st.hp[i] >= cfg.pursuitDeficit;
+      if (cfg.pursuitRule === "accuracy") {
+        const acc = (k: number) => (st.answered[k] ? st.correct[k] / st.answered[k] : 0);
+        st.pursuit[i] = behind && st.correct[i] >= (cfg.pursuitMinCorrect ?? 6) && acc(i) >= acc(j) - (cfg.pursuitAccGap ?? 0.05);
+      } else st.pursuit[i] = behind && st.answered[i] >= cfg.pursuitMinAnswered;
     }
   }
   const dead0 = st.hp[0] <= 0, dead1 = st.hp[1] <= 0;
   if (dead0 || dead1 || roundNo >= cfg.rounds) {
     st.finished = true;
-    if (st.hp[0] !== st.hp[1]) st.winner = st.hp[0] > st.hp[1] ? 0 : 1;
-    else if (st.correct[0] !== st.correct[1]) st.winner = st.correct[0] > st.correct[1] ? 0 : 1;
-    else if (st.correctMs[0] !== st.correctMs[1]) st.winner = st.correctMs[0] < st.correctMs[1] ? 0 : 1;
+    // v3.6: both down in the same round = draw; else more HP; then more damage dealt; else draw (no extra round)
+    if (dead0 && dead1) st.winner = "draw";
+    else if (dead0 || dead1) st.winner = dead0 ? 1 : 0;
+    else if (st.hp[0] !== st.hp[1]) st.winner = st.hp[0] > st.hp[1] ? 0 : 1;
+    else if (st.dealt[0] !== st.dealt[1]) st.winner = st.dealt[0] > st.dealt[1] ? 0 : 1;
     else st.winner = "draw";
   }
   return { state: st, results };

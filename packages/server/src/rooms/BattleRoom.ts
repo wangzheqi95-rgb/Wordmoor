@@ -7,6 +7,9 @@ import { randomInt } from "node:crypto";
 import { ctx } from "../context.js";
 import { settleBattle } from "../settle.js";
 
+/** Design doc v3.6 §4.5: a third disconnect in the same match forfeits it. */
+export const MAX_DROPS = 2;
+
 export interface BattleSeat {
   userId: string | null;
   name: string;
@@ -22,6 +25,8 @@ export interface BattleRoomOptions {
   seats: [BattleSeat, BattleSeat];
   /** Friendly match from a town invite: XP only, no coins, unrated. */
   friendly?: boolean;
+  /** Words both players saw in their last ranked matches (avoided when possible). */
+  avoid?: string[];
 }
 
 /**
@@ -35,6 +40,8 @@ export class BattleRoom extends Room {
   private sideBySession = new Map<string, Side>();
   private latency: [number, number] = [0, 0];
   private answerTimes: [number[], number[]] = [[], []];
+  /** Disconnects per side in this match. */
+  private drops: [number, number] = [0, 0];
   private started = false;
   private settled = false;
   private lastMatchStart: [MatchStartMsg | null, MatchStartMsg | null] = [null, null];
@@ -62,6 +69,7 @@ export class BattleRoom extends Room {
         levels: options.levels,
         config: config.battle,
         introMs: config.introMs,
+        avoid: options.avoid,
         participants: options.seats.map((s) => ({
           native: s.native,
           bot: s.bot,
@@ -119,6 +127,9 @@ export class BattleRoom extends Room {
     if (side === undefined) return;
     this.clientsBySide[side] = null;
     if (!this.session.isRunning) return;
+    // v3.6: more than two disconnects in one match = forfeit
+    this.drops[side]++;
+    if (this.drops[side] > MAX_DROPS) { this.session.forfeit(side); return; }
     this.sendTo((1 - side) as Side, MSG.opponentStatus, { connected: false });
     try {
       await this.allowReconnection(client, ctx().config.reconnectGraceSec);
