@@ -48,17 +48,25 @@ describe("resolveRound", () => {
     const r = resolveRound(createBattle(), 0, [ans(0, C.roundTimeMs + 1), ans(0, 10)]);
     expect(r.results[0].outcome).toBe("timeout");
   });
-  it("comeback bonus: far behind after round 8 with enough real answers adds +6 per correct answer", () => {
+  it("comeback bonus (v3.6): far behind after round 8 with 4+ correct and accuracy close to the rival's adds +6", () => {
+    const step = (a: RoundAnswer, b: RoundAnswer) => { s = resolveRound(s, 0, [a, b]).state; };
     let s = createBattle();
-    // rounds 1-5: side 0 answers wrong (-6 each, 5 real answers), side 1 says I don't know (-1); rounds 6-8: both I don't know
-    for (let i = 0; i < 5; i++) s = resolveRound(s, 0, [ans(1), ans(IDK_CHOICE)]).state;
-    for (let i = 0; i < 3; i++) s = resolveRound(s, 0, [ans(IDK_CHOICE), ans(IDK_CHOICE)]).state;
-    expect(s.players[1].hp - s.players[0].hp).toBe(25);
-    expect(s.players[0].pursuit).toBe(true);
-    expect(s.players[1].pursuit).toBe(false);
+    for (let i = 0; i < 4; i++) step(ans(0, C.roundTimeMs), ans(0, 0)); // both right; the rival faster with combo
+    step(ans(1), ans(0, 0)); // side 0 misses once
+    step(ans(IDK_CHOICE), ans(1)); // the rival misses once
+    step(ans(IDK_CHOICE), ans(IDK_CHOICE));
+    step(ans(IDK_CHOICE), ans(IDK_CHOICE));
+    expect(s.players[1].hp - s.players[0].hp).toBeGreaterThanOrEqual(20);
+    expect(s.players[0].pursuit).toBe(true); // 4/5 = 80% vs 5/6 = 83%
     const r = resolveRound(s, 0, [ans(0, C.roundTimeMs), ans(1)]);
     expect(r.results[0].pursuitBonus).toBe(6);
-    expect(r.results[0].damageDealt).toBe(10 + 6);
+  });
+  it("comeback bonus is not given for throwing rounds (accuracy far below the rival's)", () => {
+    let s = createBattle();
+    for (let i = 0; i < 4; i++) s = resolveRound(s, 0, [ans(1, 500), ans(0, 0)]).state; // side 0 answers wrong on purpose
+    for (let i = 0; i < 4; i++) s = resolveRound(s, 0, [ans(0, C.roundTimeMs), ans(IDK_CHOICE)]).state;
+    expect(s.players[1].hp - s.players[0].hp).toBeGreaterThanOrEqual(20);
+    expect(s.players[0].pursuit).toBe(false); // 4/8 = 50% vs the rival's 4/4
   });
   it("is pure (does not mutate input)", () => {
     const s = createBattle();

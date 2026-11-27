@@ -47,6 +47,8 @@ export const V3: V3Config = {
   deciderFrom: 9, deciderTrailingMult: 1.0, deciderLeadingMult: 1.0,
   shieldFactor: 0.6, strikeDamage: 4, strikePenalty: 3,
   pursuitAfterRound: 8, pursuitDeficit: 20, pursuitBonus: 6, pursuitMinAnswered: 5,
+  // v3.6 (adopted 2026-11-28): qualify by 4+ correct and accuracy no more than 15 points below the rival
+  pursuitRule: "accuracy", pursuitMinCorrect: 4, pursuitAccGap: 0.15,
 };
 
 export type V3Action =

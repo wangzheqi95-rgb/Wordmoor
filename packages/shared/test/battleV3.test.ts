@@ -47,16 +47,20 @@ describe("battle v3.3 rules", () => {
 });
 
 describe("逆境追擊", () => {
-  it("activates after round 8 only for a side behind by the deficit with enough answers, flat bonus", () => {
+  it("activates after round 8 only for a side behind by the deficit with 4+ correct and accuracy near the rival's (v3.6)", () => {
     const cfg = { ...V3, pursuitBonus: 6, deciderTrailingMult: 1, deciderLeadingMult: 1 };
-    let s = { ...newV3State(cfg), round: 7, hp: [60, 90] as [number, number], answered: [6, 7] as [number, number] };
+    let s = { ...newV3State(cfg), round: 7, hp: [60, 90] as [number, number], answered: [6, 7] as [number, number], correct: [5, 6] as [number, number] };
     s = resolveV3(s, [{ kind: "idk" }, { kind: "idk" }], [{}, {}], cfg).state;
-    expect(s.pursuit).toEqual([true, false]);
+    expect(s.pursuit).toEqual([true, false]); // 5/6 = 83% vs 6/7 = 86%
     const r = resolveV3(s, [ans(true, 3500), ans(true, 3500)], [{}, {}], cfg);
     expect(r.results[0].damageDealt - r.results[1].damageDealt).toBe(6);
-    // not enough effective answers -> no pursuit
-    let t = { ...newV3State(cfg), round: 7, hp: [60, 90] as [number, number], answered: [4, 7] as [number, number] };
+    // too few correct answers -> no pursuit
+    let t = { ...newV3State(cfg), round: 7, hp: [60, 90] as [number, number], answered: [6, 7] as [number, number], correct: [3, 6] as [number, number] };
     t = resolveV3(t, [{ kind: "idk" }, { kind: "idk" }], [{}, {}], cfg).state;
     expect(t.pursuit).toEqual([false, false]);
+    // accuracy far below the rival's (thrown rounds) -> no pursuit
+    let u = { ...newV3State(cfg), round: 7, hp: [60, 90] as [number, number], answered: [8, 7] as [number, number], correct: [4, 7] as [number, number] };
+    u = resolveV3(u, [{ kind: "idk" }, { kind: "idk" }], [{}, {}], cfg).state;
+    expect(u.pursuit).toEqual([false, false]);
   });
 });

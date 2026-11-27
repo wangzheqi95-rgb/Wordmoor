@@ -10,7 +10,8 @@
  * - "I don't know": you lose `idkPenalty` HP, combo resets (the honest choice is cheap)
  * - timeout: you lose `timeoutSelfDamage` × mult HP, combo resets
  * - comeback (逆境追擊): decided once after round `pursuitAfterRound`; a side that is `pursuitDeficit`+ HP
- *   behind and has really answered `pursuitMinAnswered`+ times deals +`pursuitBonus` on later correct answers
+ *   behind, has `pursuitMinCorrect`+ correct answers and an accuracy no more than `pursuitAccGap` below the
+ *   rival's (v3.6) deals +`pursuitBonus` on later correct answers
  * End (v3.6): both at 0 HP in the same round = draw; one at 0 = the other wins; after the last round more HP
  * wins, then more total damage dealt to the opponent; otherwise a draw (no extra round).
  */
@@ -39,6 +40,9 @@ export interface BattleConfig {
   pursuitDeficit: number;
   pursuitBonus: number;
   pursuitMinAnswered: number;
+  /** v3.6 eligibility: correct answers needed, and how far below the rival's accuracy one may be. */
+  pursuitMinCorrect: number;
+  pursuitAccGap: number;
   /** Cards (v3.6): shield multiplies the next damage taken; strike adds flat damage to the next correct answer, or costs extra on a wrong one. */
   shieldFactor: number;
   strikeBonus: number;
@@ -67,6 +71,8 @@ export const DEFAULT_BATTLE_CONFIG: BattleConfig = {
   pursuitDeficit: 20,
   pursuitBonus: 6,
   pursuitMinAnswered: 5,
+  pursuitMinCorrect: 4,
+  pursuitAccGap: 0.15,
   shieldFactor: 0.6,
   strikeBonus: 4,
   strikePenalty: 3,
@@ -277,7 +283,9 @@ export function resolveRound(
   if (next.round === cfg.pursuitAfterRound && cfg.pursuitBonus > 0) {
     for (const i of [0, 1] as const) {
       const other = players[1 - i];
-      players[i].pursuit = other.hp - players[i].hp >= cfg.pursuitDeficit && players[i].answered >= cfg.pursuitMinAnswered;
+      const acc = (p: PlayerBattleState) => (p.answered ? p.correct / p.answered : 0);
+      // v3.6: behind by the deficit, enough correct answers, and accuracy close to the rival's (no reward for throwing rounds)
+      players[i].pursuit = other.hp - players[i].hp >= cfg.pursuitDeficit && players[i].correct >= cfg.pursuitMinCorrect && acc(players[i]) >= acc(other) - cfg.pursuitAccGap;
     }
   }
   if (players[0].hp <= 0 || players[1].hp <= 0 || next.round >= cfg.rounds) {

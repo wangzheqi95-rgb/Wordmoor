@@ -50,10 +50,10 @@ export function report(n: number): string {
   const variants: [string, Partial<V3Config>][] = [
     ["沒有逆轉機制", { pursuitBonus: 0 }],
     ["+4、舊資格", { pursuitBonus: 4, pursuitRule: "answered" }],
-    ["+6、舊資格（現行）", { pursuitBonus: 6, pursuitRule: "answered" }],
-    ["+4、新資格", { pursuitBonus: 4, pursuitRule: "accuracy" }],
-    ["+6、新資格", { pursuitBonus: 6, pursuitRule: "accuracy" }],
-    ["+6、折衷（答對 ≥ 4、正確率差 ≤ 15 點）", { pursuitBonus: 6, pursuitRule: "accuracy", pursuitMinCorrect: 4, pursuitAccGap: 0.15 }],
+    ["+6、舊資格（v3.5）", { pursuitBonus: 6, pursuitRule: "answered" }],
+    ["+4、新資格", { pursuitBonus: 4, pursuitRule: "accuracy", pursuitMinCorrect: 6, pursuitAccGap: 0.05 }],
+    ["+6、新資格", { pursuitBonus: 6, pursuitRule: "accuracy", pursuitMinCorrect: 6, pursuitAccGap: 0.05 }],
+    ["+6、折衷（答對 ≥ 4、正確率差 ≤ 15 點）— v3.6 採用", { pursuitBonus: 6, pursuitRule: "accuracy", pursuitMinCorrect: 4, pursuitAccGap: 0.15 }],
     ["+6、折衷（答對 ≥ 4、正確率差 ≤ 25 點）", { pursuitBonus: 6, pursuitRule: "accuracy", pursuitMinCorrect: 4, pursuitAccGap: 0.25 }],
   ];
   variants.forEach(([label, patch], vi) => {
