@@ -4,6 +4,7 @@ import es from "./data/es.js";
 import ja from "./data/ja.js";
 import zh from "./data/zh.js";
 import { BATCHES } from "./data/batches.js";
+import { EXTRA_EXAMPLES } from "./data/examples.js";
 import { parseRows } from "./schema.js";
 
 export * from "./schema.js";
@@ -22,6 +23,8 @@ let cached: WordEntry[] | null = null;
 export function loadSeedBank(): WordEntry[] {
   if (!cached) {
     cached = (Object.keys(SEED_SOURCES) as LearningLang[]).flatMap((l) => sourcesFor(l).flatMap((t) => parseRows(l, t)));
+    // older seed rows have no example column: add the ones written since (data/examples.ts)
+    for (const e of cached) if (!e.example && EXTRA_EXAMPLES[e.id]) e.example = EXTRA_EXAMPLES[e.id];
   }
   return cached;
 }

@@ -13,6 +13,9 @@ describe("adventure chapters use real A1 words", () => {
         const e = bank.find((x) => x.lang === lang && x.lemma === w);
         expect(e, `${lang} ${w}`).toBeTruthy();
         expect(e!.cefr, `${lang} ${w}`).toBe("A1");
+        // new-word cards show an example; it must contain the word (sentence-fill uses it too)
+        expect(e!.example, `${lang} ${w} example`).toBeTruthy();
+        expect(e!.example!.includes(w), `${lang} ${w} example contains the word`).toBe(true);
       }
     }
     const introduced = ch.stages.flatMap((s) => s.newWords);
