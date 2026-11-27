@@ -2,8 +2,9 @@ import Phaser from "phaser";
 import { music } from "../music";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
-import { BLANK, BOSSES, CARDS, type Cefr, type LearningLang, type StageSpec, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
+import { BLANK, BOSSES, CARDS, MONSTER_KEYS, type Cefr, type LearningLang, type StageSpec, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
 import { UI } from "../art/palette";
+import { queueBackground, queueMonsters } from "../art/lazy";
 import { BANK } from "../bank";
 import { chapterById, chapterWords, findStage } from "../adventure";
 import type { BattleDriver, DriverStatus } from "../battle/driver";
@@ -139,6 +140,18 @@ export class BattleScene extends Phaser.Scene {
   private chosen: number | null = null;
 
   constructor() { super("Battle"); }
+
+  /** Only this battle's field picture and monster (art/lazy.ts); the meadow and the stone golem are the fallbacks. */
+  preload(): void {
+    const found = this.stageId ? findStage(this.stageId) : null;
+    const chapter = found?.chapter ?? (this.chapterId ? chapterById(this.chapterId) : undefined);
+    queueBackground(this, this.mode === "boss" ? (this.chapterId && BOSS_FIELD_BY_CHAPTER[this.chapterId]) || BOSS_FIELD : this.stageId ? FIELD_BY_STAGE[this.stageId] : undefined);
+    queueBackground(this, MEADOW_KEY);
+    const monsters = this.mode === "boss" ? [BOSSES[chapter?.boss ?? "gatekeeper"]?.sprite]
+      : found ? [found.stage.monster]
+      : [...MONSTER_KEYS]; // practice and online battles pick one of the classic monsters
+    queueMonsters(this, [...monsters, "stoneGolem"]);
+  }
 
   init(data: { mode?: "ai" | "online" | "friendly" | "boss" | "stage"; reservation?: unknown; focusReview?: boolean; stageId?: string; chapterId?: string }): void {
     this.stageId = data.stageId ?? null;

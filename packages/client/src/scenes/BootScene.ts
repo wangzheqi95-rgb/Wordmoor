@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { generatePlaceholder, type ManifestEntry } from "../art/placeholders";
+import { isLazyEntry } from "../art/lazy";
 import { state } from "../state";
 import { music } from "../music";
 import { sound } from "../sound";
@@ -31,7 +32,8 @@ export class BootScene extends Phaser.Scene {
       | undefined;
     // Double-resolution art (obj2x_, furn2x_, avatar 48x64) is only for the dev comparison page.
     const artSample = ["artsample", "backdrop"].includes(new URLSearchParams(location.search).get("scene") ?? "");
-    this.entries = (manifest?.entries ?? []).filter((e) => artSample || !/^(obj|furn)2x_/.test(e.key));
+    // big pictures (battle backgrounds, chapter maps) load in the scene that shows them (art/lazy.ts); the dev pages load all
+    this.entries = (manifest?.entries ?? []).filter((e) => artSample || (!/^(obj|furn)2x_/.test(e.key) && !(e.provided && isLazyEntry(e))));
     if (artSample) for (const p of manifest?.avatarParts2x ?? []) if (p.provided) this.load.image(`av2_${p.layer}_${p.id}`, `assets/${p.file}`);
     // Style A character (chosen 2026-11-28): used by battles and the scene pages
     if (manifest?.avatarA) {
@@ -45,8 +47,8 @@ export class BootScene extends Phaser.Scene {
     }
     sound.register(manifest?.sounds);
     music.register(manifest?.music);
-    // C-style monsters (3 poses per strip: idle, attack, hurt); battle uses them when present
-    for (const mc of manifest?.monstersC ?? []) this.load.spritesheet(`cm_${mc.id}`, `assets/${mc.file}`, { frameWidth: mc.frameWidth, frameHeight: mc.frameHeight });
+    // C-style monsters (3 poses per strip) load with the battle / chapter that shows them (art/lazy.ts)
+    if (artSample) for (const mc of manifest?.monstersC ?? []) this.load.spritesheet(`cm_${mc.id}`, `assets/${mc.file}`, { frameWidth: mc.frameWidth, frameHeight: mc.frameHeight });
     const failed = new Set<string>();
     for (const p of manifest?.avatarParts ?? []) {
       if (!p.provided) continue;

@@ -1,7 +1,9 @@
 // Wordmoor service worker: precaches the built game so offline battles work after one visit.
 // Never caches API/WebSocket traffic (authoritative server data must always be live).
-const CACHE = "wordmoor-v2";
-const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/assets/manifest.json"];
+const CACHE = "wordmoor-v3";
+// Big pictures load on demand (art/lazy.ts) and are cached the first time they are shown; the meadow field is kept
+// up front so an offline battle always has a background.
+const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/assets/manifest.json", "/assets/backgrounds/battle-meadow.webp"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {

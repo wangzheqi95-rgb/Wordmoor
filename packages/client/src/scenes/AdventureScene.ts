@@ -8,6 +8,7 @@ import Phaser from "phaser";
 import { BOSSES, bossUnlocked, chapterUnlocked, CHAPTERS, stageUnlocked, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
 import { chapterWords, mergeStars, starsFor } from "../adventure";
 import { fetchProfile } from "../net/api";
+import { queueBackground, queueMonsters } from "../art/lazy";
 import { loadBackdrop, sceneEntry } from "../art/backdrop";
 import { UI } from "../art/palette";
 import { t } from "../i18n";
@@ -47,11 +48,14 @@ export class AdventureScene extends Phaser.Scene {
     this.chapter = CHAPTERS.find((c) => c.id === data?.chapterId) ?? open[open.length - 1] ?? CHAPTERS[0];
   }
 
-  /** The chapter map comes with the other backgrounds (Boot); the town backdrop is only the placeholder. */
+  /** This chapter's map and monsters (stage cards show them), loaded on entry (art/lazy.ts); no map yet -> the town backdrop. */
   preload(): void {
-    if (this.textures.exists(MAPS[this.chapter.id]?.key ?? "")) return;
+    const key = MAPS[this.chapter.id]?.key;
+    queueBackground(this, key);
+    queueMonsters(this, this.chapter.stages.map((s) => s.monster));
+    const drawn = (this.cache.json.get("asset-manifest") as { entries?: { key: string; provided: boolean }[] } | undefined)?.entries?.some((e) => e.key === key && e.provided);
     const town = sceneEntry(this, "town");
-    if (town) loadBackdrop(this, town);
+    if (!drawn && town) loadBackdrop(this, town);
   }
 
   create(): void {

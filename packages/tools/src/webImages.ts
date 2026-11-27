@@ -1,0 +1,48 @@
+/**
+ * Web copies of the big pictures (2026-11-28 performance pass): battle backgrounds, chapter maps and the town / hut
+ * backdrops are painted-style images of 1-2.8 MB as PNG; as WebP (quality 88) they are a fraction of that and look the
+ * same in game. Only the copies served to the game change (packages/client/public/assets); art-source/ keeps the
+ * originals. Monsters, characters and furniture stay PNG (small, true pixel art, need exact edges).
+ *   npm run art:web        (needs `cwebp`, e.g. `brew install webp`; run again after re-importing scenes / backgrounds)
+ */
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const ASSETS = `${ROOT}packages/client/public/assets/`;
+const MANIFEST = `${ASSETS}manifest.json`;
+const QUALITY = "88";
+/** Scene backdrops used by the live game (the dev "demo" page keeps its PNG). */
+const SCENES = new Set(["town", "house-hut"]);
+
+function toWebp(file: string): { file: string; before: number; after: number } | null {
+  if (!file.endsWith(".png")) return null;
+  const src = `${ASSETS}${file}`, outRel = file.replace(/\.png$/, ".webp"), out = `${ASSETS}${outRel}`;
+  if (!existsSync(src)) return null;
+  execFileSync("cwebp", ["-quiet", "-q", QUALITY, "-m", "6", "-mt", src, "-o", out]);
+  const before = statSync(src).size, after = statSync(out).size;
+  rmSync(src); // the game copy only; the original stays in art-source/
+  return { file: outRel, before, after };
+}
+
+export function run(): string[] {
+  const m = JSON.parse(readFileSync(MANIFEST, "utf8")) as {
+    entries: { key: string; kind: string; file: string; provided: boolean }[];
+    scenes?: { name: string; file: string }[];
+  };
+  const log: string[] = [];
+  let before = 0, after = 0;
+  const note = (r: ReturnType<typeof toWebp>, name: string, set: (f: string) => void) => {
+    if (!r) return;
+    set(r.file); before += r.before; after += r.after;
+    log.push(`${name}: ${(r.before / 1024).toFixed(0)} KB -> ${(r.after / 1024).toFixed(0)} KB`);
+  };
+  for (const e of m.entries) if (e.kind === "background" && e.provided) note(toWebp(e.file), e.key, (f) => { e.file = f; });
+  for (const s of m.scenes ?? []) if (SCENES.has(s.name)) note(toWebp(s.file), `scene ${s.name}`, (f) => { s.file = f; });
+  writeFileSync(MANIFEST, JSON.stringify(m, null, 2) + "\n");
+  log.push(`total ${(before / 1048576).toFixed(1)} MB -> ${(after / 1048576).toFixed(1)} MB`);
+  return log;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) console.log(run().join("\n"));

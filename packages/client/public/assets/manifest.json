@@ -293,7 +293,7 @@
     {
       "key": "bg_battle_moor",
       "kind": "background",
-      "file": "backgrounds/battle-moor.png",
+      "file": "backgrounds/battle-moor.webp",
       "provided": true,
       "frameWidth": 344,
       "frameHeight": 145
@@ -509,7 +509,7 @@
     {
       "key": "bg_battle_meadow",
       "kind": "background",
-      "file": "backgrounds/battle-meadow.png",
+      "file": "backgrounds/battle-meadow.webp",
       "provided": true,
       "frameWidth": 1200,
       "frameHeight": 896
@@ -517,7 +517,7 @@
     {
       "key": "bg_battle_market",
       "kind": "background",
-      "file": "backgrounds/battle-market.png",
+      "file": "backgrounds/battle-market.webp",
       "provided": true,
       "frameWidth": 1200,
       "frameHeight": 896
@@ -525,7 +525,7 @@
     {
       "key": "bg_battle_gate",
       "kind": "background",
-      "file": "backgrounds/battle-gate.png",
+      "file": "backgrounds/battle-gate.webp",
       "provided": true,
       "frameWidth": 1200,
       "frameHeight": 896
@@ -533,7 +533,7 @@
     {
       "key": "bg_chapter1_map",
       "kind": "background",
-      "file": "backgrounds/chapter1-map.png",
+      "file": "backgrounds/chapter1-map.webp",
       "provided": true,
       "frameWidth": 1376,
       "frameHeight": 768
@@ -557,7 +557,7 @@
     {
       "key": "bg_battle_schoolyard",
       "kind": "background",
-      "file": "backgrounds/battle-schoolyard.png",
+      "file": "backgrounds/battle-schoolyard.webp",
       "provided": true,
       "frameWidth": 1200,
       "frameHeight": 896
@@ -565,7 +565,7 @@
     {
       "key": "bg_battle_library",
       "kind": "background",
-      "file": "backgrounds/battle-library.png",
+      "file": "backgrounds/battle-library.webp",
       "provided": true,
       "frameWidth": 1200,
       "frameHeight": 896
@@ -573,7 +573,7 @@
     {
       "key": "bg_battle_clocktower",
       "kind": "background",
-      "file": "backgrounds/battle-clocktower.png",
+      "file": "backgrounds/battle-clocktower.webp",
       "provided": true,
       "frameWidth": 1200,
       "frameHeight": 896
@@ -581,7 +581,7 @@
     {
       "key": "bg_chapter2_map",
       "kind": "background",
-      "file": "backgrounds/chapter2-map.png",
+      "file": "backgrounds/chapter2-map.webp",
       "provided": true,
       "frameWidth": 1376,
       "frameHeight": 768
@@ -589,7 +589,7 @@
     {
       "key": "bg_battle_station",
       "kind": "background",
-      "file": "backgrounds/battle-station.png",
+      "file": "backgrounds/battle-station.webp",
       "provided": true,
       "frameWidth": 1200,
       "frameHeight": 896
@@ -597,7 +597,7 @@
     {
       "key": "bg_battle_street",
       "kind": "background",
-      "file": "backgrounds/battle-street.png",
+      "file": "backgrounds/battle-street.webp",
       "provided": true,
       "frameWidth": 1200,
       "frameHeight": 896
@@ -605,7 +605,7 @@
     {
       "key": "bg_chapter3_map",
       "kind": "background",
-      "file": "backgrounds/chapter3-map.png",
+      "file": "backgrounds/chapter3-map.webp",
       "provided": true,
       "frameWidth": 1376,
       "frameHeight": 768
@@ -613,7 +613,7 @@
     {
       "key": "bg_battle_hill",
       "kind": "background",
-      "file": "backgrounds/battle-hill.png",
+      "file": "backgrounds/battle-hill.webp",
       "provided": true,
       "frameWidth": 1200,
       "frameHeight": 896
@@ -621,7 +621,7 @@
     {
       "key": "bg_battle_snowfield",
       "kind": "background",
-      "file": "backgrounds/battle-snowfield.png",
+      "file": "backgrounds/battle-snowfield.webp",
       "provided": true,
       "frameWidth": 1200,
       "frameHeight": 896
@@ -629,7 +629,7 @@
     {
       "key": "bg_battle_skytop",
       "kind": "background",
-      "file": "backgrounds/battle-skytop.png",
+      "file": "backgrounds/battle-skytop.webp",
       "provided": true,
       "frameWidth": 1200,
       "frameHeight": 896
@@ -637,7 +637,7 @@
     {
       "key": "bg_chapter4_map",
       "kind": "background",
-      "file": "backgrounds/chapter4-map.png",
+      "file": "backgrounds/chapter4-map.webp",
       "provided": true,
       "frameWidth": 1376,
       "frameHeight": 768
@@ -871,7 +871,7 @@
     },
     {
       "name": "house-hut",
-      "file": "scenes/house-hut.png",
+      "file": "scenes/house-hut.webp",
       "occ": "scenes/house-hut.occ.json",
       "walk": "scenes/house-hut.walk.json",
       "width": 1200,
@@ -886,7 +886,7 @@
     },
     {
       "name": "town",
-      "file": "scenes/town.png",
+      "file": "scenes/town.webp",
       "occ": "scenes/town.occ.json",
       "walk": "scenes/town.walk.json",
       "width": 1376,

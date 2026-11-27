@@ -41,7 +41,8 @@
     "art:avatar-a": "tsx packages/tools/src/importAvatarA.ts",
     "art:music": "tsx packages/tools/src/importMusic.ts",
     "art:town-grid": "tsx packages/tools/src/townGrid.ts",
-    "art:monsters-c": "tsx packages/tools/src/importMonstersC.ts"
+    "art:monsters-c": "tsx packages/tools/src/importMonstersC.ts",
+    "art:web": "tsx packages/tools/src/webImages.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
