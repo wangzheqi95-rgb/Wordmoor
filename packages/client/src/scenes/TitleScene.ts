@@ -1,0 +1,126 @@
+/**
+ * Title / sign-in page (first thing players see). A small sunny town corner, the player's own
+ * character idling — left alone it sits down and dozes ("z" floating up); a tap wakes it with a
+ * stretch and an "I'm awake!" bubble. Start continues the first-run steps; sign-in is not open yet
+ * (accounts are a pending decision), so it explains that progress is kept on this device.
+ */
+import Phaser from "phaser";
+import { paintGround, type GroundKind } from "../art/ground";
+import { addShadow } from "../art/lighting";
+import { defaultAvatar } from "../avatar/defaults";
+import { AvatarRenderer, AvatarSprite } from "../avatar/render";
+import { nextStep } from "../flow";
+import { t } from "../i18n";
+import { state } from "../state";
+import { button, text } from "../ui";
+
+const DOZE_AFTER_MS = 6000;
+
+export class TitleScene extends Phaser.Scene {
+  private hero!: AvatarSprite;
+  private dozing = false;
+  private idleSince = 0;
+  private zTimer?: Phaser.Time.TimerEvent;
+  private toastText?: Phaser.GameObjects.Text;
+
+  constructor() { super("Title"); }
+
+  create(): void {
+    const W = this.scale.width, H = this.scale.height;
+    const Z = 2, T = 16, cols = Math.ceil(W / (T * Z)) + 1, rows = Math.ceil(H / (T * Z)) + 1;
+    const portrait = H > W;
+    const pathRow = Math.floor(rows * (portrait ? 0.58 : 0.5));
+    const ground = (x: number, y: number): GroundKind =>
+      y === pathRow || y === pathRow + 1 ? "path" : x <= 3 && y >= pathRow + 3 && y <= pathRow + 5 ? "water" : "grass";
+    const key = `title_ground_${cols}x${rows}`;
+    if (!this.textures.exists(key)) {
+      const c = document.createElement("canvas");
+      c.width = cols * T; c.height = rows * T;
+      paintGround(c.getContext("2d")!, cols, rows, ground, T, 7);
+      this.textures.addCanvas(key, c);
+    }
+    this.add.image(0, 0, key).setOrigin(0).setScale(Z);
+    // a few objects (real art when present), each with a small shadow
+    const obj = (k: string, x: number, bottom: number) => {
+      if (!this.textures.exists(k)) return;
+      const img = this.add.image(x, bottom, k).setOrigin(0.5, 1).setScale(Z).setDepth(bottom);
+      addShadow(this, x, bottom, img.width, Z).setDepth(bottom - 1);
+    };
+    const groundY = pathRow * T * Z;
+    obj("obj_cottage", W * 0.8, groundY - 6);
+    obj("obj_tree", W * 0.62, groundY - 10);
+    obj("obj_tree", W * 0.1, groundY - 30);
+    obj("obj_bush", W * 0.2, groundY - 8);
+    obj("obj_lamp", W * 0.5 + 90, groundY - 4);
+
+    // title
+    const title = text(this, W / 2, H * 0.17, t("app.title"), 52, { origin: 0.5, color: "#fff6dc", bold: true });
+    title.setStroke("#5c3220", 8).setShadow(0, 4, "#3e2838", 0, true, true);
+    text(this, W / 2, H * 0.17 + 48, t("app.tagline"), 18, { origin: 0.5, color: "#5c3220", bold: true }).setStroke("#fff6dc", 4);
+    this.tweens.add({ targets: title, y: title.y - 4, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+
+    // the player's character on the path
+    const hx = W / 2, hy = groundY + T * Z * 1.7;
+    addShadow(this, hx, hy, 16, 4).setDepth(hy - 1);
+    this.hero = new AvatarSprite(this, new AvatarRenderer(this), state.avatar ?? defaultAvatar(), hx, hy, 4, "soft");
+    this.hero.image.setDepth(hy).setInteractive({ useHandCursor: true }).on("pointerup", () => this.poke());
+    this.idleSince = this.time.now;
+    this.input.on("pointerdown", () => { this.idleSince = this.time.now; });
+
+    // buttons
+    const bw = Math.min(300, W - 60), by = Math.max(hy + 60, H - 118);
+    const start = button(this, W / 2, by, bw, 56, t("title.start"), () => this.start(), 22);
+    start.container.setDepth(1e5);
+    const login = button(this, W / 2, by + 64, bw * 0.7, 40, t("title.login"), () => this.toast(t("title.loginSoon")), 16);
+    login.container.setDepth(1e5);
+  }
+
+  /** Continue the first-run steps (also used by tests). */
+  start(): void { nextStep(this); }
+
+  update(time: number): void {
+    if (!this.dozing && time - this.idleSince > DOZE_AFTER_MS) this.doze();
+  }
+
+  private doze(): void {
+    this.dozing = true;
+    this.hero.play("doze");
+    this.zTimer = this.time.addEvent({ delay: 900, loop: true, callback: () => this.floatZ() });
+  }
+
+  /** Tap the character: wake up if dozing (stretch + bubble), otherwise a little cheer. */
+  poke(): void {
+    this.idleSince = this.time.now;
+    if (!this.dozing) { this.hero.play("correct"); return; }
+    this.dozing = false;
+    this.zTimer?.remove();
+    this.hero.play("stretch");
+    this.bubble(t("title.awake"));
+  }
+
+  private floatZ(): void {
+    const img = this.hero.image;
+    const z = text(this, img.x + 26, img.y - img.displayHeight * 0.55, "z", 18 + Math.random() * 8, { origin: 0.5, color: "#ffffff", bold: true })
+      .setStroke("#3e2838", 4).setDepth(1e4);
+    this.tweens.add({ targets: z, x: z.x + 22, y: z.y - 46, alpha: 0, duration: 1800, onComplete: () => z.destroy() });
+  }
+
+  private bubble(msg: string): void {
+    const img = this.hero.image;
+    const label = text(this, 0, 0, msg, 16, { origin: 0.5, color: "#3e2838", bold: true });
+    const w = label.width + 24, h = label.height + 14;
+    const g = this.add.graphics();
+    g.fillStyle(0xffffff, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 10).lineStyle(3, 0x3e2838, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 10);
+    g.fillStyle(0xffffff, 1).fillTriangle(-6, h / 2 - 1, 6, h / 2 - 1, 0, h / 2 + 9);
+    const c = this.add.container(img.x, img.y - img.displayHeight - 22, [g, label]).setDepth(1e4).setScale(0.6);
+    this.tweens.add({ targets: c, scale: 1, duration: 160, ease: "Back.easeOut" });
+    this.time.delayedCall(1800, () => this.tweens.add({ targets: c, alpha: 0, duration: 300, onComplete: () => c.destroy() }));
+  }
+
+  private toast(msg: string): void {
+    const W = this.scale.width;
+    this.toastText?.destroy();
+    this.toastText = text(this, W / 2, Math.min(this.scale.height - 24, this.hero.image.y + 150), msg, 15, { origin: 0.5, color: "#fff6dc", wrap: W - 60, align: "center", bold: true })
+      .setStroke("#3e2838", 5).setDepth(1e5);
+  }
+}

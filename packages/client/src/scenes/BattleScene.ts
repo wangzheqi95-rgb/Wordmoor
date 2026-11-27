@@ -1,4 +1,6 @@
 import Phaser from "phaser";
+import { defaultAvatar } from "../avatar/defaults";
+import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import type { BattleEndMsg, MatchStartMsg, RoundResult, RoundResultMsg, RoundStartMsg } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { BANK } from "../bank";
@@ -97,6 +99,9 @@ export class BattleScene extends Phaser.Scene {
     this.buttons = [];
     this.overlay = null;
   }
+
+  /** The player's own little character in the question panel: cheers, slumps, scratches its head. */
+  private buddy?: AvatarSprite;
 
   create(): void {
     this.L = this.layout();
@@ -199,6 +204,8 @@ export class BattleScene extends Phaser.Scene {
     this.youHp = new HpBar(this, L.youInfo[0] + 12, L.youInfo[1] + 36, L.infoW - 118, 100);
 
     panel(this, 20, L.promptY, W - 40, L.promptH);
+    const bs = Math.max(2, Math.floor((L.promptH - 8) / 32));
+    this.buddy = new AvatarSprite(this, new AvatarRenderer(this), state.avatar ?? defaultAvatar(), 34 + 12 * bs, L.promptY + L.promptH - 4, bs, "battle");
     this.roundText = text(this, 32, L.promptY + 6, "", 14, { color: UI.textDim });
     this.lemma = text(this, W / 2, L.promptY + L.promptH * 0.42, "", 34, { origin: 0.5, bold: true });
     this.reading = text(this, W / 2, L.promptY + L.promptH * 0.78, "", 16, { origin: 0.5, color: UI.textDim });
@@ -309,6 +316,8 @@ export class BattleScene extends Phaser.Scene {
       this.buttons[m.yourChoice].setEnabled(true);
     }
     sound.play(m.you.outcome === "correct" ? "correct" : "wrong");
+    this.buddy?.play(m.you.outcome === "correct" ? "correct" : m.you.outcome === "wrong" ? "wrong" : "timeout");
+    if (m.you.outcome !== "correct" && m.opponent.damageDealt > 0) this.time.delayedCall(800, () => this.buddy?.play("hit"));
     const line = this.outcomeLine(m.you);
     this.say(line.text, line.color);
     // You attack first, then the opponent.
@@ -355,8 +364,10 @@ export class BattleScene extends Phaser.Scene {
     const loser = m.result === "win" ? this.oppSprite : m.result === "loss" ? this.youSprite : null;
     const winner = m.result === "win" ? this.youSprite : m.result === "loss" ? this.oppSprite : null;
     if (winner) this.time.delayedCall(250, () => setPose(winner, "victory"));
+    if (m.result === "win") this.buddy?.play("win", "win");
+    else if (m.result === "loss") this.buddy?.play("lose", "doze");
     if (loser) this.tweens.add({ targets: loser, alpha: 0, y: loser.y + 20, duration: 600 });
-    this.time.delayedCall(1100, () =>
+    this.time.delayedCall(1700, () =>
       this.scene.start("Result", { end: m, mode: this.mode, opponent: this.match?.opponent ?? null }),
     );
   }

@@ -47,9 +47,7 @@ export class BootScene extends Phaser.Scene {
       // Dev-only art sample page.
       if (new URLSearchParams(location.search).get("scene") === "artsample") { this.scene.start("ArtSample"); return; }
       if (new URLSearchParams(location.search).get("scene") === "backdrop") { this.scene.start("Backdrop"); return; }
-      if (!state.learning) this.scene.start("Language");
-      else if (!state.bands[state.learning]) this.scene.start("Placement");
-      else this.scene.start("Menu");
+      this.scene.start("Title");
     });
     this.load.start();
   }

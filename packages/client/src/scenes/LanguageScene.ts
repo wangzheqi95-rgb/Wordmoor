@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { nextStep } from "../flow";
 import {
   isSameLanguage, LEARNING_LANGS, learningLangKey, NATIVE_AUTONYMS, NATIVE_LANGS, type LearningLang, type NativeLang,
 } from "@lingo/shared";
@@ -68,6 +69,6 @@ export class LanguageScene extends Phaser.Scene {
 
   private done(): void {
     if (!state.learning) return;
-    this.scene.start(state.bands[state.learning] ? "Menu" : "Placement");
+    nextStep(this);
   }
 }

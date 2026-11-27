@@ -1,0 +1,108 @@
+/**
+ * "Make your look" (first run, and later from the menu): a big preview of the layered character
+ * and simple ‹ › pickers for hair, colours, eyes, clothes and shoes. The character cheers when
+ * something changes. Done saves the look and moves on to the next first-run step.
+ */
+import Phaser from "phaser";
+import { RAMPS, type AvatarConfig, type ColorChannel, type I18nKey } from "@lingo/shared";
+import { addShadow } from "../art/lighting";
+import { defaultAvatar, randomAvatar } from "../avatar/defaults";
+import { PLACEHOLDER_PARTS } from "../avatar/placeholderParts";
+import { AvatarRenderer, AvatarSprite } from "../avatar/render";
+import { nextStep } from "../flow";
+import { t } from "../i18n";
+import { save, state } from "../state";
+import { button, isPortrait, panel, text } from "../ui";
+
+type Row = { label: I18nKey; get: () => [number, number]; step: (d: number) => void };
+
+export class AvatarScene extends Phaser.Scene {
+  private cfg!: AvatarConfig;
+  private sprite!: AvatarSprite;
+  private values: Phaser.GameObjects.Text[] = [];
+  private rows: Row[] = [];
+  private fromMenu = false;
+
+  constructor() { super("Avatar"); }
+
+  init(data: { fromMenu?: boolean }): void { this.fromMenu = !!data?.fromMenu; }
+
+  create(): void {
+    const W = this.scale.width, H = this.scale.height, portrait = isPortrait(this);
+    this.cfg = structuredClone(state.avatar ?? defaultAvatar());
+    this.values = [];
+    text(this, W / 2, 36, t("avatar.title"), 28, { origin: 0.5, color: "#f5b453", bold: true });
+
+    // preview on a little patch of grass
+    const px = portrait ? W / 2 : W * 0.28, py = portrait ? 330 : H - 110;
+    const S = portrait ? 6 : 7;
+    const g = this.add.graphics();
+    g.fillStyle(0x86cc3f, 1).fillEllipse(px, py, 220, 54);
+    g.fillStyle(0x62b548, 1).fillEllipse(px, py + 6, 200, 40);
+    addShadow(this, px, py, 16, S);
+    this.sprite = new AvatarSprite(this, new AvatarRenderer(this), this.cfg, px, py, S, "soft");
+    this.sprite.image.setInteractive({ useHandCursor: true }).on("pointerup", () => this.sprite.play("correct"));
+
+    const parts = <K extends keyof typeof PLACEHOLDER_PARTS>(k: K): Row["get"] => () => {
+      const list = PLACEHOLDER_PARTS[k] as readonly string[];
+      return [Math.max(0, list.indexOf((this.cfg as unknown as Record<string, string>)[k])), list.length];
+    };
+    const stepPart = <K extends keyof typeof PLACEHOLDER_PARTS>(k: K) => (d: number) => {
+      const list = PLACEHOLDER_PARTS[k] as readonly string[];
+      const i = Math.max(0, list.indexOf((this.cfg as unknown as Record<string, string>)[k]));
+      (this.cfg as unknown as Record<string, string>)[k] = list[(i + d + list.length) % list.length];
+    };
+    const color = (c: ColorChannel): Row["get"] => () => [this.cfg.colors[c], RAMPS[c].length];
+    const stepColor = (c: ColorChannel) => (d: number) => { this.cfg.colors[c] = (this.cfg.colors[c] + d + RAMPS[c].length) % RAMPS[c].length; };
+    this.rows = [
+      { label: "avatar.hair", get: parts("hair"), step: stepPart("hair") },
+      { label: "avatar.hairColor", get: color("hair"), step: stepColor("hair") },
+      { label: "avatar.skin", get: color("skin"), step: stepColor("skin") },
+      { label: "avatar.eyes", get: parts("eyes"), step: stepPart("eyes") },
+      { label: "avatar.top", get: parts("top"), step: stepPart("top") },
+      { label: "avatar.topColor", get: color("top"), step: stepColor("top") },
+      { label: "avatar.bottom", get: parts("bottom"), step: stepPart("bottom") },
+      { label: "avatar.bottomColor", get: color("bottom"), step: stepColor("bottom") },
+      { label: "avatar.shoes", get: parts("shoes"), step: stepPart("shoes") },
+    ];
+
+    // pickers: two columns in landscape, one compact column block in portrait
+    const cols = portrait ? 2 : 1;
+    const rowH = portrait ? 46 : 40, colW = portrait ? (W - 40) / 2 : 360;
+    const x0 = portrait ? 20 : W * 0.56 - colW / 2, y0 = portrait ? 400 : 76;
+    this.rows.forEach((row, i) => {
+      const c = i % cols, r = Math.floor(i / cols);
+      const x = x0 + c * colW, y = y0 + r * rowH;
+      panel(this, x + 4, y, colW - 8, rowH - 6);
+      text(this, x + 16, y + (rowH - 6) / 2, t(row.label), portrait ? 14 : 15, { origin: [0, 0.5] });
+      const gap = portrait ? 44 : 38, vx = x + colW - gap - 26;
+      const arrow = (label: string, ax: number, d: number) => button(this, ax, y + (rowH - 6) / 2, 30, rowH - 14, label, () => { row.step(d); this.changed(); }, 16);
+      arrow("‹", vx - gap, -1);
+      arrow("›", vx + gap, 1);
+      this.values.push(text(this, vx, y + (rowH - 6) / 2, "", 14, { origin: 0.5, color: "#f5b453" }));
+    });
+
+    const by = H - 34;
+    button(this, W / 2 - 110, by, 190, 46, t("avatar.random"), () => { this.cfg = randomAvatar(); this.changed(); }, 18);
+    button(this, W / 2 + 110, by, 190, 46, t("avatar.done"), () => this.done(), 18);
+    this.refresh();
+  }
+
+  private changed(): void {
+    this.refresh();
+    this.sprite.setConfig(structuredClone(this.cfg));
+    this.sprite.play("correct");
+  }
+
+  private refresh(): void {
+    this.rows.forEach((row, i) => { const [v, n] = row.get(); this.values[i]?.setText(`${v + 1}/${n}`); });
+  }
+
+  /** Exposed for tests. */
+  done(): void {
+    state.avatar = structuredClone(this.cfg);
+    save();
+    if (this.fromMenu) this.scene.start("Menu");
+    else nextStep(this);
+  }
+}

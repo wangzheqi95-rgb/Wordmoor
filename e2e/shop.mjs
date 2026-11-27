@@ -1,6 +1,6 @@
 // E2E (run with tsx): buy furniture in the Shop scene, arrange it in the House scene, verify on the server.
 import { mkdirSync } from "node:fs";
-import { assert, launch, sceneTexts, startProcess, waitScene } from "./lib.mjs";
+import { assert, launch, sceneTexts, startProcess, waitScene, enterGame } from "./lib.mjs";
 import { startGameServer } from "../packages/server/src/index.ts";
 import { LocalJsonRepository } from "../packages/server/src/repo/jsonRepo.ts";
 
@@ -28,6 +28,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(`http://localhost:${CLIENT_PORT}/`);
+  await enterGame(page);
   await waitScene(page, "Menu", 60000);
   await page.evaluate(() => window.__game.scene.getScene("Menu").scene.start("Shop"));
   await waitScene(page, "Shop");

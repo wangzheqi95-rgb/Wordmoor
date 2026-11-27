@@ -74,6 +74,8 @@ export const AVATAR_ACTIONS: Record<string, { tier: 1 | 2 | 3; fps: number; loop
   walkDown: { tier: 2, fps: 8, loop: true, frames: [F("front", "down", "stepA", 0, 0, 0, false, "calm"), F("front", "down", "stand", -1, 0, -1, false, "calm"), F("front", "down", "stepB", 0, 0, 0, false, "calm"), F("front", "down", "stand", -1, 0, -1, false, "calm")] },
   walkSide: { tier: 2, fps: 8, loop: true, frames: [F("side", "sideA", "sideA", 0, 0, 0, false, "calm"), F("side", "sideStand", "sideStand", -1, 0, -1, false, "calm"), F("side", "sideB", "sideB", 0, 0, 0, false, "calm"), F("side", "sideStand", "sideStand", -1, 0, -1, false, "calm")] },
   walkUp: { tier: 2, fps: 8, loop: true, frames: [F("back", "backA", "backA", 0, 0, 0, false, "calm"), F("back", "backStand", "backStand", -1, 0, -1, false, "calm"), F("back", "backB", "backB", 0, 0, 0, false, "calm"), F("back", "backStand", "backStand", -1, 0, -1, false, "calm")] },
+  /** sitting and dozing (title page, idle town); the scene adds floating "z"s */
+  doze: { tier: 2, fps: 1.5, loop: true, frames: [F("front", "slump", "sit", 6, 0, 8, true, "sleepy"), F("front", "slump", "sit", 6, 0, 9, true, "sleepy")] },
   stretch: { tier: 2, fps: 4, loop: false, frames: [F("front", "half", "stand", 0, 0, 0, false, "sleepy"), F("front", "up", "stand", -1, 0, -1, true, "sleepy"), F("front", "up", "stand", -1, 0, -1, true, "sleepy"), F("front", "down", "stand", 0, 0, 0, false, "calm")] },
 };
 

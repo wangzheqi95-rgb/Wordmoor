@@ -13,6 +13,8 @@ import { SettingsScene } from "./scenes/SettingsScene";
 import { TownScene } from "./scenes/TownScene";
 import { ArtSampleScene } from "./scenes/ArtSampleScene";
 import { BackdropScene } from "./scenes/BackdropScene";
+import { TitleScene } from "./scenes/TitleScene";
+import { AvatarScene } from "./scenes/AvatarScene";
 
 // Pick a landscape or portrait virtual resolution once, from the device shape. The short side is
 // fixed (540) and the long side follows the screen's aspect ratio (within limits) to avoid letterboxing.
@@ -31,7 +33,7 @@ const game = new Phaser.Game({
   pixelArt: true,
   roundPixels: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, LanguageScene, PlacementScene, MenuScene, BattleScene, ResultScene, ReviewScene, HouseScene, ShopScene, LeaderboardScene, SettingsScene, TownScene, ArtSampleScene, BackdropScene],
+  scene: [BootScene, TitleScene, AvatarScene, LanguageScene, PlacementScene, MenuScene, BattleScene, ResultScene, ReviewScene, HouseScene, ShopScene, LeaderboardScene, SettingsScene, TownScene, ArtSampleScene, BackdropScene],
 });
 
 // Expose for automated browser tests / debugging.

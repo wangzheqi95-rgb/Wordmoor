@@ -1,5 +1,5 @@
 import {
-  detectNativeLang, isCefr, isLearningLang, isNativeLang, type Cefr, type LearningLang, type NativeLang, type ReviewItem,
+  detectNativeLang, isCefr, isLearningLang, isNativeLang, RAMPS, type AvatarConfig, type Cefr, type ColorChannel, type LearningLang, type NativeLang, type ReviewItem,
 } from "@lingo/shared";
 
 /** Locally persisted player state (settings + offline progress). */
@@ -12,6 +12,8 @@ export interface LocalState {
   /** Guest account issued by the server (online play). */
   account: { userId: string; token: string; name: string } | null;
   settings: ClientSettings;
+  /** The player's look (made on the avatar page); null until made. */
+  avatar: AvatarConfig | null;
 }
 
 export interface ClientSettings {
@@ -33,7 +35,7 @@ const PROFILE = new URLSearchParams(location.search).get("profile")?.replace(/[^
 const KEY = PROFILE ? `wordmoor.state.v1.${PROFILE}` : "wordmoor.state.v1";
 
 function defaults(): LocalState {
-  return { native: detectNativeLang(navigator.language), learning: null, bands: {}, review: {}, account: null, settings: { ...DEFAULT_SETTINGS } };
+  return { native: detectNativeLang(navigator.language), learning: null, bands: {}, review: {}, account: null, settings: { ...DEFAULT_SETTINGS }, avatar: null };
 }
 
 function load(): LocalState {
@@ -45,10 +47,20 @@ function load(): LocalState {
     if (!isNativeLang(s.native)) s.native = defaults().native;
     if (s.learning !== null && !isLearningLang(s.learning)) s.learning = null;
     for (const [k, v] of Object.entries(s.bands)) if (!isCefr(v)) delete s.bands[k as LearningLang];
+    if (!validAvatar(s.avatar)) s.avatar = null;
     return s;
   } catch {
     return defaults();
   }
+}
+
+/** A stored look is kept only if every field has the right type and every colour index exists. */
+export function validAvatar(a: unknown): a is AvatarConfig {
+  const v = a as AvatarConfig;
+  if (!v || typeof v !== "object") return false;
+  if (!["hair", "eyes", "top", "bottom", "shoes", "accessory"].every((k) => typeof (v as unknown as Record<string, unknown>)[k] === "string")) return false;
+  if (!v.colors || typeof v.colors !== "object") return false;
+  return (Object.keys(RAMPS) as ColorChannel[]).every((c) => Number.isInteger(v.colors[c]) && v.colors[c] >= 0 && v.colors[c] < RAMPS[c].length);
 }
 
 export const state: LocalState = load();

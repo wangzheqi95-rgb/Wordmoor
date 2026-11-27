@@ -1,7 +1,7 @@
 // E2E (tsx): two browsers in the town see each other, walk, chat with filtering, become friends,
 // one invites the other to a friendly duel which starts for both; visiting + liking a house.
 import { mkdirSync } from "node:fs";
-import { assert, launch, sceneTexts, startProcess, waitScene } from "./lib.mjs";
+import { assert, launch, sceneTexts, startProcess, waitScene, enterGame } from "./lib.mjs";
 import { startGameServer } from "../packages/server/src/index.ts";
 import { LocalJsonRepository } from "../packages/server/src/repo/jsonRepo.ts";
 
@@ -22,6 +22,7 @@ async function player(locale, native) {
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(String(e)));
   await page.goto(`http://localhost:${CLIENT_PORT}/`);
+  await enterGame(page);
   await waitScene(page, "Menu", 60000);
   await page.evaluate(() => window.__game.scene.getScene("Menu").scene.start("Town"));
   await waitScene(page, "Town");

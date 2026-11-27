@@ -1,6 +1,6 @@
 // E2E: fresh visitor -> language select -> placement (skip) -> offline battle vs monster -> result -> review list.
 import { mkdirSync } from "node:fs";
-import { assert, clickText, launch, playBattle, sceneTexts, startProcess, waitScene } from "./lib.mjs";
+import { assert, clickText, launch, playBattle, sceneTexts, startProcess, waitScene, enterGame } from "./lib.mjs";
 
 const PORT = 4311;
 const outDir = new URL("../e2e-output/", import.meta.url).pathname;
@@ -15,6 +15,10 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(`http://localhost:${PORT}/`);
+  await waitScene(page, "Title");
+  assert((await sceneTexts(page)).includes("開始冒險"), "title page first, localised");
+  await page.screenshot({ path: `${outDir}/0-title.png` });
+  await enterGame(page);
   await waitScene(page, "Language");
   let texts = await sceneTexts(page);
   assert(texts.includes("字原鎮"), "title shown in Traditional Chinese (locale zh-TW)");
@@ -28,7 +32,12 @@ try {
   await clickText(page, "繁體中文");
   await clickText(page, "英文");
   await clickText(page, "繼續");
+  await waitScene(page, "Avatar");
+  assert((await sceneTexts(page)).includes("打造你的角色"), "make-your-look page after languages");
+  await clickText(page, "完成");
   await waitScene(page, "Placement");
+  const look = await page.evaluate(() => JSON.parse(localStorage.getItem("wordmoor.state.v1")).avatar);
+  assert(look && look.hair && look.colors, "look saved");
   await clickText(page, "開始");
   texts = await sceneTexts(page);
   assert(texts.some((t) => t.startsWith("第 1/10 題")), "placement question 1 shown");
@@ -86,9 +95,11 @@ try {
   await page.waitForFunction(() => navigator.serviceWorker?.controller || navigator.serviceWorker?.ready.then(() => true), null, { timeout: 15000 });
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload(); // first controlled load
+  await enterGame(page, 20000);
   await waitScene(page, "Menu", 20000);
   await ctx.setOffline(true);
   await page.reload();
+  await enterGame(page, 20000);
   await waitScene(page, "Menu", 20000);
   assert(true, "game boots from the service-worker cache while offline");
   await page.evaluate(() => window.__game.scene.getScene("Menu").scene.start("Battle", { mode: "ai" }));
@@ -101,6 +112,7 @@ try {
   const mp = await mobile.newPage();
   mp.on("pageerror", (e) => errors.push(String(e)));
   await mp.goto(`http://localhost:${PORT}/`);
+  await enterGame(mp);
   await waitScene(mp, "Language");
   const w = await mp.evaluate(() => [window.__game.scale.width, window.__game.scale.height]);
   assert(w[0] === 540 && w[1] === Math.round(Math.min(1200, Math.max(960, 540 * 844 / 390))), `portrait virtual resolution follows the phone aspect (${w.join("x")})`);

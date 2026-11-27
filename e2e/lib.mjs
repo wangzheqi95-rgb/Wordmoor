@@ -111,3 +111,12 @@ export async function clickText(page, label) {
   await page.mouse.click(pos.x, pos.y);
   await page.waitForTimeout(150);
 }
+
+/** New opening: title page -> (character page if no look yet) -> next first-run step. */
+export async function enterGame(page, timeout = 60000) {
+  await waitScene(page, "Title", timeout);
+  await page.evaluate(() => window.__game.scene.getScene("Title").start());
+  await page.waitForTimeout(300);
+  const onAvatar = await page.evaluate(() => window.__game.scene.getScenes(true).some((s) => s.scene.key === "Avatar"));
+  if (onAvatar) await page.evaluate(() => window.__game.scene.getScene("Avatar").done());
+}

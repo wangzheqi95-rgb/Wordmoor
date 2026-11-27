@@ -28,6 +28,7 @@ export class MenuScene extends Phaser.Scene {
       [t("menu.town"), () => this.scene.start("Town")],
       [`${t("menu.review")}${due ? ` (${due})` : ""}`, () => this.scene.start("Review")],
       [t("menu.room"), () => this.scene.start("House")],
+      [t("menu.avatar"), () => this.scene.start("Avatar", { fromMenu: true })],
       [t("menu.shop"), () => this.scene.start("Shop")],
       [t("menu.leaderboard"), () => this.scene.start("Leaderboard")],
       [t("menu.settings"), () => this.scene.start("Settings")],

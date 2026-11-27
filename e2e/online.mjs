@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { assert, launch, playBattle, sceneTexts, startProcess, waitScene } from "./lib.mjs";
+import { assert, launch, playBattle, sceneTexts, startProcess, waitScene, enterGame } from "./lib.mjs";
 
 const SERVER_PORT = 2577, CLIENT_PORT = 5199;
 const outDir = new URL("../e2e-output/", import.meta.url).pathname;
@@ -25,6 +25,7 @@ async function player(locale, native) {
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(String(e)));
   await page.goto(`http://localhost:${CLIENT_PORT}/`);
+  await enterGame(page);
   await waitScene(page, "Menu", 60000);
   return page;
 }
