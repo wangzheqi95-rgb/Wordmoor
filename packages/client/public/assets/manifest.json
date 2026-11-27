@@ -1026,35 +1026,35 @@
   },
   "music": {
     "title": {
-      "file": "music/title.ogg",
+      "file": "music/title.m4a",
       "provided": false
     },
     "menu": {
-      "file": "music/menu.ogg",
+      "file": "music/menu.m4a",
       "provided": false
     },
     "town": {
-      "file": "music/town.ogg",
+      "file": "music/town.m4a",
       "provided": false
     },
     "house": {
-      "file": "music/house.ogg",
+      "file": "music/house.m4a",
       "provided": false
     },
     "battle": {
-      "file": "music/battle.ogg",
+      "file": "music/battle.m4a",
       "provided": false
     },
     "boss": {
-      "file": "music/boss.ogg",
+      "file": "music/boss.m4a",
       "provided": false
     },
     "victory": {
-      "file": "music/victory.ogg",
+      "file": "music/victory.m4a",
       "provided": false
     },
     "defeat": {
-      "file": "music/defeat.ogg",
+      "file": "music/defeat.m4a",
       "provided": false
     }
   }

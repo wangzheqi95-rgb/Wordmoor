@@ -36,7 +36,8 @@
     "art:scene-draft": "tsx packages/tools/src/sceneDraft.ts",
     "art:avatar-c": "tsx packages/tools/src/importAvatarC.ts --sheet docs/screenshots/c-avatar-sheet.png",
     "art:furniture-c": "tsx packages/tools/src/importFurnitureC.ts",
-    "art:avatar-a": "tsx packages/tools/src/importAvatarA.ts"
+    "art:avatar-a": "tsx packages/tools/src/importAvatarA.ts",
+    "art:music": "tsx packages/tools/src/importMusic.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
