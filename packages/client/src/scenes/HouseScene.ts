@@ -1,8 +1,11 @@
 import Phaser from "phaser";
 import { music } from "../music";
 import { itemById, tierOf, newHouse, sellBackPrice, type HouseState, type I18nKey, type OwnedItem } from "@lingo/shared";
+import { loadBackdrop, sceneEntry } from "../art/backdrop";
 import { paintRoom } from "../art/interior";
-import { sunOverlay } from "../art/lighting";
+import { addShadow, sunOverlay } from "../art/lighting";
+import { defaultAvatar } from "../avatar/defaults";
+import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { t } from "../i18n";
 import { ensureAccount, fetchHouse, fetchProfile, likeHouse, shopApi } from "../net/api";
 import { sound } from "../sound";
@@ -21,7 +24,8 @@ export class HouseScene extends Phaser.Scene {
   private edit = false;
   private selected: OwnedItem | null = null;
   private toast = "";
-  private grid = { x: 0, y: 0, zoom: 2 };
+  /** Floor origin on screen and one cell's size (cells are non-square on a C backdrop). */
+  private grid = { x: 0, y: 0, cw: 32, ch: 32 };
 
   constructor() { super("House"); }
 
@@ -32,6 +36,20 @@ export class HouseScene extends Phaser.Scene {
     this.selected = null;
     this.toast = "";
     this.house = newHouse();
+  }
+
+  /** C-style room backdrops (house-<tier>) and the C furniture art that stands in for shop items. */
+  preload(): void {
+    const m = this.cache.json.get("asset-manifest") as { scenes?: { name: string }[]; furnitureC?: { id: string; file: string }[] } | undefined;
+    for (const sc of m?.scenes ?? []) if (sc.name.startsWith("house-")) { const e = sceneEntry(this, sc.name); if (e) loadBackdrop(this, e); }
+    for (const f of m?.furnitureC ?? []) if (!this.textures.exists(`cfurn_${f.id}`)) this.load.image(`cfurn_${f.id}`, `assets/${f.file}`);
+  }
+
+  /** C furniture texture for a shop item, if one was drawn (manifest furnitureC[].item). */
+  private cFurniture(itemId: string): string | null {
+    const m = this.cache.json.get("asset-manifest") as { furnitureC?: { id: string; item: string | null }[] } | undefined;
+    const f = m?.furnitureC?.find((x) => x.item === itemId);
+    return f && this.textures.exists(`cfurn_${f.id}`) ? `cfurn_${f.id}` : null;
   }
 
   create(): void {
@@ -65,40 +83,63 @@ export class HouseScene extends Phaser.Scene {
     text(this, W / 2, 28, title, 24, { origin: 0.5, color: "#f5b453", bold: true });
     text(this, W / 2, 56, this.online ? t("house.likes", { n: this.likes }) : t("room.offline"), 14, { origin: 0.5, color: this.online ? "#f29bb8" : "#a99bb5" });
 
-    // Fit the interior (+1 wall row) into the available area with an integer zoom.
     const areaW = portrait ? W - 32 : W * 0.66, areaH = portrait ? H * 0.5 : H - 170;
-    const zoom = Math.max(1, Math.floor(Math.min(areaW / (tier.grid.w * TILE), areaH / ((tier.grid.h + 1) * TILE))));
-    const gw = tier.grid.w * TILE * zoom, gh = (tier.grid.h + 1) * TILE * zoom;
-    const ox = portrait ? (W - gw) / 2 : 24 + (areaW - gw) / 2, oy = 80;
-    this.grid = { x: ox, y: oy + TILE * zoom, zoom };
-    // procedural room (panelled wall, plank floor, window light); one texture per house size
-    const roomKey = `room_${tier.grid.w}x${tier.grid.h + 1}`;
-    if (!this.textures.exists(roomKey)) {
-      const canvas = document.createElement("canvas");
-      canvas.width = tier.grid.w * TILE; canvas.height = (tier.grid.h + 1) * TILE;
-      paintRoom(canvas.getContext("2d")!, tier.grid.w, tier.grid.h + 1, TILE, 1, Math.max(1, tier.grid.w - 2));
-      this.textures.addCanvas(roomKey, canvas);
+    const e = sceneEntry(this, `house-${tier.id}`);
+    let ox: number, oy = 80, gw: number, gh: number;
+    /** Scale of C art (backdrop pixels -> screen), when the C room is used. */
+    let cz = 0;
+    if (e?.cw && e.ch && e.ox !== undefined && e.oy !== undefined && this.textures.exists(`scene_${e.name}`) && e.cols === tier.grid.w && e.rows === tier.grid.h + 1) {
+      // C room backdrop: crop to the room (walls + door step), scale to fit; the floor grid is rows 1.. of its grid
+      const cx0 = Math.max(0, e.ox - e.cw), cx1 = Math.min(e.width, e.ox + (e.cols + 1) * e.cw);
+      const cy0 = Math.max(0, e.oy - 2.6 * e.ch), cy1 = Math.min(e.height, e.oy + (e.rows + 1.5) * e.ch);
+      cz = Math.min(areaW / (cx1 - cx0), areaH / (cy1 - cy0));
+      gw = (cx1 - cx0) * cz; gh = (cy1 - cy0) * cz;
+      ox = portrait ? (W - gw) / 2 : 24 + (areaW - gw) / 2;
+      if (cz < 1) this.textures.get(`scene_${e.name}`).setFilter(Phaser.Textures.FilterMode.LINEAR);
+      this.add.image(ox - cx0 * cz, oy - cy0 * cz, `scene_${e.name}`).setOrigin(0).setScale(cz).setCrop(cx0, cy0, cx1 - cx0, cy1 - cy0);
+      this.grid = { x: ox + (e.ox - cx0) * cz, y: oy + (e.oy + e.ch - cy0) * cz, cw: e.cw * cz, ch: e.ch * cz };
+    } else {
+      // procedural room (panelled wall, plank floor, window light), integer zoom; one texture per house size
+      const zoom = Math.max(1, Math.floor(Math.min(areaW / (tier.grid.w * TILE), areaH / ((tier.grid.h + 1) * TILE))));
+      gw = tier.grid.w * TILE * zoom; gh = (tier.grid.h + 1) * TILE * zoom;
+      ox = portrait ? (W - gw) / 2 : 24 + (areaW - gw) / 2;
+      this.grid = { x: ox, y: oy + TILE * zoom, cw: TILE * zoom, ch: TILE * zoom };
+      const roomKey = `room_${tier.grid.w}x${tier.grid.h + 1}`;
+      if (!this.textures.exists(roomKey)) {
+        const canvas = document.createElement("canvas");
+        canvas.width = tier.grid.w * TILE; canvas.height = (tier.grid.h + 1) * TILE;
+        paintRoom(canvas.getContext("2d")!, tier.grid.w, tier.grid.h + 1, TILE, 1, Math.max(1, tier.grid.w - 2));
+        this.textures.addCanvas(roomKey, canvas);
+      }
+      this.add.image(ox, oy, roomKey).setOrigin(0).setScale(zoom);
+      const sun = sunOverlay(this, gw, gh);
+      if (sun) this.add.image(ox, oy, sun).setOrigin(0).setDepth(1);
     }
-    this.add.image(ox, oy, roomKey).setOrigin(0).setScale(zoom);
-    const sun = sunOverlay(this, gw, gh);
-    if (sun) this.add.image(ox, oy, sun).setOrigin(0).setDepth(1);
+    const G = this.grid;
     if (this.edit) for (let x = 0; x < tier.grid.w; x++) for (let y = 0; y < tier.grid.h; y++) {
-      this.add.zone(ox + x * TILE * zoom, oy + (y + 1) * TILE * zoom, TILE * zoom, TILE * zoom).setOrigin(0).setInteractive().on("pointerup", () => void this.tapCell(x, y));
+      const z = this.add.zone(G.x + x * G.cw, G.y + y * G.ch, G.cw, G.ch).setOrigin(0).setInteractive().on("pointerup", () => void this.tapCell(x, y));
+      if (cz) this.add.rectangle(z.x, z.y, G.cw, G.ch).setOrigin(0).setStrokeStyle(1, 0xffffff, 0.25);
     }
     // draw back-to-front (by footprint bottom) instead of using depth, so UI added later stays on top
     const bottomOf = (i: OwnedItem) => i.at!.y + (itemById(i.itemId)?.size.h ?? 1);
     for (const it of this.house.items.filter((i) => i.at).sort((a, b) => bottomOf(a) - bottomOf(b))) {
       // anchored at the bottom centre of its footprint: 3/4-view art taller than the footprint rises above it
       const size = itemById(it.itemId)?.size ?? { w: 1, h: 1 };
-      const bottom = this.grid.y + (it.at!.y + size.h) * TILE * zoom;
-      const img = this.add.image(this.grid.x + (it.at!.x + size.w / 2) * TILE * zoom, bottom, `furn_${it.itemId}`).setOrigin(0.5, 1).setScale(zoom);
+      const x = G.x + (it.at!.x + size.w / 2) * G.cw, bottom = G.y + (it.at!.y + size.h) * G.ch;
+      const cKey = cz ? this.cFurniture(it.itemId) : null;
+      if (cKey) this.add.existing(addShadow(this, x, bottom, this.textures.get(cKey).getSourceImage().width * cz * 0.8, 1, "#8a5530", 0.35));
+      // C art is drawn at the backdrop's own scale; older 16px-grid art is scaled to the cell width
+      const img = this.add.image(x, bottom, cKey ?? `furn_${it.itemId}`).setOrigin(0.5, 1).setScale(cKey ? cz : G.cw / TILE);
       if (this.edit) {
         img.setInteractive({ useHandCursor: true }).on("pointerup", () => { this.selected = it; this.toast = ""; this.draw(); });
         if (this.selected?.uid === it.uid) img.setTint(0xf5b453);
       }
     }
     if (!this.visiting && !this.edit) {
-      this.add.image(ox + gw / 2, oy + gh - TILE * zoom * 2, "hero_town").setOrigin(0.5, 1).setScale(Math.max(1, zoom / 2));
+      const hx = G.x + (tier.grid.w / 2) * G.cw, hy = G.y + (tier.grid.h - 1.2) * G.ch;
+      if (AvatarRenderer.useA(this)) {
+        new AvatarSprite(this, new AvatarRenderer(this, "a"), state.avatar ?? defaultAvatar(), hx, hy, 2, "soft").play("idleDown");
+      } else this.add.image(hx, hy, "hero_town").setOrigin(0.5, 1).setScale(Math.max(1, G.cw / TILE / 2));
     }
 
     // Side / bottom panel

@@ -11,7 +11,7 @@ import { LOOK } from "../art/look";
 import { bridgeTexture, stairsTexture } from "../art/terrainProps";
 import { GROUND_OF, needsTile, townSprites } from "../art/townLayout";
 import { paintRoom } from "../art/interior";
-import { RAMPS, townMap, TOWN_H, TOWN_W, type AvatarConfig, type ColorChannel } from "@lingo/shared";
+import { RAMPS, townMap, LEGACY_TOWN_H as TOWN_H, LEGACY_TOWN_W as TOWN_W, type AvatarConfig, type ColorChannel } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { PLACEHOLDER_PARTS } from "../avatar/placeholderParts";

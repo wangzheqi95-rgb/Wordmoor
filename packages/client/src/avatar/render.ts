@@ -3,6 +3,7 @@ import {
   AVATAR_ACTIONS, AVATAR_H, AVATAR_HIP_Y, AVATAR_LAYERS, AVATAR_W, FULL_FIGURE_LEG_POSES, COLOR_KEYS, OUTLINE_KEY, RAMPS, SOFT_OUTLINE, sheetCells,
   type AvatarConfig, type AvatarLayer, type ColorChannel, type FramePose,
 } from "@lingo/shared";
+import { state } from "../state";
 import { drawAccessory, drawBody, drawBottom, drawFace, drawHair, drawShoes, drawTop, headBox, type Px } from "./placeholderParts";
 
 export type OutlineMode = "soft" | "battle";
@@ -40,6 +41,9 @@ export class AvatarRenderer {
 
   /** The chosen style-A character, when its art is loaded (whole character, fixed colours for now). */
   static styleA(scene: Phaser.Scene): boolean { return scene.textures.exists("ava_full"); }
+
+  /** Style A is loaded and the player has not switched back to the classic character (Settings -> look page). */
+  static useA(scene: Phaser.Scene): boolean { return AvatarRenderer.styleA(scene) && state.settings.charStyle !== "classic"; }
 
   /** Texture key for one composed, recoloured frame (cached). */
   frame(cfg: AvatarConfig, action: string, index: number, mode: OutlineMode): string {
@@ -79,7 +83,11 @@ export class AvatarRenderer {
   private frameA(action: string, index: number, mode: OutlineMode): string {
     const poses = (A_ACTION_POSES[action] ?? C_ACTION_POSES[action] ?? ["frontStand"]);
     const n = AVATAR_ACTIONS[action]?.frames.length ?? 1;
-    const pose = poses[Math.min(poses.length - 1, Math.floor((index * poses.length) / n))];
+    return this.poseA(poses[Math.min(poses.length - 1, Math.floor((index * poses.length) / n))], mode);
+  }
+
+  /** Style A: texture key for one named pose of the sheet (e.g. "sideStand", "point", "hit", "cheer"). */
+  poseA(pose: string, mode: OutlineMode = "soft"): string {
     const key = `avfa_${pose}_${mode}`;
     if (this.scene.textures.exists(key)) return key;
     const info = this.scene.registry.get("avatarA") as { frame: number; poses: string[] } | undefined;
@@ -221,7 +229,7 @@ export class AvatarRenderer {
 /** An image that plays avatar actions by swapping composed frame textures. */
 export class AvatarSprite {
   readonly image: Phaser.GameObjects.Image;
-  private action = "idle";
+  action = "idle";
   private frameIdx = 0;
   private timer: Phaser.Time.TimerEvent | null = null;
   private after: string | null = null;

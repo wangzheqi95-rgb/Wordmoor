@@ -1,38 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { findPath, isWalkable, townMap, TOWN_H, TOWN_SPAWN, TOWN_W } from "../src/index.js";
+import { findPath, isLegacyWalkable, isWalkable, townMap, TOWN_GRID, TOWN_H, TOWN_SPAWN, TOWN_W } from "../src/index.js";
 
-describe("town map", () => {
-  it("is deterministic, bordered by trees, spawn is walkable", () => {
-    expect(townMap()).toBe(townMap());
-    expect(townMap()).toHaveLength(TOWN_H);
-    expect(townMap()[0]).toHaveLength(TOWN_W);
+describe("town map (C backdrop grid)", () => {
+  it("is 48x26, bordered, spawn is walkable, the well blocks", () => {
+    expect(TOWN_W).toBe(48);
+    expect(TOWN_H).toBe(26);
+    expect(TOWN_GRID.every((r) => r.length === TOWN_W && /^[01]+$/.test(r))).toBe(true);
     expect(isWalkable(0, 0)).toBe(false);
     expect(isWalkable(TOWN_SPAWN.x, TOWN_SPAWN.y)).toBe(true);
-    expect(isWalkable(23, 15)).toBe(false); // fountain
+    expect(isWalkable(24, 13)).toBe(false); // well
+    expect(isWalkable(13, 15)).toBe(false); // river
     expect(isWalkable(-1, 3)).toBe(false);
     expect(isWalkable(1.5, 3)).toBe(false);
   });
-  it("paths go around obstacles and every door is reachable from spawn", () => {
-    const path = findPath(TOWN_SPAWN, { x: 25, y: 14 });
-    expect(path.length).toBeGreaterThan(0);
+  it("every walkable cell, door step, stair and the bridge is reachable from spawn", () => {
+    const places = { cottageTL: [10, 8], houseTop: [24, 7], houseTR: [36, 8], roundCottage: [9, 20], eastCottage: [39, 21], stall: [32, 12],
+      northStairs: [24, 9], eastStairs: [39, 10], southStairs: [24, 21], bridge: [14, 11] } as const;
+    for (const [name, [x, y]] of Object.entries(places)) {
+      expect(isWalkable(x, y), name).toBe(true);
+      expect(findPath(TOWN_SPAWN, { x, y }).length, name).toBeGreaterThan(0);
+    }
+    let walkable = 0;
+    for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) if (isWalkable(x, y)) {
+      walkable++;
+      if (x === TOWN_SPAWN.x && y === TOWN_SPAWN.y) continue;
+      expect(findPath(TOWN_SPAWN, { x, y }, 10_000).length, `${x},${y}`).toBeGreaterThan(0);
+    }
+    expect(walkable).toBeGreaterThan(300);
+  });
+  it("paths are single steps over walkable cells", () => {
+    const path = findPath(TOWN_SPAWN, { x: 9, y: 20 });
+    expect(path.length).toBeGreaterThan(10);
     for (const p of path) expect(isWalkable(p.x, p.y)).toBe(true);
     for (let i = 1; i < path.length; i++) expect(Math.abs(path[i].x - path[i - 1].x) + Math.abs(path[i].y - path[i - 1].y)).toBe(1);
-    const m = townMap();
-    for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) {
-      if (m[y][x] === "d") expect(findPath(TOWN_SPAWN, { x, y: y + 1 }).length, `door ${x},${y}`).toBeGreaterThan(0);
-    }
     expect(findPath(TOWN_SPAWN, { x: 0, y: 0 })).toEqual([]);
   });
-  it("raised ground: cliffs block, stairs and the bridge are walkable, both tiers are reachable", () => {
-    const m = townMap();
-    const all = (t: string) => m.flatMap((row, y) => row.map((v, x) => ({ v, x, y }))).filter((c) => c.v === t);
-    expect(all("c").length).toBeGreaterThan(20);
-    for (const c of all("c")) expect(isWalkable(c.x, c.y)).toBe(false);
-    for (const t of ["s", "k"]) for (const c of all(t)) {
-      expect(isWalkable(c.x, c.y), `${t} ${c.x},${c.y}`).toBe(true);
-      expect(findPath(TOWN_SPAWN, { x: c.x, y: c.y }).length).toBeGreaterThan(0);
-    }
-    expect(findPath(TOWN_SPAWN, { x: 44, y: 2 }).length).toBeGreaterThan(0); // top of tier 2 (via two stairs)
-    expect(all("k").length).toBeGreaterThan(0);
+  it("legacy procedural map (art sample page) still works", () => {
+    expect(townMap()).toHaveLength(32);
+    expect(isLegacyWalkable(0, 0)).toBe(false);
+    expect(isLegacyWalkable(22, 17)).toBe(true);
   });
 });

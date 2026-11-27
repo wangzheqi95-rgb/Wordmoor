@@ -505,6 +505,14 @@
       "provided": true,
       "frameWidth": 58,
       "frameHeight": 64
+    },
+    {
+      "key": "bg_battle_meadow",
+      "kind": "background",
+      "file": "backgrounds/battle-meadow.png",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
     }
   ],
   "sounds": {

@@ -6,6 +6,7 @@
 import Phaser from "phaser";
 import { RAMPS, type AvatarConfig, type ColorChannel, type I18nKey } from "@lingo/shared";
 import { addShadow } from "../art/lighting";
+import { UI } from "../art/palette";
 import { defaultAvatar, randomAvatar } from "../avatar/defaults";
 import { PLACEHOLDER_PARTS } from "../avatar/placeholderParts";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
@@ -40,7 +41,18 @@ export class AvatarScene extends Phaser.Scene {
     g.fillStyle(0x86cc3f, 1).fillEllipse(px, py, 220, 54);
     g.fillStyle(0x62b548, 1).fillEllipse(px, py + 6, 200, 40);
     addShadow(this, px, py, 16, S);
-    this.sprite = new AvatarSprite(this, new AvatarRenderer(this), this.cfg, px, py, S, "soft");
+    const useA = AvatarRenderer.useA(this);
+    // style A is one finished character for now (outfits open once its layered parts are confirmed)
+    this.sprite = new AvatarSprite(this, new AvatarRenderer(this, useA ? "a" : 1), this.cfg, px, py, useA ? 4 : S, "soft");
+    if (AvatarRenderer.styleA(this)) {
+      const sy = portrait ? 74 : 72;
+      button(this, px, sy, 210, 32, t("avatar.style", { style: t(useA ? "avatar.styleA" : "avatar.styleClassic") }), () => {
+        state.settings.charStyle = useA ? "classic" : "a";
+        save();
+        this.scene.restart({ fromMenu: this.fromMenu });
+      }, 14);
+      if (useA) text(this, px, sy + 26, t("avatar.styleANote"), 12, { origin: 0.5, color: UI.textDim, wrap: 260, align: "center" });
+    }
     this.sprite.image.setInteractive({ useHandCursor: true }).on("pointerup", () => this.sprite.play("correct"));
 
     const parts = <K extends keyof typeof PLACEHOLDER_PARTS>(k: K): Row["get"] => () => {

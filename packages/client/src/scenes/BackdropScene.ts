@@ -8,6 +8,7 @@
  * then "存檔" saves through the dev server to art-source/scenes/<name>.walk.json.
  */
 import Phaser from "phaser";
+import { buildOcclusion } from "../art/backdrop";
 import type { AvatarConfig } from "@lingo/shared";
 import { addShadow } from "../art/lighting";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
@@ -261,42 +262,10 @@ export class BackdropScene extends Phaser.Scene {
    */
   private buildOcclusion(): void {
     for (const p of this.occPieces) p.destroy();
-    this.occPieces = [];
-    const e = this.entry, rows = this.occ.length, cols = this.occ[0]?.length ?? 0, size = this.cw / 2;
-    const src = this.textures.get(`scene_${e.name}`).getSourceImage() as HTMLImageElement;
-    const seen = rows ? this.occ.map((r) => r.map(() => false)) : [];
-    for (let y0 = 0; y0 < rows; y0++) for (let x0 = 0; x0 < cols; x0++) {
-      if (!this.occ[y0][x0] || seen[y0][x0]) continue;
-      const cells: [number, number][] = [];
-      const stack: [number, number][] = [[x0, y0]];
-      seen[y0][x0] = true;
-      while (stack.length) {
-        const [x, y] = stack.pop()!;
-        cells.push([x, y]);
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = x + dx, ny = y + dy;
-          if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && this.occ[ny][nx] && !seen[ny][nx]) { seen[ny][nx] = true; stack.push([nx, ny]); }
-        }
-      }
-      const minX = Math.min(...cells.map((c) => c[0])), maxX = Math.max(...cells.map((c) => c[0]));
-      const minY = Math.min(...cells.map((c) => c[1])), maxY = Math.max(...cells.map((c) => c[1]));
-      const px = Math.floor(this.gx + minX * size), py = Math.floor(this.gy + minY * size);
-      const pw = Math.ceil((maxX - minX + 1) * size) + 1, ph = Math.ceil((maxY - minY + 1) * size) + 1;
-      const key = `occ_${e.name}_${this.occPieces.length}_${Date.now()}`;
-      const canvas = document.createElement("canvas");
-      canvas.width = pw; canvas.height = ph;
-      const ctx = canvas.getContext("2d")!;
-      ctx.beginPath();
-      for (const [x, y] of cells) ctx.rect(Math.floor(this.gx + x * size) - px, Math.floor(this.gy + y * size) - py, Math.ceil(size) + 1, Math.ceil(size) + 1);
-      ctx.clip();
-      ctx.drawImage(src, px, py, pw, ph, 0, 0, pw, ph);
-      if (this.textures.exists(key)) this.textures.remove(key);
-      this.textures.addCanvas(key, canvas);
-      const img = this.add.image(px, py, key).setOrigin(0).setDepth(py + ph);
-      this.ui?.ignore(img);
-      this.occPieces.push(img);
-    }
+    this.occPieces = buildOcclusion(this, `scene_${this.entry.name}`, this.occ, this.gx, this.gy, this.cw / 2);
+    for (const img of this.occPieces) this.ui?.ignore(img);
   }
+
 
   private drawOverlay(): void {
     const g = this.overlay.clear();

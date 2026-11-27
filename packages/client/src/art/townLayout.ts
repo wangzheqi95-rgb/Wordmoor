@@ -3,7 +3,7 @@
  * on it (bottom-centre anchors, in tiles) and which tiles get a stairs/bridge piece. Used by the
  * town scene and by the art sample page, so the sample shows exactly what the game shows.
  */
-import { TOWN_H, TOWN_W, type TownTile } from "@lingo/shared";
+import { LEGACY_TOWN_H as TOWN_H, LEGACY_TOWN_W as TOWN_W, type TownTile } from "@lingo/shared";
 import type { GroundKind } from "./ground";
 
 export const GROUND_OF: Record<TownTile, GroundKind> = {

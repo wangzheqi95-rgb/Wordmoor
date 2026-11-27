@@ -1,30 +1,35 @@
 import Phaser from "phaser";
 import { music } from "../music";
 import {
-  CHAT, EMOTES, findPath, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, townMap, validateChatText, isWalkable,
-  type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer, type TownTile,
+  CHAT, EMOTES, findPath, PRESET_PHRASES, TOWN_GRID, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, isWalkable,
+  type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer,
 } from "@lingo/shared";
-import { paintGround } from "../art/ground";
-import { addGlow, addShadow, OBJECT_LIGHTS, sunOverlay } from "../art/lighting";
-import { bridgeTexture, stairsTexture } from "../art/terrainProps";
-import { GROUND_OF, needsTile, townSprites } from "../art/townLayout";
+import { buildOcclusion, gridToBools, loadBackdrop, sceneEntry, type CellGrid } from "../art/backdrop";
+import { addShadow } from "../art/lighting";
 import { UI } from "../art/palette";
+import { AvatarRenderer, AvatarSprite } from "../avatar/render";
+import { defaultAvatar } from "../avatar/defaults";
 import { t } from "../i18n";
 import { EMOTE_GLYPHS, TownClient } from "../net/townClient";
 import { sound } from "../sound";
 import { state } from "../state";
 import { button, drawFrame, fitSprite, isPortrait, text, type Button } from "../ui";
 
-const TILE = 16;
-const TILE_TEX: Record<TownTile, string> = {
-  g: "tile_grass", p: "tile_path", w: "tile_water", t: "tile_tree", h: "tile_cottage", d: "tile_door", f: "tile_fountain", b: "tile_board", l: "tile_flowers",
-  c: "tile_grass", s: "tile_grass", k: "tile_grass",
-};
+/**
+ * The town is the C-style backdrop (1376x768 image, 48x26 square cells of ~28.7 px; walkable cells = TOWN_GRID,
+ * shared with the server). World units are backdrop pixels. Characters: style A at 2 screen pixels per art
+ * pixel (camera zoom 4/3 -> world scale 1.5), or the classic hero when the player switched back.
+ */
+const ZOOM = 4 / 3;
+const A_SCREEN_PX = 2;
+let CELL = 1376 / 48;
 
 
 interface Avatar {
   p: TownPlayer;
   sprite: Phaser.GameObjects.Image;
+  /** Style A character (animated); absent for the classic hero image. */
+  av?: AvatarSprite;
   shadow?: Phaser.GameObjects.Image;
   label: Phaser.GameObjects.Text;
   bubble: Phaser.GameObjects.Container | null;
@@ -52,6 +57,11 @@ export class TownScene extends Phaser.Scene {
 
   constructor() { super("Town"); }
 
+  preload(): void {
+    const e = sceneEntry(this, "town");
+    if (e) loadBackdrop(this, e);
+  }
+
   create(): void {
     music.play("town");
     this.others.clear();
@@ -62,7 +72,9 @@ export class TownScene extends Phaser.Scene {
     this.panel = null;
     const W = this.scale.width, H = this.scale.height;
     this.uiCam = this.cameras.add(0, 0, W, H);
-    this.cameras.main.setZoom(isPortrait(this) ? 2 : 2).setBounds(0, 0, TOWN_W * TILE, TOWN_H * TILE).setBackgroundColor(UI.bg);
+    const e = sceneEntry(this, "town");
+    CELL = e?.cell ?? CELL;
+    this.cameras.main.setZoom(ZOOM).setBounds(0, 0, e?.width ?? TOWN_W * CELL, e?.height ?? TOWN_H * CELL).setBackgroundColor(UI.bg);
     this.drawMap();
     this.toastText = this.ui(text(this, W / 2, 64, "", 16, { origin: 0.5, color: UI.accentText, wrap: W - 40, align: "center" })).setDepth(60);
     this.drawHud();
@@ -75,7 +87,7 @@ export class TownScene extends Phaser.Scene {
     this.input.on("pointerup", (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length || this.panel || !this.me) return;
       const wp = this.cameras.main.getWorldPoint(p.x, p.y);
-      this.path = findPath(this.me.p, { x: Math.floor(wp.x / TILE), y: Math.floor(wp.y / TILE) });
+      this.path = findPath(this.me.p, { x: Math.floor(wp.x / CELL), y: Math.floor(wp.y / CELL) });
     });
     void this.connect();
   }
@@ -85,39 +97,25 @@ export class TownScene extends Phaser.Scene {
   private ui<T extends Phaser.GameObjects.GameObject>(o: T): T { this.uiObjs.push(o); this.cameras.main.ignore(o); return o; }
 
   private drawMap(): void {
-    const m = townMap();
-    // ground (grass, path, water) is painted procedurally with soft edges; objects go on top
-    if (!this.textures.exists("town_ground")) {
-      const canvas = document.createElement("canvas");
-      canvas.width = TOWN_W * TILE; canvas.height = TOWN_H * TILE;
-      paintGround(canvas.getContext("2d")!, TOWN_W, TOWN_H, (x, y) => GROUND_OF[m[y][x]], TILE);
-      this.textures.addCanvas("town_ground", canvas);
+    if (this.textures.exists("scene_town")) {
+      this.world(this.add.image(0, 0, "scene_town").setOrigin(0).setDepth(-1));
+      // roofs, tree crowns and cliff tops cover a character standing behind them
+      const occ = this.cache.json.get("scene_town_occ") as CellGrid | undefined;
+      for (const img of buildOcclusion(this, "scene_town", gridToBools(occ, TOWN_H * 2, TOWN_W * 2), 0, 0, CELL / 2)) this.world(img);
+      return;
     }
-    this.world(this.add.image(0, 0, "town_ground").setOrigin(0));
-    const rt = this.add.renderTexture(0, 0, TOWN_W * TILE, TOWN_H * TILE).setOrigin(0);
-    // Objects with real art stand as sprites anchored at their bottom centre, sorted by depth with
-    // the players; stairs/bridges are drawn pieces; tiles without art keep their 16px placeholder.
-    const has = (k: string) => this.textures.exists(k);
-    for (const sp of townSprites(m, has)) {
-      const img = this.world(this.add.image(sp.cx * TILE, sp.bottom * TILE, sp.key).setOrigin(0.5, 1).setDepth(sp.bottom * TILE - 1));
-      this.world(addShadow(this, sp.cx * TILE, sp.bottom * TILE, img.width).setDepth(sp.bottom * TILE - 2));
-      for (const l of OBJECT_LIGHTS[sp.key] ?? []) { const g = addGlow(this, sp.cx * TILE + l.dx, sp.bottom * TILE + l.dy, l.r, 0.35); if (g) this.world(g.setDepth(sp.bottom * TILE)); }
-    }
+    // no backdrop (should not happen in a build): show the walkable grid so the town still works
+    const g = this.add.graphics();
     for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) {
-      const tile = m[y][x];
-      if (tile === "s") rt.draw(stairsTexture(this, TILE), x * TILE, y * TILE);
-      else if (tile === "k") rt.draw(bridgeTexture(this, TILE), x * TILE, y * TILE);
-      else if (needsTile(tile, has)) rt.drawFrame(TILE_TEX[tile], undefined, x * TILE, y * TILE);
+      g.fillStyle(TOWN_GRID[y][x] === "1" ? 0xd9c38a : 0x5f9a4a, 1).fillRect(x * CELL, y * CELL, CELL, CELL);
     }
-    this.world(rt);
+    this.world(g.setDepth(-1));
   }
 
   private drawHud(): void {
     const W = this.scale.width, H = this.scale.height;
-    const sun = sunOverlay(this, W, H); // "mid" look only; drawn first by the UI camera so the HUD stays on top
-    if (sun) this.ui(this.add.image(0, 0, sun).setOrigin(0).setDepth(-1));
     const bar = this.add.graphics();
-    bar.fillStyle(UI.bg, 0.85).fillRect(0, H - 56, W, 56).fillRect(0, 0, W, 40);
+    bar.fillStyle(UI.bg, 0.85).fillRect(0, H - 56, W, 56).fillRect(0, 0, W, isPortrait(this) ? 72 : 40); // portrait: the hint sits under the title
     this.ui(bar);
     this.ui(text(this, 12, 20, t("menu.town"), 18, { origin: [0, 0.5], color: UI.accentText, bold: true }));
     if (!isPortrait(this)) this.ui(text(this, W / 2, 20, t("town.hint"), 13, { origin: 0.5, color: UI.textDim }));
@@ -178,15 +176,22 @@ export class TownScene extends Phaser.Scene {
 
   private addAvatar(p: TownPlayer, isMe = false): Avatar {
     this.removeAvatar(p.id);
-    const sprite = this.world(this.add.image(0, 0, isMe ? "hero_town" : "hero_town").setOrigin(0.5, 1));
-    fitSprite(sprite, 24);
-    if (!isMe) {
-      sprite.setTint(0xf29bb8);
-      sprite.setInteractive({ useHandCursor: true }).on("pointerup", () => this.openPlayerMenu(p.id));
+    let av: AvatarSprite | undefined;
+    let sprite: Phaser.GameObjects.Image;
+    if (AvatarRenderer.useA(this)) {
+      // style A is one finished look for now, so everyone shares it (name tags tell players apart)
+      av = new AvatarSprite(this, new AvatarRenderer(this, "a"), state.avatar ?? defaultAvatar(), 0, 0, A_SCREEN_PX / ZOOM, "soft");
+      av.play("idleDown");
+      sprite = this.world(av.image);
+    } else {
+      sprite = this.world(this.add.image(0, 0, "hero_town").setOrigin(0.5, 1));
+      fitSprite(sprite, CELL * 2);
+      if (!isMe) sprite.setTint(0xf29bb8);
     }
-    const label = this.world(text(this, 0, 0, p.name, 6, { origin: [0.5, 0], color: isMe ? UI.accentText : UI.text }).setResolution(6));
-    const shadow = this.world(addShadow(this, 0, 0, 16));
-    const a: Avatar = { p: { ...p }, sprite, shadow, label, bubble: null, lastBubbleId: null, lastText: null };
+    if (!isMe) sprite.setInteractive({ useHandCursor: true }).on("pointerup", () => this.openPlayerMenu(p.id));
+    const label = this.world(text(this, 0, 0, p.name, 9, { origin: [0.5, 0], color: isMe ? UI.accentText : "#ffffff", bold: true }).setResolution(4).setStroke("#1a1423", 3));
+    const shadow = this.world(addShadow(this, 0, 0, 16, 1.6));
+    const a: Avatar = { p: { ...p }, sprite, av, shadow, label, bubble: null, lastBubbleId: null, lastText: null };
     this.moveAvatar(a, p.x, p.y, true);
     if (!isMe) this.others.set(p.id, a);
     return a;
@@ -195,24 +200,37 @@ export class TownScene extends Phaser.Scene {
   private removeAvatar(id: string): void {
     const a = this.others.get(id);
     if (!a) return;
-    a.sprite.destroy(); a.shadow?.destroy(); a.label.destroy(); a.bubble?.destroy();
+    if (a.av) a.av.destroy(); else a.sprite.destroy();
+    a.shadow?.destroy(); a.label.destroy(); a.bubble?.destroy();
     this.others.delete(id);
   }
 
   private moveAvatar(a: Avatar | undefined | null, x: number, y: number, instant = false): void {
     if (!a) return;
+    const dx = x - a.p.x, dy = y - a.p.y;
     a.p.x = x; a.p.y = y;
-    const px = x * TILE + TILE / 2, py = y * TILE + TILE;
+    // feet a little above the cell's bottom edge, so a character stands inside its cell
+    const px = (x + 0.5) * CELL, py = (y + 0.85) * CELL;
     if (instant) a.sprite.setPosition(px, py);
-    else this.tweens.add({ targets: a.sprite, x: px, y: py, duration: 110 });
+    else {
+      if (a.av && (dx || dy)) {
+        const anim = dy < 0 ? "walkUp" : dy > 0 ? "walkDown" : "walkSide";
+        if (a.av.action !== anim) a.av.play(anim);
+        a.av.image.setFlipX(dx < 0);
+      }
+      this.tweens.add({
+        targets: a.sprite, x: px, y: py, duration: 140,
+        onComplete: () => { if (a.av && a.p.x === x && a.p.y === y) this.time.delayedCall(90, () => { if (a.p.x === x && a.p.y === y && a.av?.action.startsWith("walk")) a.av.play("idleDown"); }); },
+      });
+    }
     a.sprite.setDepth(py);
   }
 
   update(time: number): void {
     for (const a of [this.me, ...this.others.values()]) {
       if (!a) continue;
-      a.label.setPosition(a.sprite.x, a.sprite.y + 1).setDepth(a.sprite.depth + 1);
-      a.shadow?.setPosition(Math.round(a.sprite.x + 1), Math.round(a.sprite.y + 1)).setDepth(a.sprite.depth - 0.5);
+      a.label.setPosition(a.sprite.x, a.sprite.y + 2).setDepth(a.sprite.depth + 1);
+      a.shadow?.setPosition(Math.round(a.sprite.x), Math.round(a.sprite.y)).setDepth(a.sprite.depth - 0.5);
       a.bubble?.setPosition(a.sprite.x, a.sprite.y - a.sprite.displayHeight - 2);
     }
     if (!this.me || this.panel || this.chatInput || time < this.stepAt) return;
@@ -236,13 +254,13 @@ export class TownScene extends Phaser.Scene {
     if (b.text && !state.settings.chatFreeText && a !== this.me) return;
     const content = b.text ?? (b.emote ? EMOTE_GLYPHS[b.emote] : b.phrase ? t(`chat.preset.${b.phrase}` as I18nKey) : "");
     a.bubble?.destroy();
-    const tx = text(this, 0, 0, content, 7, { origin: [0.5, 1], color: "#1a1423", wrap: 110, align: "center" }).setResolution(6);
+    const tx = text(this, 0, 0, content, 10, { origin: [0.5, 1], color: "#1a1423", wrap: 150, align: "center" }).setResolution(4);
     const g = this.add.graphics();
     const w = tx.width + 8, h = tx.height + 4;
     g.fillStyle(0x1a1423, 1).fillRect(-w / 2 - 1, -h - 1, w + 2, h + 2);
     g.fillStyle(0xf2ecf7, 1).fillRect(-w / 2, -h, w, h).fillRect(-1, 0, 3, 2);
     tx.setPosition(0, -2);
-    const c = this.world(this.add.container(a.sprite.x, a.sprite.y - 26, [g, tx]).setDepth(10_000));
+    const c = this.world(this.add.container(a.sprite.x, a.sprite.y - a.sprite.displayHeight - 2, [g, tx]).setDepth(10_000));
     a.bubble = c;
     a.lastBubbleId = b.id;
     a.lastText = b.text ?? null;

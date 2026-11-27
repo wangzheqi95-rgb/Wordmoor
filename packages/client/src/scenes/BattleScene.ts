@@ -18,12 +18,20 @@ const SPRITE_BOX = 128;
 /** The player is "closer to the camera": drawn bigger than the opponent. */
 const YOU_BOX = 192;
 const BG_KEY = "bg_battle_moor";
+/** Art direction C battle field (Google Flow, 1200x896): drawn 1:1, a crop chosen per orientation. */
+const MEADOW_KEY = "bg_battle_meadow";
+/** Style A hero: pose per battle state (the sheet's side poses face right, towards the monster). */
+const A_POSE = { idle: "sideStand", attack: "point", hurt: "hit", victory: "cheer" } as const;
+/** Style A hero scale: whole number so the pixels stay square (44 px frames -> 176 px). */
+const A_SCALE = 4;
 /** Frame index per pose in battle character strips (see packages/tools/src/importStyleA.ts). */
 const POSE = { idle: 0, attack: 1, hurt: 2, victory: 3 } as const;
 type Pose = keyof typeof POSE;
 
 /** Switch pose if the texture is a multi-frame strip; single-frame art (placeholders, monsters) is unchanged. */
 function setPose(img: Phaser.GameObjects.Image, pose: Pose): void {
+  const a = img.getData("aPoses") as Record<Pose, string> | undefined;
+  if (a) { img.setTexture(a[pose]); return; }
   const tex = img.texture;
   if (tex.frameTotal > POSE[pose] + 1) img.setFrame(POSE[pose]);
 }
@@ -160,6 +168,17 @@ export class BattleScene extends Phaser.Scene {
     const ow = 440, oh = 52;
     const field = 292;
     const bg = this.textures.exists(BG_KEY);
+    if (this.textures.exists(MEADOW_KEY)) {
+      // C meadow: both fighters on the dirt road, each name plate straight above its own fighter
+      return {
+        oppInfo: [W - 324, 20], youInfo: [24, 20], infoW: 300,
+        oppSprite: [Math.round(W * 0.78), 262 - SPRITE_BOX / 2], youSprite: [Math.round(W * 0.2), field - 16],
+        promptY: 302, promptH: 82,
+        options: [0, 1, 2, 3].map((i) => ({
+          x: W / 2 + (i % 2 === 0 ? -(ow / 2 + 10) : ow / 2 + 10), y: 432 + Math.floor(i / 2) * (oh + 16), w: ow, h: oh,
+        })),
+      };
+    }
     return {
       // each name plate next to its own fighter: the rival's under the monster (right), yours above your hero (left)
       oppInfo: [W - 324, 200], youInfo: [24, 20], infoW: 300,
@@ -173,9 +192,25 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
+  /** Where the hero's feet go: on the road of the C meadow, else under the old layout's centre point. */
+  private heroFeetY(): number {
+    if (!this.textures.exists(MEADOW_KEY)) return this.L.youSprite[1] + YOU_BOX / 2;
+    return isPortrait(this) ? Math.round(this.L.promptY * 0.88) : this.L.youSprite[1];
+  }
+
   private drawField(): void {
     const W = this.scale.width;
     const groundY = this.L.promptY - 10;
+    if (this.textures.exists(MEADOW_KEY)) {
+      // 1:1, no resampling: landscape shows the road band (signpost, river, fence); portrait is tall
+      // enough to keep the village on the horizon with the road at the bottom.
+      const src = this.textures.get(MEADOW_KEY).getSourceImage() as HTMLImageElement;
+      const fw = Math.min(W, src.width), fh = Math.min(groundY + 10, src.height);
+      const x0 = isPortrait(this) ? Math.round((src.width - fw) / 2) : 0;
+      const y0 = isPortrait(this) ? Math.max(0, 728 - fh) : 360;
+      this.add.image(Math.round((W - fw) / 2), 0, MEADOW_KEY).setOrigin(0).setCrop(x0, y0, fw, fh).setPosition(Math.round((W - fw) / 2) - x0, -y0);
+      return;
+    }
     if (this.textures.exists(BG_KEY)) {
       // Cover the field area with the background (integer-ish nearest scaling, anchored to the bottom).
       const img = this.add.image(W / 2, groundY, BG_KEY).setOrigin(0.5, 1);
@@ -223,7 +258,7 @@ export class BattleScene extends Phaser.Scene {
 
     panel(this, 20, L.promptY, W - 40, L.promptH);
     // style A when loaded (whole-number scale so it stays sharp), else the layered set
-    const styleA = AvatarRenderer.styleA(this);
+    const styleA = AvatarRenderer.useA(this);
     // portrait: x2 at the left edge (long words need the centre); landscape: x2/x3 clear of the round label
     const bs = styleA ? (isPortrait(this) ? 2 : Math.max(2, Math.floor((L.promptH - 8) / 30))) : Math.max(2, Math.floor((L.promptH - 8) / 32));
     const bx = styleA ? (isPortrait(this) ? 62 : 165) : 34 + 12 * bs;
@@ -282,7 +317,16 @@ export class BattleScene extends Phaser.Scene {
     this.overlay?.destroy();
     this.overlay = null;
     fitSprite(this.oppSprite.setTexture(m.opponent.sprite), SPRITE_BOX).setVisible(true);
-    fitSprite(this.youSprite.setTexture(m.you.sprite), this.textures.exists(BG_KEY) ? YOU_BOX : SPRITE_BOX).setVisible(true);
+    if (AvatarRenderer.useA(this)) {
+      // style A stands in for the hero (the Settings / look page can switch back to the classic art)
+      const r = new AvatarRenderer(this, "a");
+      const poses = Object.fromEntries(Object.entries(A_POSE).map(([k, p]) => [k, r.poseA(p, "battle")])) as Record<Pose, string>;
+      this.youSprite.setData("aPoses", poses).setTexture(poses.idle).setOrigin(0.5, 1).setScale(A_SCALE).setVisible(true);
+      this.youSprite.setY(this.heroFeetY());
+    } else {
+      fitSprite(this.youSprite.setTexture(m.you.sprite), this.textures.exists(BG_KEY) || this.textures.exists(MEADOW_KEY) ? YOU_BOX : SPRITE_BOX).setVisible(true);
+      if (this.textures.exists(MEADOW_KEY)) this.youSprite.setY(this.heroFeetY() - YOU_BOX / 2);
+    }
     setPose(this.oppSprite, "idle");
     setPose(this.youSprite, "idle");
     // Human opponents share the hero art: mirror it so they face the player.
@@ -450,7 +494,8 @@ export class BattleScene extends Phaser.Scene {
 
   /** A small number floating up from a fighter (self damage). */
   private floatNumber(on: Phaser.GameObjects.Image, n: number, color: string): void {
-    const label = text(this, on.x + 30, on.y - 50, `-${n}`, 20, { origin: 0.5, color, bold: true }).setDepth(50);
+    const top = on.y - on.displayHeight * on.originY; // works for centre- and feet-anchored sprites
+    const label = text(this, on.x + 30, top + 14, `-${n}`, 20, { origin: 0.5, color, bold: true }).setDepth(50);
     this.tweens.add({ targets: label, y: label.y - 34, alpha: 0, duration: 900, onComplete: () => label.destroy() });
   }
 

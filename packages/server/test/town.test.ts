@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client, type Room } from "@colyseus/sdk";
-import { CHAT, MSG, TOWN, TOWN_MSG, TOWN_SPAWN, type ChatBubble, type TownInitMsg, type BattleEndMsg } from "@lingo/shared";
+import { CHAT, findPath, MSG, TOWN, TOWN_MSG, TOWN_SPAWN, type ChatBubble, type TownInitMsg, type BattleEndMsg } from "@lingo/shared";
 import { startGameServer, type GameServer } from "../src/index.js";
 import { LocalJsonRepository } from "../src/repo/jsonRepo.js";
 
@@ -97,8 +97,11 @@ describe("town", () => {
     const a = await enter();
     const far = await enter();
     const near = await enter();
-    // walk `far` 15 tiles along the east-west road (outside the 12-tile radius)
-    await walk(far, [[0, -1], ...Array.from({ length: 15 }, () => [-1, 0] as [number, number])]);
+    // walk `far` to the round cottage in the south-west (about 16 cells away, outside the 12-cell radius)
+    const route = findPath(TOWN_SPAWN, { x: 9, y: 20 });
+    expect(route.length).toBeGreaterThan(12);
+    let prev = TOWN_SPAWN;
+    await walk(far, route.map((c) => { const d: [number, number] = [c.x - prev.x, c.y - prev.y]; prev = c; return d; }));
     await sleep(200);
     far.inbox.length = 0; near.inbox.length = 0;
     a.room.send(TOWN_MSG.chat, { kind: "preset", phrase: "hello" });

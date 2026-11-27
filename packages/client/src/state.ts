@@ -28,9 +28,11 @@ export interface ClientSettings {
   musicVolume: number;
   /** Listening questions (off = they are shown as normal "see the word" questions). */
   listening: boolean;
+  /** Character art: "a" = style A (classic two-head-tall, art direction C) or "classic" = the earlier hero. */
+  charStyle: "a" | "classic";
 }
 
-const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5, listening: true };
+const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5, listening: true, charStyle: "a" };
 
 /**
  * `?profile=name` keeps a separate local profile (and guest account) per tab,

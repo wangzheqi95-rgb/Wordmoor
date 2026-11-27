@@ -23,3 +23,4 @@ export * from "./monsters.js";
 export * from "./battleV3.js";
 export * from "./avatarSpec.js";
 export * from "./spell.js";
+export * from "./townGrid.js";
