@@ -25,6 +25,12 @@ export interface WordEntry {
   cefr: Cefr;
   /** Meaning shown as an answer option, keyed by native language. */
   translations: Partial<Record<NativeLang, string>>;
+  /** A short example sentence in the learning language (word bank v2). */
+  example?: string;
+  /** Free tags, e.g. "topic:food", "root:act" (related words; at most 2 per match share a root). */
+  tags?: string[];
+  /** "draft" = AI-drafted, waiting for native review; "reviewed" = checked by a native speaker. */
+  status?: "draft" | "reviewed";
 }
 
 /** Native languages that make no sense for a given learning language (same language). */

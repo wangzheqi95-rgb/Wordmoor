@@ -4,7 +4,10 @@ import {
 } from "@lingo/shared";
 
 export const ROW_HEADER = "lemma|reading|pos|cefr|zh-Hant|zh-Hans|en|ja|es";
-const COLS = ROW_HEADER.split("|");
+/** Word bank v2 (2026-11-28): adds an example sentence, tags and the review status. */
+export const ROW_HEADER_V2 = `${ROW_HEADER}|example|tags|status`;
+const COLS = ROW_HEADER_V2.split("|");
+export const ENTRY_STATUSES = ["draft", "reviewed"] as const;
 
 export interface BankMeta {
   version: string;
@@ -42,19 +45,24 @@ export function parseRowsLenient(lang: LearningLang, text: string): { entries: W
   const issues: ParseIssue[] = [];
   const lines = text.split("\n");
   let sawHeader = false;
+  let width = 0;
   lines.forEach((raw, idx) => {
     const line = raw.trim();
     if (!line || line.startsWith("#")) return;
     if (!sawHeader) {
-      if (line !== ROW_HEADER) issues.push({ line: idx + 1, message: "bad header" });
+      if (line !== ROW_HEADER && line !== ROW_HEADER_V2) issues.push({ line: idx + 1, message: "bad header" });
+      width = line === ROW_HEADER_V2 ? COLS.length : ROW_HEADER.split("|").length;
       sawHeader = true;
       return;
     }
     const cells = line.split("|").map((c) => c.trim());
-    if (cells.length !== COLS.length) {
-      issues.push({ line: idx + 1, message: `expected ${COLS.length} columns, got ${cells.length}` });
+    if (cells.length !== width) {
+      issues.push({ line: idx + 1, message: `expected ${width} columns, got ${cells.length}` });
       return;
     }
+    const [, , , , , , , , , example, tags, status] = cells;
+    if (status && !(ENTRY_STATUSES as readonly string[]).includes(status)) issues.push({ line: idx + 1, message: `bad status ${status}` });
+    if (tags && !tags.split(";").every((t) => /^[a-z]+:[^;:\s]+$/.test(t.trim()))) issues.push({ line: idx + 1, message: `bad tags ${tags}` });
     const [lemma, reading, pos, cefr] = cells;
     if (!lemma) issues.push({ line: idx + 1, message: "empty lemma" });
     if (!(PARTS_OF_SPEECH as readonly string[]).includes(pos)) issues.push({ line: idx + 1, message: `bad pos ${pos}` });
@@ -68,6 +76,9 @@ export function parseRowsLenient(lang: LearningLang, text: string): { entries: W
       id: entryId(lang, lemma, pos as PartOfSpeech),
       lang, lemma, pos: pos as PartOfSpeech, cefr: cefr as WordEntry["cefr"], translations,
       ...(reading ? { reading } : {}),
+      ...(example ? { example } : {}),
+      ...(tags ? { tags: tags.split(";").map((t) => t.trim()) } : {}),
+      status: (status as WordEntry["status"]) || "draft",
     });
   });
   if (!sawHeader) issues.push({ line: 0, message: "missing header" });
