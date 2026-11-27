@@ -26,7 +26,7 @@ describe("economy", () => {
     expect(canBuyHouse(HOUSE_TIERS[1], 5000, 1)).toBe(false);
   });
   it("furniture prices in range, sell-back 30%, no trading", () => {
-    for (const f of FURNITURE) {
+    for (const f of FURNITURE.filter((x) => !x.rewardOnly)) { // adventure rewards are not sold
       expect(f.price).toBeGreaterThanOrEqual(100);
       expect(f.price).toBeLessThanOrEqual(3000);
     }

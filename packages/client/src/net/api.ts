@@ -99,7 +99,7 @@ export const goalsApi = {
 
 /** Adventure clears: best stars kept on the server, one-time first-clear coins. */
 export const adventureApi = {
-  clear: (id: string, lang: LearningLang, stars: number) => post<{ earned?: number; coins?: number; stars?: Record<string, number> }>("/api/adventure/clear", { id, lang, stars }),
+  clear: (id: string, lang: LearningLang, stars: number) => post<{ earned?: number; coins?: number; stars?: Record<string, number>; item?: string }>("/api/adventure/clear", { id, lang, stars }),
 };
 
 export const shopApi = {

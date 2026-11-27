@@ -26,6 +26,8 @@ export interface ChapterSpec {
   stages: StageSpec[];
   /** Boss id (boss.ts) unlocked after the last stage. */
   boss: string;
+  /** Furniture given once for beating the chapter boss (design doc §5.2.2), plus the chapter badge. */
+  rewardItem: string;
 }
 
 export const CHAPTERS: ChapterSpec[] = [
@@ -48,6 +50,7 @@ export const CHAPTERS: ChapterSpec[] = [
       { id: "1-6", monster: "stoneGolem", hp: 110, bot: { rating: 1050, accuracy: 0.52, meanMs: 4200 }, newWords: [] },
     ],
     boss: "gatekeeper",
+    rewardItem: "harvest_basket",
   },
 ];
 
@@ -95,4 +98,10 @@ export function recordClear(stars: Record<string, number>, id: string, got: numb
   const first = !(stars[id] > 0);
   stars[id] = Math.max(stars[id] ?? 0, got);
   return first ? reward : 0;
+}
+
+/** The furniture a first clear gives (chapter boss only), or null. */
+export function clearRewardItem(id: string): string | null {
+  const ch = CHAPTERS.find((c) => id === `${c.id}-boss`);
+  return ch ? ch.rewardItem : null;
 }

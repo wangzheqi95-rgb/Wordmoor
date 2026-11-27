@@ -32,6 +32,8 @@ export interface FurnitureItem {
   /** Permanent catalogue item, or only in the daily rotation. */
   permanent: boolean;
   minLevel: number;
+  /** Earned in the adventure only: never in the shop, sells back for 0 (design doc §10.1). */
+  rewardOnly?: boolean;
 }
 
 export const FURNITURE: readonly FurnitureItem[] = [
@@ -48,6 +50,8 @@ export const FURNITURE: readonly FurnitureItem[] = [
   { id: "crystal_lamp", price: 900, rarity: "rare", size: { w: 1, h: 1 }, permanent: false, minLevel: 4 },
   { id: "moon_banner", price: 3000, rarity: "limited", size: { w: 1, h: 1 }, permanent: false, minLevel: 10 },
   { id: "dragon_egg_display", price: 3000, rarity: "limited", size: { w: 1, h: 1 }, permanent: false, minLevel: 15 },
+  // chapter rewards (design doc §5.2.2: a themed piece of furniture at the end of each chapter)
+  { id: "harvest_basket", price: 0, rarity: "limited", size: { w: 1, h: 1 }, permanent: false, minLevel: 1, rewardOnly: true },
 ];
 
 export const SHOP = {
@@ -60,13 +64,14 @@ export const SHOP = {
 };
 
 export function sellBackPrice(item: FurnitureItem): number {
+  if (item.rewardOnly) return 0;
   return Math.floor(item.price * SHOP.sellBackRate);
 }
 
 /** Deterministic daily rotation (same for every player on a given UTC day). */
 export function dailyRotation(utcDay: string): FurnitureItem[] {
   const rng = createRng(seedFromString(`shop:${utcDay}`));
-  return shuffle(rng, FURNITURE.filter((f) => !f.permanent)).slice(0, SHOP.dailyRotationSize);
+  return shuffle(rng, FURNITURE.filter((f) => !f.permanent && !f.rewardOnly)).slice(0, SHOP.dailyRotationSize);
 }
 
 export function canBuyHouse(tier: HouseTier, coins: number, level: number): boolean {

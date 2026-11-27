@@ -98,7 +98,8 @@ export class ResultScene extends Phaser.Scene {
     void adventureApi.clear(id, state.learning!, stars).then((r) => {
       if (!this.scene.isActive() || !r.earned) return;
       sound.play("coin");
-      text(this, this.scale.width / 2, y, t("adv.firstClear", { n: r.earned }), 16, { origin: 0.5, color: "#f5b453", bold: true }).setStroke("#1a1423", 4);
+      const item = r.item ? `  ·  ${t("adv.gotItem", { item: t(`furn.${r.item}` as never) })}` : "";
+      text(this, this.scale.width / 2, y, t("adv.firstClear", { n: r.earned }) + item, 16, { origin: 0.5, color: "#f5b453", bold: true }).setStroke("#1a1423", 4);
     });
   }
 }

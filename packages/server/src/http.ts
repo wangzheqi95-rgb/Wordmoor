@@ -1,8 +1,9 @@
 import express, { type Request, type Response } from "express";
 import cors from "cors";
+import { randomUUID } from "node:crypto";
 import {
   isCefr, isLearningLang, ECONOMY, levelForXp, seasonAt, daysLeftInSeason, claimGoal, rollGoals, utcDayKey, DAILY_GOALS,
-  HOUSE_VISITS, isAgeGroup, adventureRewardFor, recordClear, type ProfileResponse, type GuestResponse,
+  HOUSE_VISITS, isAgeGroup, adventureRewardFor, recordClear, clearRewardItem, MAX_OWNED_ITEMS, type ProfileResponse, type GuestResponse,
 } from "@lingo/shared";
 import { countGoal } from "./goals.js";
 import { createGuest, rollDaily, userFromToken } from "./auth.js";
@@ -92,8 +93,15 @@ export function createHttpApp(c: AppContext): express.Express {
       const mine = (fresh.adventure[lang] ??= {});
       const earned = recordClear(mine, id, stars);
       fresh.coins += earned;
+      // first clear of a chapter boss: the chapter's furniture too (skipped if the inventory is full)
+      const item = earned > 0 ? clearRewardItem(id) : null;
+      let gotItem: string | null = null;
+      if (item && fresh.house.items.length < MAX_OWNED_ITEMS) {
+        fresh.house = { ...fresh.house, items: [...fresh.house.items, { uid: randomUUID(), itemId: item, at: null }] };
+        gotItem = item;
+      }
       await c.repo.saveUser(fresh);
-      return { earned, coins: fresh.coins, stars: mine };
+      return { earned, coins: fresh.coins, stars: mine, ...(gotItem ? { item: gotItem } : {}) };
     });
     res.json(out);
   });

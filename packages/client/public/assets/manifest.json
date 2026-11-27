@@ -537,6 +537,14 @@
       "provided": true,
       "frameWidth": 1376,
       "frameHeight": 768
+    },
+    {
+      "key": "furn_harvest_basket",
+      "kind": "furniture",
+      "file": "furniture/harvest_basket.png",
+      "provided": false,
+      "frameWidth": 13,
+      "frameHeight": 32
     }
   ],
   "sounds": {

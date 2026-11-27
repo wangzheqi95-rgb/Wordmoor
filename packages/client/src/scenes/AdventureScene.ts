@@ -100,7 +100,9 @@ export class AdventureScene extends Phaser.Scene {
     // title bar on top of the map
     const bar = this.add.graphics();
     bar.fillStyle(UI.bg, 0.85).fillRect(0, 0, W, 56);
-    text(this, 16, 28, t(this.chapter.titleKey as I18nKey), 20, { origin: [0, 0.5], color: "#f5b453", bold: true });
+    // chapter badge (design doc §5.2.2) once the boss is beaten
+    const done = (stars[`${this.chapter.id}-boss`] ?? 0) > 0;
+    text(this, 16, 28, `${t(this.chapter.titleKey as I18nKey)}${done ? `  🏅 ${t("adv.chapterDone")}` : ""}`, 20, { origin: [0, 0.5], color: "#f5b453", bold: true });
     button(this, W - 66, 28, 112, 36, t("common.back"), () => this.scene.start("Menu"), 15);
   }
 
@@ -112,12 +114,22 @@ export class AdventureScene extends Phaser.Scene {
     g.fillStyle(open ? (boss ? 0xe0703a : 0xf5b453) : 0x6b5f78, 1).fillCircle(x, y, r);
     g.lineStyle(3, 0xfff6dc, open ? 1 : 0.4).strokeCircle(x, y, r);
     made.push(text(this, x, y, open ? label : "🔒", boss ? 15 : 14, { origin: 0.5, color: "#1a1423", bold: true }));
-    if (!boss || stars) made.push(text(this, x, y + r + 12, `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`, 15, { origin: 0.5, color: "#f5b453" }).setStroke("#1a1423", 3));
+    if (!boss || stars) made.push(...this.starRow(x, y + r + 12, stars));
     const z = this.add.zone(x, y, r * 2 + 10, r * 2 + 10).setInteractive({ useHandCursor: open });
     made.push(z);
     // a drag across the map (portrait) is not a tap on a stage
     z.on("pointerup", () => { if (this.dragged > 12) return; if (open) { sound.play("click"); onTap(); } else this.flash(t("adv.locked")); });
     layer?.add(made);
+  }
+
+  /** Earned stars bright gold, missing ones grey, so progress reads at a glance on the busy map. */
+  private starRow(cx: number, y: number, n: number): Phaser.GameObjects.Text[] {
+    const out: Phaser.GameObjects.Text[] = [];
+    const w = 17;
+    for (let k = 0; k < 3; k++) {
+      out.push(text(this, cx + (k - 1) * w, y, "★", 17, { origin: 0.5, color: k < n ? "#ffd23f" : "#8b8494" }).setStroke("#1a1423", 4));
+    }
+    return out;
   }
 
   private flash(msg: string): void {
@@ -144,7 +156,8 @@ export class AdventureScene extends Phaser.Scene {
     items.push(text(this, x0 + 150, y0 + 86, fresh.length ? t("adv.newWords") : t("adv.mixed"), 15, { color: "#a6dcef", bold: true }));
     fresh.forEach((e, k) => items.push(text(this, x0 + 150, y0 + 112 + k * 26, `${e.lemma}${e.reading && e.reading !== e.lemma ? ` (${e.reading})` : ""} — ${e.translations[state.native] ?? ""}`, 15, { wrap: pw - 170 })));
     const best = starsFor(state.learning!)[st.id] ?? 0;
-    items.push(text(this, W / 2, y0 + ph - 82, `${t("adv.best")} ${"★".repeat(best)}${"☆".repeat(3 - best)}`, 15, { origin: 0.5, color: "#f5b453" }));
+    items.push(text(this, W / 2, y0 + ph - 96, `${t("adv.best")} ${"★".repeat(best)}${"☆".repeat(3 - best)}`, 15, { origin: 0.5, color: "#f5b453" }));
+    items.push(text(this, W / 2, y0 + ph - 72, t("adv.starsHow"), 12, { origin: 0.5, color: UI.textDim, wrap: pw - 30, align: "center" }));
     const go = () => this.startStage(i);
     items.push(button(this, W / 2 - 100, y0 + ph - 36, 180, 44, t("adv.start"), go, 17).container);
     items.push(button(this, W / 2 + 100, y0 + ph - 36, 180, 44, t("common.back"), () => this.closeOverlay(), 16).container);

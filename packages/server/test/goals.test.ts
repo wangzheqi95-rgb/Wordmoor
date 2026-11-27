@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DAILY_GOALS, utcDayKey, type DailyGoalsState, type ProfileResponse } from "@lingo/shared";
+import { DAILY_GOALS, itemById, sellBackPrice, shopToday, utcDayKey, type DailyGoalsState, type ProfileResponse } from "@lingo/shared";
 import { startGameServer, type GameServer } from "../src/index.js";
 import { countGoal } from "../src/goals.js";
 import { LocalJsonRepository } from "../src/repo/jsonRepo.js";
@@ -82,6 +82,13 @@ describe("adventure clears (design doc §10.2 first-clear rewards)", () => {
     expect(again.body.stars!["1-1"]).toBe(3);
     expect((await clear("1-1", 2)).body.stars!["1-1"]).toBe(3);
     expect((await clear("ch1-boss", 3)).body.earned).toBe(200);
+    // the chapter's furniture comes with the first boss clear only; it is never sold in the shop and sells for 0
+    const owned = (await server.context.repo.getUser(g.userId))!.house.items.filter((i) => i.itemId === "harvest_basket");
+    expect(owned).toHaveLength(1);
+    await clear("ch1-boss", 3);
+    expect((await server.context.repo.getUser(g.userId))!.house.items.filter((i) => i.itemId === "harvest_basket")).toHaveLength(1);
+    expect(shopToday("2026-11-28").some((f) => f.id === "harvest_basket")).toBe(false);
+    expect(sellBackPrice(itemById("harvest_basket")!)).toBe(0);
     const me = (await (await fetch(`${base}/api/me`, { headers: { authorization: `Bearer ${g.token}` } })).json()) as ProfileResponse;
     expect(me.adventure?.en?.["ch1-boss"]).toBe(3);
     expect(me.coins).toBe(250);
