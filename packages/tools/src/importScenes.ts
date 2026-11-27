@@ -7,6 +7,8 @@
  *                     (#ff00ff, keyed out here) because image generators rarely export real transparency
  *   <name>.walk.json  walkable grid from the dev editor ({cols, rows, cells: ["0101..", ...]}), or
  *   <name>.walk.png   black/white mask, same size (white = walkable), sampled per cell
+ *   <name>.grid.json  optional placement of the grid on the picture {ox, oy, cw, ch} (e.g. a room's floor),
+ *                     overriding the automatic square fit; cells may then be non-square
  *   <name>.occ.json   optional occlusion grid at twice the walk grid's resolution: cells whose backdrop
  *                     pixels are drawn over characters standing behind them (tree crowns, roofs);
  *                     painted on the preview page, cut from the backdrop at run time
@@ -26,7 +28,7 @@ const SRC = `${ROOT}art-source/scenes/`;
 const OUT = `${ROOT}packages/client/public/assets/scenes/`;
 
 export interface WalkGrid { cols: number; rows: number; cells: string[] }
-export interface SceneEntry { name: string; file: string; fg?: string; walk: string; occ?: string; width: number; height: number; cols: number; rows: number; cell: number; ox: number; oy: number }
+export interface SceneEntry { name: string; file: string; fg?: string; walk: string; occ?: string; width: number; height: number; cols: number; rows: number; cell: number; ox: number; oy: number; cw?: number; ch?: number }
 
 /**
  * Grid for a scene: square cells, never stretching the image.
@@ -91,7 +93,10 @@ export function run(dry = false): SceneEntry[] {
   for (const f of readdirSync(SRC).filter((x) => /^[a-z0-9-]+\.png$/.test(x))) {
     const name = f.replace(/\.png$/, "");
     const base = readPng(SRC + f);
-    const { cols, rows, cell, ox, oy } = gridSize(name, base.width, base.height);
+    const auto = gridSize(name, base.width, base.height);
+    const over = existsSync(`${SRC}${name}.grid.json`) ? (JSON.parse(readFileSync(`${SRC}${name}.grid.json`, "utf8")) as { ox: number; oy: number; cw: number; ch: number }) : null;
+    const { cols, rows } = auto;
+    const cell = over ? Math.min(over.cw, over.ch) : auto.cell, ox = over?.ox ?? auto.ox, oy = over?.oy ?? auto.oy;
     let grid: WalkGrid;
     if (existsSync(`${SRC}${name}.walk.json`)) {
       const g = JSON.parse(readFileSync(`${SRC}${name}.walk.json`, "utf8")) as unknown;
@@ -111,7 +116,7 @@ export function run(dry = false): SceneEntry[] {
       if (!validGrid(g) || g.cols !== cols * 2 || g.rows !== rows * 2) throw new Error(`${name}.occ.json must be ${cols * 2}x${rows * 2} of 0/1`);
       occ = g;
     }
-    const entry: SceneEntry = { name, file: `scenes/${name}.png`, ...(hasFg ? { fg: `scenes/${name}.fg.png` } : {}), ...(occ ? { occ: `scenes/${name}.occ.json` } : {}), walk: `scenes/${name}.walk.json`, width: base.width, height: base.height, cols, rows, cell, ox, oy };
+    const entry: SceneEntry = { name, file: `scenes/${name}.png`, ...(hasFg ? { fg: `scenes/${name}.fg.png` } : {}), ...(occ ? { occ: `scenes/${name}.occ.json` } : {}), walk: `scenes/${name}.walk.json`, width: base.width, height: base.height, cols, rows, cell, ox, oy, ...(over ? { cw: over.cw, ch: over.ch } : {}) };
     out.push(entry);
     if (dry) continue;
     mkdirSync(OUT, { recursive: true });

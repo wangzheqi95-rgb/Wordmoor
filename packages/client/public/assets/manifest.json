@@ -742,9 +742,11 @@
       "height": 896,
       "cols": 8,
       "rows": 7,
-      "cell": 128,
-      "ox": 88,
-      "oy": 0
+      "cell": 69.2,
+      "ox": 230,
+      "oy": 261,
+      "cw": 92.5,
+      "ch": 69.2
     },
     {
       "name": "town",
@@ -817,5 +819,175 @@
         "file": "avatarC/hair/bob.png"
       }
     ]
-  }
+  },
+  "furnitureC": [
+    {
+      "id": "bed_small",
+      "file": "furnitureC/bed_small.png",
+      "w": 139,
+      "h": 193,
+      "item": "straw_bed"
+    },
+    {
+      "id": "bed_big",
+      "file": "furnitureC/bed_big.png",
+      "w": 175,
+      "h": 199,
+      "item": null
+    },
+    {
+      "id": "table_round",
+      "file": "furnitureC/table_round.png",
+      "w": 173,
+      "h": 151,
+      "item": null
+    },
+    {
+      "id": "table_square",
+      "file": "furnitureC/table_square.png",
+      "w": 160,
+      "h": 157,
+      "item": "plank_table"
+    },
+    {
+      "id": "stool",
+      "file": "furnitureC/stool.png",
+      "w": 98,
+      "h": 115,
+      "item": "stool"
+    },
+    {
+      "id": "chair",
+      "file": "furnitureC/chair.png",
+      "w": 113,
+      "h": 175,
+      "item": null
+    },
+    {
+      "id": "bookshelf",
+      "file": "furnitureC/bookshelf.png",
+      "w": 153,
+      "h": 203,
+      "item": "bookshelf"
+    },
+    {
+      "id": "dresser",
+      "file": "furnitureC/dresser.png",
+      "w": 170,
+      "h": 146,
+      "item": null
+    },
+    {
+      "id": "chest",
+      "file": "furnitureC/chest.png",
+      "w": 153,
+      "h": 128,
+      "item": null
+    },
+    {
+      "id": "fireplace",
+      "file": "furnitureC/fireplace.png",
+      "w": 172,
+      "h": 209,
+      "item": "stone_hearth"
+    },
+    {
+      "id": "stove",
+      "file": "furnitureC/stove.png",
+      "w": 129,
+      "h": 191,
+      "item": null
+    },
+    {
+      "id": "wardrobe",
+      "file": "furnitureC/wardrobe.png",
+      "w": 152,
+      "h": 209,
+      "item": null
+    },
+    {
+      "id": "rug_striped",
+      "file": "furnitureC/rug_striped.png",
+      "w": 170,
+      "h": 77,
+      "item": "woven_rug"
+    },
+    {
+      "id": "rug_round",
+      "file": "furnitureC/rug_round.png",
+      "w": 170,
+      "h": 112,
+      "item": null
+    },
+    {
+      "id": "plant",
+      "file": "furnitureC/plant.png",
+      "w": 125,
+      "h": 169,
+      "item": "potted_fern"
+    },
+    {
+      "id": "vase_stand",
+      "file": "furnitureC/vase_stand.png",
+      "w": 74,
+      "h": 181,
+      "item": null
+    },
+    {
+      "id": "floor_lamp",
+      "file": "furnitureC/floor_lamp.png",
+      "w": 89,
+      "h": 187,
+      "item": "candle_stand"
+    },
+    {
+      "id": "wall_clock",
+      "file": "furnitureC/wall_clock.png",
+      "w": 122,
+      "h": 124,
+      "item": null
+    },
+    {
+      "id": "painting",
+      "file": "furnitureC/painting.png",
+      "w": 155,
+      "h": 139,
+      "item": null
+    },
+    {
+      "id": "window",
+      "file": "furnitureC/window.png",
+      "w": 153,
+      "h": 135,
+      "item": null
+    },
+    {
+      "id": "desk",
+      "file": "furnitureC/desk.png",
+      "w": 161,
+      "h": 139,
+      "item": "map_table"
+    },
+    {
+      "id": "armchair",
+      "file": "furnitureC/armchair.png",
+      "w": 163,
+      "h": 166,
+      "item": null
+    },
+    {
+      "id": "barrel",
+      "file": "furnitureC/barrel.png",
+      "w": 132,
+      "h": 157,
+      "item": null
+    },
+    {
+      "id": "crate",
+      "file": "furnitureC/crate.png",
+      "w": 121,
+      "h": 157,
+      "item": null
+    }
+  ]
 }

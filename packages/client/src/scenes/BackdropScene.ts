@@ -14,7 +14,8 @@ import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { UI } from "../art/palette";
 import { drawFrame, text } from "../ui";
 
-interface SceneEntry { name: string; file: string; fg?: string; walk: string; occ?: string; width: number; height: number; cols: number; rows: number; cell?: number; ox?: number; oy?: number }
+interface SceneEntry { name: string; file: string; fg?: string; walk: string; occ?: string; width: number; height: number; cols: number; rows: number; cell?: number; ox?: number; oy?: number; cw?: number; ch?: number }
+interface FurnitureC { id: string; file: string; w: number; h: number; item: string | null }
 interface WalkGrid { cols: number; rows: number; cells: string[] }
 
 const CFG: AvatarConfig = { hair: "bob", eyes: "round", top: "tunic", bottom: "trousers", shoes: "boots", accessory: "none", colors: { skin: 1, hair: 1, top: 0, bottom: 0, shoes: 0, accessory: 0 } };
@@ -56,6 +57,8 @@ export class BackdropScene extends Phaser.Scene {
     if (e.fg) this.load.image(`scene_${e.name}_fg`, `assets/${e.fg}`);
     this.load.json(`scene_${e.name}_walk`, `assets/${e.walk}?t=${Date.now()}`);
     if (e.occ) this.load.json(`scene_${e.name}_occ`, `assets/${e.occ}?t=${Date.now()}`);
+    const furniture = (this.cache.json.get("asset-manifest") as { furnitureC?: FurnitureC[] }).furnitureC ?? [];
+    if (e.name.startsWith("house")) for (const f of furniture) this.load.image(`cfurn_${f.id}`, `assets/${f.file}`);
   }
 
   create(): void {
@@ -65,6 +68,7 @@ export class BackdropScene extends Phaser.Scene {
     const grid = this.cache.json.get(`scene_${e.name}_walk`) as WalkGrid;
     this.walk = grid.cells.map((l) => [...l].map((c) => c === "1"));
     this.cw = this.ch = e.cell ?? Math.min(e.width / e.cols, e.height / e.rows);
+    if (e.cw && e.ch) { this.cw = e.cw; this.ch = e.ch; } // grid laid on a room's floor (cells may be non-square)
     this.gx = e.ox ?? 0; this.gy = e.oy ?? 0;
     const occGrid = e.occ ? (this.cache.json.get(`scene_${e.name}_occ`) as WalkGrid | undefined) : undefined;
     this.occ = occGrid ? occGrid.cells.map((l) => [...l].map((c) => c === "1")) : Array.from({ length: e.rows * 2 }, () => new Array<boolean>(e.cols * 2).fill(false));
@@ -132,14 +136,15 @@ export class BackdropScene extends Phaser.Scene {
     for (const o of this.uiObjs) cam.ignore(o);
     this.ui.ignore(this.children.list.filter((o) => !this.uiObjs.includes(o)));
     this.buildOcclusion();
+    if (e.name.startsWith("house")) this.furnishSample();
 
     // input: click to walk (or paint in edit mode), arrows/WASD to step, B = brush size
     this.input.mouse?.disableContextMenu();
     const paint = (ptr: Phaser.Input.Pointer) => {
       if (!this.editing || !ptr.isDown || ptr.y < 50) return;
       const wp = cam.getWorldPoint(ptr.x, ptr.y);
-      const occ = this.layer === "occ", size = occ ? this.cw / 2 : this.cw;
-      const cx = Math.floor((wp.x - this.gx) / size), cy = Math.floor((wp.y - this.gy) / size);
+      const occ = this.layer === "occ", sx = occ ? this.cw / 2 : this.cw, sy = occ ? this.ch / 2 : this.ch;
+      const cx = Math.floor((wp.x - this.gx) / sx), cy = Math.floor((wp.y - this.gy) / sy);
       const val = !(ptr.rightButtonDown() || this.keys?.SHIFT?.isDown);
       const r = Math.floor(this.brush / 2);
       const grid = occ ? this.occ : this.walk;
@@ -220,6 +225,27 @@ export class BackdropScene extends Phaser.Scene {
     if (this.layer === "occ") { this.occ = this.occ.map((r) => r.map(() => v)); this.buildOcclusion(); }
     else this.walk = this.walk.map((r) => r.map(() => v));
     this.drawOverlay();
+  }
+
+  /** A sample furniture layout on the room grid (bottom-centred on each footprint, y-sorted with characters). */
+  private furnishSample(): void {
+    const put = (id: string, col: number, row: number, w: number, h: number, flat = false) => {
+      const key = `cfurn_${id}`;
+      if (!this.textures.exists(key)) return;
+      const x = this.gx + (col + w / 2) * this.cw, bottom = this.gy + (row + h) * this.ch;
+      const img = this.add.image(Math.round(x), Math.round(bottom), key).setOrigin(0.5, 1).setDepth(flat ? 0 : bottom);
+      if (!flat) this.ui?.ignore(addShadow(this, x, bottom, img.width * 0.8, 1, "#8a5530", 0.35).setDepth(bottom - 1));
+      this.ui?.ignore(img);
+    };
+    put("rug_round", 3, 3, 2, 2, true);
+    put("bed_small", 0, 1, 2, 2);
+    put("bookshelf", 2, 0, 2, 1);
+    put("wardrobe", 6, 0, 2, 1);
+    put("table_round", 3, 3, 2, 1);
+    put("chair", 5, 3, 1, 1);
+    put("plant", 7, 2, 1, 1);
+    put("floor_lamp", 0, 4, 1, 1);
+    put("chest", 6, 5, 2, 1);
   }
 
   /**
