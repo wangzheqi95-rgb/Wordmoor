@@ -85,7 +85,17 @@ try {
     await page.evaluate(() => window.__game.scene.getScene("Battle").scene.start("Review"));
     await waitScene(page, "Review");
   }
-  await page.evaluate(() => window.__game.scene.getScene("Review").scene.start("House"));
+  // tile spelling (design doc §4.7): solve the first word through the scene's own pick()
+  await page.evaluate(() => window.__game.scene.getScene("Review").scene.start("Spell"));
+  await page.waitForFunction(() => window.__game.scene.isActive("Spell") && !!window.__game.scene.getScene("Spell").puzzle, null, { timeout: 10000 });
+  const spelled = await page.evaluate(async () => {
+    const s = window.__game.scene.getScene("Spell"); const p = s.puzzle; const used = new Set();
+    for (const ch of p.answer) { const i = p.tiles.findIndex((x, j) => x === ch && !used.has(j)); used.add(i); s.pick(i); }
+    return s.solved;
+  });
+  assert(spelled === 1, "tile spelling: building the word from tiles counts as solved");
+  await page.screenshot({ path: `${outDir}/5b-spell.png` });
+  await page.evaluate(() => window.__game.scene.getScene("Spell").scene.start("House"));
   await waitScene(page, "House");
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${outDir}/6-room.png` });

@@ -30,11 +30,11 @@ export class ReviewScene extends Phaser.Scene {
       const due = it.dueAt <= now ? t("review.now") : new Date(it.dueAt).toLocaleDateString();
       text(this, W - 46, y, `${t("review.next")}: ${due}`, 14, { origin: [1, 0], color: it.dueAt <= now ? "#f5b453" : "#a99bb5" });
     });
-    if (items.length > 0) {
-      button(this, W / 2 - 125, H - 45, 230, 48, t("review.practice"), () => this.scene.start("Battle", { mode: "ai", focusReview: true }), 18);
-      button(this, W / 2 + 125, H - 45, 230, 48, t("common.back"), () => this.scene.start("Menu"), 20);
-    } else {
-      button(this, W / 2, H - 45, 220, 48, t("common.back"), () => this.scene.start("Menu"), 20);
-    }
+    // practice battle on the review words, tile spelling (review words first), back
+    const bw = Math.min(220, (W - 60) / 3 - 10);
+    const practice = button(this, W / 2 - (bw + 12), H - 45, bw, 48, t("review.practice"), () => this.scene.start("Battle", { mode: "ai", focusReview: true }), 16);
+    practice.setEnabled(items.length > 0);
+    button(this, W / 2, H - 45, bw, 48, t("review.spell"), () => this.scene.start("Spell"), 16);
+    button(this, W / 2 + (bw + 12), H - 45, bw, 48, t("common.back"), () => this.scene.start("Menu"), 18);
   }
 }
