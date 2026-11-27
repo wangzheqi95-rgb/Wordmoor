@@ -5,7 +5,7 @@ import { t } from "../i18n";
 import { sound } from "../sound";
 import { speak } from "../speech";
 import { adventureApi, goalsApi, isChildOffline } from "../net/api";
-import { recordStars } from "../adventure";
+import { findStage, recordStars } from "../adventure";
 import { reviewList, save, state } from "../state";
 import { button, panel, text } from "../ui";
 
@@ -88,7 +88,7 @@ export class ResultScene extends Phaser.Scene {
     const by = H - 50;
     if (mode === "friendly") button(this, W / 2 - 130, by, 230, 50, t("menu.town"), () => this.scene.start("Town"), 20);
     else button(this, W / 2 - 130, by, 230, 50, t("result.again"), () => this.scene.start("Battle", { mode, stageId: data.stageId ?? undefined, chapterId: data.chapterId ?? undefined }), 20);
-    if (adventure) button(this, W / 2 + 130, by, 230, 50, t("adv.map"), () => this.scene.start("Adventure"), 20);
+    if (adventure) button(this, W / 2 + 130, by, 230, 50, t("adv.map"), () => this.scene.start("Adventure", { chapterId: data.chapterId ?? (data.stageId ? findStage(data.stageId)?.chapter.id : undefined) }), 20);
     else button(this, W / 2 + 130, by, 230, 50, t("result.menu"), () => this.scene.start("Menu"), 20);
   }
 

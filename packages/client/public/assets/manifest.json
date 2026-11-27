@@ -545,6 +545,14 @@
       "provided": false,
       "frameWidth": 13,
       "frameHeight": 32
+    },
+    {
+      "key": "furn_school_bell",
+      "kind": "furniture",
+      "file": "furniture/school_bell.png",
+      "provided": false,
+      "frameWidth": 13,
+      "frameHeight": 32
     }
   ],
   "sounds": {

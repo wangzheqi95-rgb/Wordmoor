@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { music } from "../music";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
-import { BLANK, BOSSES, CARDS, type LearningLang, type StageSpec, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
+import { BLANK, BOSSES, CARDS, type Cefr, type LearningLang, type StageSpec, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { BANK } from "../bank";
 import { chapterById, chapterWords, findStage } from "../adventure";
@@ -156,7 +156,7 @@ export class BattleScene extends Phaser.Scene {
     const lang = state.learning!;
     const band = state.bands[lang] ?? "A1";
     this.driver = this.mode === "ai" || this.mode === "boss" || this.mode === "stage"
-      ? new LocalDriver(BANK, lang, state.native, band, this.focusReview, this.mode === "boss" ? BOSSES.gatekeeper : undefined, this.adventureWords(lang))
+      ? new LocalDriver(BANK, lang, state.native, band, this.focusReview, this.mode === "boss" ? BOSSES[(this.chapterId ? chapterById(this.chapterId)?.boss : undefined) ?? "gatekeeper"] : undefined, this.adventureWords(lang))
       : new OnlineDriver(lang, state.native, band, this.mode === "friendly" ? this.reservation : undefined);
     this.driver.start({
       status: (s) => this.onStatus(s),
@@ -170,7 +170,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Adventure: the stage's monster and words, or (chapter boss) the chapter's words. */
-  private adventureWords(lang: LearningLang): { spec?: StageSpec; wordIds: string[]; newIds: string[] } | undefined {
+  private adventureWords(lang: LearningLang): { spec?: StageSpec; wordIds: string[]; newIds: string[]; levels: Cefr[] } | undefined {
     const found = this.stageId ? findStage(this.stageId) : null;
     const chapter = found?.chapter ?? (this.chapterId ? chapterById(this.chapterId) : undefined);
     if (!chapter) return undefined;
@@ -179,6 +179,7 @@ export class BattleScene extends Phaser.Scene {
       ...(found ? { spec: found.stage } : {}),
       wordIds: words.map((e) => e.id),
       newIds: (found?.stage.newWords ?? []).map((i) => words[i]?.id).filter((x): x is string => !!x),
+      levels: chapter.levels,
     };
   }
 
@@ -360,6 +361,9 @@ export class BattleScene extends Phaser.Scene {
       // C monster strip (idle / attack / hurt), drawn 1:1 with its feet on the ground
       const feet = this.L.oppSprite[1] + SPRITE_BOX / 2;
       this.oppSprite.setTexture(cm, 0).setOrigin(0.5, 1).setScale(1).setY(feet).setVisible(true);
+    } else if (this.textures.exists("cm_stoneGolem") && !this.textures.exists(m.opponent.sprite)) {
+      // art not made yet (e.g. a new boss): a C monster stands in
+      this.oppSprite.setTexture("cm_stoneGolem", 0).setOrigin(0.5, 1).setScale(1).setY(this.L.oppSprite[1] + SPRITE_BOX / 2).setVisible(true);
     } else fitSprite(this.oppSprite.setTexture(this.textures.exists(m.opponent.sprite) ? m.opponent.sprite : "stoneGolem"), SPRITE_BOX).setVisible(true);
     if (AvatarRenderer.useA(this)) {
       // style A stands in for the hero (the Settings / look page can switch back to the classic art)

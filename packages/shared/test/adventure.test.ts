@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BattleSession, CHAPTERS, createRng, MSG, stageStars, stageUnlocked, bossUnlocked, type MatchStartMsg, type RoundStartMsg, type WordEntry } from "../src/index.js";
+import { BattleSession, CHAPTERS, chapterUnlocked, createRng, MSG, stageStars, stageUnlocked, bossUnlocked, type MatchStartMsg, type RoundStartMsg, type WordEntry } from "../src/index.js";
 
 const tr = (i: number) => ({ en: `word ${i}`, "zh-Hant": `字${i}`, "zh-Hans": `字${i}`, ja: `語${i}`, es: `palabra ${i}` });
 const bank: WordEntry[] = Array.from({ length: 50 }, (_, i) => ({ id: `en:w${i}x:noun`, lang: "en", lemma: `w${i}x`, pos: "noun", cefr: "A1", translations: tr(i) }) as unknown as WordEntry);
@@ -15,6 +15,11 @@ describe("adventure stages", () => {
     expect(stageUnlocked(ch, 1, { "1-1": 1 })).toBe(true);
     expect(bossUnlocked(ch, { "1-5": 3 })).toBe(false);
     expect(bossUnlocked(ch, { "1-6": 1 })).toBe(true);
+    // chapter 2 opens after the chapter 1 boss
+    const ch2 = CHAPTERS.find((c) => c.id === "ch2")!;
+    expect(chapterUnlocked(ch, {})).toBe(true);
+    expect(chapterUnlocked(ch2, { "1-6": 3 })).toBe(false);
+    expect(chapterUnlocked(ch2, { "ch1-boss": 3 })).toBe(true);
   });
 
   it("a stage battle uses the monster's HP and asks only the chapter's words", () => {

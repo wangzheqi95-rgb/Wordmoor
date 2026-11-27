@@ -6,7 +6,7 @@
  */
 import type { BotProfile } from "./bot.js";
 import type { BattleStats } from "./protocol.js";
-import type { LearningLang } from "./types.js";
+import type { Cefr, LearningLang } from "./types.js";
 
 export interface StageSpec {
   id: string;
@@ -28,6 +28,10 @@ export interface ChapterSpec {
   boss: string;
   /** Furniture given once for beating the chapter boss (design doc §5.2.2), plus the chapter badge. */
   rewardItem: string;
+  /** CEFR levels the chapter's battles draw from (its words, then fillers). */
+  levels: Cefr[];
+  /** The chapter whose boss must be beaten first. */
+  requires?: string;
 }
 
 export const CHAPTERS: ChapterSpec[] = [
@@ -51,8 +55,37 @@ export const CHAPTERS: ChapterSpec[] = [
     ],
     boss: "gatekeeper",
     rewardItem: "harvest_basket",
+    levels: ["A1"],
+  },
+  {
+    id: "ch2",
+    titleKey: "adv.ch2",
+    // school life (design doc §5.2.2: "chapter 2 school"); A1-A2
+    words: {
+      en: ["school", "teacher", "student", "book", "pencil", "homework", "read", "write", "study", "question", "friend", "library"],
+      ja: ["学校", "先生", "学生", "本", "鉛筆", "宿題", "読む", "書く", "勉強する", "質問", "友達", "図書館"],
+      es: ["escuela", "profesor", "estudiante", "libro", "lápiz", "tarea", "leer", "escribir", "estudiar", "pregunta", "amigo", "biblioteca"],
+      zh: ["学校", "老师", "学生", "书", "铅笔", "作业", "读", "写", "学习", "问题", "朋友", "图书馆"],
+    },
+    stages: [
+      { id: "2-1", monster: "paperBat", hp: 70, bot: { rating: 950, accuracy: 0.45, meanMs: 4700 }, newWords: [0, 1, 2] },
+      { id: "2-2", monster: "grimoire", hp: 80, bot: { rating: 980, accuracy: 0.47, meanMs: 4500 }, newWords: [3, 4, 5] },
+      { id: "2-3", monster: "quillOwl", hp: 90, bot: { rating: 1000, accuracy: 0.5, meanMs: 4300 }, newWords: [6, 7, 8] },
+      { id: "2-4", monster: "candleGhost", hp: 100, bot: { rating: 1030, accuracy: 0.52, meanMs: 4200 }, newWords: [9, 10, 11] },
+      { id: "2-5", monster: "waxCrab", hp: 110, bot: { rating: 1060, accuracy: 0.54, meanMs: 4100 }, newWords: [] },
+      { id: "2-6", monster: "stoneGolem", hp: 120, bot: { rating: 1100, accuracy: 0.56, meanMs: 4000 }, newWords: [] },
+    ],
+    boss: "clockkeeper",
+    rewardItem: "school_bell",
+    levels: ["A1", "A2"],
+    requires: "ch1",
   },
 ];
+
+/** A chapter is open when it needs nothing, or the chapter it needs has its boss beaten. */
+export function chapterUnlocked(chapter: ChapterSpec, stars: Readonly<Record<string, number>>): boolean {
+  return !chapter.requires || (stars[`${chapter.requires}-boss`] ?? 0) > 0;
+}
 
 export const STAGE_ROUNDS = 10;
 /** New words of the stage are asked this much more often than the chapter's other words. */

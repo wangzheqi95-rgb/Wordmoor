@@ -5,7 +5,7 @@
  * The map art is a placeholder (the town backdrop, dimmed) until the C-style chapter map arrives.
  */
 import Phaser from "phaser";
-import { BOSSES, bossUnlocked, CHAPTERS, stageUnlocked, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
+import { BOSSES, bossUnlocked, chapterUnlocked, CHAPTERS, stageUnlocked, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
 import { chapterWords, mergeStars, starsFor } from "../adventure";
 import { fetchProfile } from "../net/api";
 import { loadBackdrop, sceneEntry } from "../art/backdrop";
@@ -21,6 +21,11 @@ import { button, fitSprite, isPortrait, panel, text } from "../ui";
  *  orchard, fish market, farm kitchen, stone gate (boss). */
 const MAP_KEY = "bg_chapter1_map";
 const CH1_MAP_SPOTS: [number, number][] = [[195, 672], [285, 380], [568, 352], [742, 528], [928, 528], [892, 276], [1213, 220]];
+/** Chapter maps (C art) and their stage spots; a chapter without its map yet uses the drawn placeholder. */
+const MAPS: Record<string, { key: string; spots: [number, number][] }> = {
+  ch1: { key: MAP_KEY, spots: CH1_MAP_SPOTS },
+  ch2: { key: "bg_chapter2_map", spots: [] },
+};
 
 export class AdventureScene extends Phaser.Scene {
   private chapter: ChapterSpec = CHAPTERS[0];
@@ -30,9 +35,16 @@ export class AdventureScene extends Phaser.Scene {
 
   constructor() { super("Adventure"); }
 
+  /** Which chapter to show (default: the furthest open one). */
+  init(data: { chapterId?: string }): void {
+    const stars = state.learning ? starsFor(state.learning) : {};
+    const open = CHAPTERS.filter((c) => chapterUnlocked(c, stars));
+    this.chapter = CHAPTERS.find((c) => c.id === data?.chapterId) ?? open[open.length - 1] ?? CHAPTERS[0];
+  }
+
   /** The chapter map comes with the other backgrounds (Boot); the town backdrop is only the placeholder. */
   preload(): void {
-    if (this.textures.exists(MAP_KEY)) return;
+    if (this.textures.exists(MAPS[this.chapter.id]?.key ?? "")) return;
     const town = sceneEntry(this, "town");
     if (town) loadBackdrop(this, town);
   }
@@ -48,14 +60,17 @@ export class AdventureScene extends Phaser.Scene {
     const n = this.chapter.stages.length + 1;
     let pts: { x: number; y: number }[];
     let layer: Phaser.GameObjects.Container | null = null;
-    if (this.textures.exists(MAP_KEY)) {
+    const map = MAPS[this.chapter.id];
+    const locked = !chapterUnlocked(this.chapter, stars);
+    if (map && map.spots.length === n && this.textures.exists(map.key)) {
       // the C chapter map: markers on its clearings; portrait shows the full height and drags sideways
-      const src = this.textures.get(MAP_KEY).getSourceImage() as HTMLImageElement;
+      const mapKey = map.key;
+      const src = this.textures.get(mapKey).getSourceImage() as HTMLImageElement;
       const sc = portrait ? (H - 56) / src.height : Math.max(W / src.width, H / src.height);
       const mapW = src.width * sc, mapH = src.height * sc;
       layer = this.add.container(0, portrait ? 56 : (H - mapH) / 2);
-      layer.add(this.add.image(0, 0, MAP_KEY).setOrigin(0).setScale(sc));
-      pts = CH1_MAP_SPOTS.map(([x, y]) => ({ x: x * sc, y: y * sc }));
+      layer.add(this.add.image(0, 0, mapKey).setOrigin(0).setScale(sc));
+      pts = map.spots.map(([x, y]) => ({ x: x * sc, y: y * sc }));
       const minX = Math.min(0, W - mapW);
       if (portrait) {
         // start on the furthest open stage
@@ -92,10 +107,10 @@ export class AdventureScene extends Phaser.Scene {
       path.strokePath();
     }
     this.chapter.stages.forEach((st, k) => {
-      const open = stageUnlocked(this.chapter, k, stars);
+      const open = !locked && stageUnlocked(this.chapter, k, stars);
       this.node(layer, pts[k].x, pts[k].y, st.id, stars[st.id] ?? 0, open, false, () => this.openStage(k));
     });
-    const bossOpen = bossUnlocked(this.chapter, stars);
+    const bossOpen = !locked && bossUnlocked(this.chapter, stars);
     this.node(layer, pts[n - 1].x, pts[n - 1].y, t("adv.boss"), stars[`${this.chapter.id}-boss`] ? 3 : 0, bossOpen, true, () => this.openBoss());
     // title bar on top of the map
     const bar = this.add.graphics();
@@ -104,6 +119,17 @@ export class AdventureScene extends Phaser.Scene {
     const done = (stars[`${this.chapter.id}-boss`] ?? 0) > 0;
     text(this, 16, 28, `${t(this.chapter.titleKey as I18nKey)}${done ? `  🏅 ${t("adv.chapterDone")}` : ""}`, 20, { origin: [0, 0.5], color: "#f5b453", bold: true });
     button(this, W - 66, 28, 112, 36, t("common.back"), () => this.scene.start("Menu"), 15);
+    // chapter switcher
+    const idx = CHAPTERS.indexOf(this.chapter);
+    const prev = CHAPTERS[idx - 1], next = CHAPTERS[idx + 1];
+    const by = H - 30;
+    if (prev) button(this, 80, by, 140, 36, t("adv.prevChapter"), () => this.scene.restart({ chapterId: prev.id }), 14);
+    if (next) button(this, W - 80, by, 140, 36, t("adv.nextChapter"), () => this.scene.restart({ chapterId: next.id }), 14);
+    if (locked) {
+      const box = this.add.graphics();
+      box.fillStyle(0x1a1423, 0.8).fillRoundedRect(W / 2 - 220, H / 2 - 34, 440, 68, 10);
+      text(this, W / 2, H / 2, `🔒 ${t("adv.chapterLocked")}`, 17, { origin: 0.5, color: "#f5b453", bold: true, wrap: 420, align: "center" });
+    }
   }
 
   private node(layer: Phaser.GameObjects.Container | null, x: number, y: number, label: string, stars: number, open: boolean, boss: boolean, onTap: () => void): void {

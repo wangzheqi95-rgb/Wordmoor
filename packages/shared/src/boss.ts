@@ -31,6 +31,11 @@ export const BOSSES: Record<string, BossSpec> = {
     id: "gatekeeper", nameKey: "boss.gatekeeper", sprite: "gatekeeper",
     hp: 140, rounds: 12, bot: { rating: 1100, accuracy: 0.55, meanMs: 4500 }, frenzySpeed: 0.75, shieldFactor: 0.6,
   },
+  // chapter 2 boss: a little tougher (more HP, better answers); C art is requested (stone golem stands in)
+  clockkeeper: {
+    id: "clockkeeper", nameKey: "boss.clockkeeper", sprite: "clockkeeper",
+    hp: 150, rounds: 12, bot: { rating: 1150, accuracy: 0.58, meanMs: 4300 }, frenzySpeed: 0.75, shieldFactor: 0.6,
+  },
 };
 
 export type BossPhase = 1 | 2 | 3;

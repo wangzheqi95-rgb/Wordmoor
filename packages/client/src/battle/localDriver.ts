@@ -22,7 +22,7 @@ export class LocalDriver implements BattleDriver {
     /** Chapter boss instead of a random monster. */
     private boss?: BossSpec,
     /** Adventure: the stage's monster, the chapter's words (entry ids) and the stage's new words (entry ids). */
-    private stage?: { spec?: StageSpec; wordIds: string[]; newIds: string[] },
+    private stage?: { spec?: StageSpec; wordIds: string[]; newIds: string[]; levels: Cefr[] },
   ) {}
 
   start(h: BattleHandlers): void {
@@ -54,7 +54,7 @@ export class LocalDriver implements BattleDriver {
       {
         learning: this.learning,
         // adventure chapters are A1; everything else plays at the player's band
-        levels: this.stage ? ["A1"] : [this.band],
+        levels: this.stage ? this.stage.levels : [this.band],
         ...(boss ? { boss } : {}),
         ...(st ? { foe: { hp: st.hp } } : {}),
         ...(this.stage ? { wordIds: this.stage.wordIds } : {}),
