@@ -585,6 +585,30 @@
       "provided": true,
       "frameWidth": 1376,
       "frameHeight": 768
+    },
+    {
+      "key": "bg_battle_station",
+      "kind": "background",
+      "file": "backgrounds/battle-station.png",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_street",
+      "kind": "background",
+      "file": "backgrounds/battle-street.png",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_chapter3_map",
+      "kind": "background",
+      "file": "backgrounds/chapter3-map.png",
+      "provided": true,
+      "frameWidth": 1376,
+      "frameHeight": 768
     }
   ],
   "sounds": {
@@ -1152,6 +1176,18 @@
       "frameHeight": 152
     },
     {
+      "id": "bridgeTurtle",
+      "file": "monstersC/bridgeTurtle.png",
+      "frameWidth": 141,
+      "frameHeight": 125
+    },
+    {
+      "id": "busSnail",
+      "file": "monstersC/busSnail.png",
+      "frameWidth": 143,
+      "frameHeight": 85
+    },
+    {
       "id": "candleGhost",
       "file": "monstersC/candleGhost.png",
       "frameWidth": 145,
@@ -1170,6 +1206,12 @@
       "frameHeight": 166
     },
     {
+      "id": "coinPurse",
+      "file": "monstersC/coinPurse.png",
+      "frameWidth": 130,
+      "frameHeight": 127
+    },
+    {
       "id": "eraserSlime",
       "file": "monstersC/eraserSlime.png",
       "frameWidth": 151,
@@ -1178,14 +1220,26 @@
     {
       "id": "gatekeeper",
       "file": "monstersC/gatekeeper.png",
-      "frameWidth": 174,
-      "frameHeight": 144
+      "frameWidth": 259,
+      "frameHeight": 216
     },
     {
       "id": "grimoire",
       "file": "monstersC/grimoire.png",
       "frameWidth": 141,
       "frameHeight": 130
+    },
+    {
+      "id": "lampSprite",
+      "file": "monstersC/lampSprite.png",
+      "frameWidth": 140,
+      "frameHeight": 152
+    },
+    {
+      "id": "mapScroll",
+      "file": "monstersC/mapScroll.png",
+      "frameWidth": 141,
+      "frameHeight": 183
     },
     {
       "id": "paperBat",
@@ -1212,10 +1266,22 @@
       "frameHeight": 129
     },
     {
+      "id": "stationmaster",
+      "file": "monstersC/stationmaster.png",
+      "frameWidth": 217,
+      "frameHeight": 204
+    },
+    {
       "id": "stoneGolem",
       "file": "monstersC/stoneGolem.png",
       "frameWidth": 151,
       "frameHeight": 138
+    },
+    {
+      "id": "ticketMoth",
+      "file": "monstersC/ticketMoth.png",
+      "frameWidth": 137,
+      "frameHeight": 102
     },
     {
       "id": "waxCrab",
