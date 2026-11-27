@@ -1,4 +1,4 @@
-import { newHouse, type Cefr, type DailyGoalsState, type GiftState, type GuestNote, type HouseState, type HouseVisits, type LearningLang, type NativeLang, type WeeklyStats } from "@lingo/shared";
+import { newHouse, type Cefr, type DailyGoalsState, type GiftState, type GuestNote, type HouseState, type HouseVisits, type LearningLang, type NativeLang, type OfflineDaily, type WeeklyStats } from "@lingo/shared";
 
 export interface DailyCounters {
   /** UTC day key YYYY-MM-DD */
@@ -55,6 +55,8 @@ export interface UserRecord {
   weekly?: WeeklyStats;
   /** Friend gifts sent / received today. */
   gifts?: GiftState;
+  /** Offline adventure battles credited to the weekly board today (anti-inflation cap). */
+  offlineDaily?: OfflineDaily;
 }
 
 export interface SocialState {

@@ -85,3 +85,42 @@ export function giftRefusal(
 export function giftsToday(g: GiftState | undefined, day: string): GiftState {
   return g && g.day === day ? g : { day, sentTo: [], received: 0 };
 }
+
+/**
+ * Offline adventure battles also count on the weekly board: the client queues one entry per finished stage or
+ * boss battle and sends them when the player is next online. The server takes them on trust within limits, so a
+ * modified client cannot inflate the board much: entries from this week only (not in the future), at most
+ * `maxCorrectPerBattle` correct each and never more than the rounds played, and a daily cap on battles and correct
+ * answers credited from offline play (counted by the UTC day the report arrives).
+ */
+export const OFFLINE_WEEKLY = {
+  maxCorrectPerBattle: 12,
+  maxBattlesPerDay: 30,
+  maxCorrectPerDay: 250,
+  /** Most entries one report may carry (older extras are dropped by the client). */
+  maxEntries: 60,
+} as const;
+
+export interface OfflineBattleEntry { at: number; correct: number; rounds: number }
+export interface OfflineDaily { day: string; battles: number; correct: number }
+
+/**
+ * Credit queued offline battles to this week's numbers. Returns the new weekly record, the new daily counter and
+ * how many battles / correct answers were accepted.
+ */
+export function creditOffline(
+  weekly: WeeklyStats | undefined, daily: OfflineDaily | undefined, entries: readonly OfflineBattleEntry[], now: number, day: string,
+): { weekly: WeeklyStats; daily: OfflineDaily; battles: number; correct: number } {
+  const d = daily && daily.day === day ? { ...daily } : { day, battles: 0, correct: 0 };
+  const week = weekKey(now);
+  let battles = 0, correct = 0;
+  for (const e of entries.slice(0, OFFLINE_WEEKLY.maxEntries)) {
+    if (!e || typeof e.at !== "number" || typeof e.correct !== "number" || typeof e.rounds !== "number") continue;
+    if (!Number.isFinite(e.at) || e.at > now + 60_000 || weekKey(e.at) !== week) continue;
+    if (d.battles >= OFFLINE_WEEKLY.maxBattlesPerDay) break;
+    const rounds = Math.max(0, Math.min(OFFLINE_WEEKLY.maxCorrectPerBattle, Math.floor(e.rounds)));
+    const c = Math.max(0, Math.min(rounds, Math.floor(e.correct), OFFLINE_WEEKLY.maxCorrectPerDay - d.correct));
+    d.battles++; d.correct += c; battles++; correct += c;
+  }
+  return { weekly: bumpWeekly(weekly, now, { battles, correct }), daily: d, battles, correct };
+}

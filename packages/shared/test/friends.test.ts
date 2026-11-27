@@ -38,3 +38,25 @@ describe("friends: weekly board and gifts", () => {
     expect(giftsToday({ day: "2026-11-27", sentTo: ["x"], received: 3 }, day)).toEqual({ day, sentTo: [], received: 0 });
   });
 });
+
+import { creditOffline, OFFLINE_WEEKLY } from "../src/index.js";
+describe("offline adventure battles on the weekly board", () => {
+  const now = Date.UTC(2026, 10, 28, 12), day = "2026-11-28";
+  it("credits this week's battles, capped per battle", () => {
+    const r = creditOffline(undefined, undefined, [{ at: now - 3600e3, correct: 8, rounds: 10 }, { at: now - 7200e3, correct: 99, rounds: 99 }], now, day);
+    expect(r.battles).toBe(2);
+    expect(r.correct).toBe(8 + OFFLINE_WEEKLY.maxCorrectPerBattle);
+    expect(r.weekly).toMatchObject({ correct: 20, battles: 2 });
+  });
+  it("ignores last week, the future and junk; respects the daily caps", () => {
+    const r = creditOffline(undefined, undefined, [
+      { at: now - 8 * 86400e3, correct: 5, rounds: 10 }, { at: now + 86400e3, correct: 5, rounds: 10 }, { at: NaN, correct: 5, rounds: 10 },
+      { at: now, correct: 5, rounds: 3 },
+    ] as never, now, day);
+    expect(r).toMatchObject({ battles: 1, correct: 3 });
+    const full = creditOffline(undefined, { day, battles: OFFLINE_WEEKLY.maxBattlesPerDay, correct: 0 }, [{ at: now, correct: 5, rounds: 10 }], now, day);
+    expect(full.battles).toBe(0);
+    const near = creditOffline(undefined, { day, battles: 0, correct: OFFLINE_WEEKLY.maxCorrectPerDay - 2 }, [{ at: now, correct: 9, rounds: 10 }], now, day);
+    expect(near.correct).toBe(2);
+  });
+});

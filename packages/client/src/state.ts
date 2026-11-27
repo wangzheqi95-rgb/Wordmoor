@@ -1,5 +1,5 @@
 import {
-  detectNativeLang, isAgeGroup, isCefr, isLearningLang, isNativeLang, RAMPS, type AgeGroup, type AvatarConfig, type Cefr, type ColorChannel, type LearningLang, type NativeLang, type ReviewItem,
+  detectNativeLang, isAgeGroup, isCefr, isLearningLang, isNativeLang, RAMPS, type AgeGroup, type AvatarConfig, type Cefr, type ColorChannel, type LearningLang, type NativeLang, type OfflineBattleEntry, type ReviewItem,
 } from "@lingo/shared";
 
 /** Locally persisted player state (settings + offline progress). */
@@ -20,6 +20,8 @@ export interface LocalState {
   ageSetAt?: number;
   /** Adventure progress: best stars per stage id per learning language (kept on this device for now). */
   adventure?: Partial<Record<LearningLang, Record<string, number>>>;
+  /** Offline adventure battles not yet sent to the friends' weekly board (sent when next online). */
+  pendingWeekly?: OfflineBattleEntry[];
 }
 
 export interface ClientSettings {
@@ -62,6 +64,7 @@ function load(): LocalState {
     for (const [k, v] of Object.entries(s.bands)) if (!isCefr(v)) delete s.bands[k as LearningLang];
     if (!validAvatar(s.avatar)) s.avatar = null;
     if (s.ageGroup !== undefined && !isAgeGroup(s.ageGroup)) delete s.ageGroup;
+    if (s.pendingWeekly !== undefined && !Array.isArray(s.pendingWeekly)) delete s.pendingWeekly;
     return s;
   } catch {
     return defaults();

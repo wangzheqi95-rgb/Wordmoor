@@ -3,7 +3,7 @@ import { music } from "../music";
 import { DAILY_GOALS, FRIEND_GIFT, dueCount, learningLangKey, type DailyGoalsState, type ProfileResponse } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { t } from "../i18n";
-import { fetchProfile, friendsApi, goalsApi, isChildOffline } from "../net/api";
+import { fetchProfile, flushOfflineBattles, friendsApi, goalsApi, isChildOffline } from "../net/api";
 import { sound } from "../sound";
 import { reviewList, save, state } from "../state";
 import { button, panel, text, type Button } from "../ui";
@@ -72,6 +72,7 @@ export class MenuScene extends Phaser.Scene {
       if (child && (i === 0 || needsServer.has(label))) b.setEnabled(false);
     });
 
+    void flushOfflineBattles(); // offline adventure battles queued for the friends' weekly board
     void fetchProfile().then((p: ProfileResponse | null) => {
       if (!p || !this.scene.isActive()) return;
       // The server's band is authoritative (e.g. a placement retake within 7 days is not accepted).
@@ -132,6 +133,7 @@ export class MenuScene extends Phaser.Scene {
   /** Friends' weekly board (correct answers this week) with a daily gift button (design doc §16). */
   private async openFriends(): Promise<void> {
     this.overlay?.destroy();
+    await flushOfflineBattles();
     const W = this.scale.width, H = this.scale.height;
     const pw = Math.min(560, W - 32), ph = Math.min(460, H - 40), px = (W - pw) / 2, py = (H - ph) / 2;
     const items: Phaser.GameObjects.GameObject[] = [];

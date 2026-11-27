@@ -4,7 +4,7 @@ import { stageStars, recordCorrect, recordMiss, type BattleEndMsg, type PlayerCa
 import { t } from "../i18n";
 import { sound } from "../sound";
 import { speak } from "../speech";
-import { adventureApi, goalsApi, isChildOffline } from "../net/api";
+import { adventureApi, flushOfflineBattles, goalsApi, isChildOffline, queueOfflineBattle } from "../net/api";
 import { findStage, recordStars } from "../adventure";
 import { reviewList, save, state } from "../state";
 import { button, panel, text } from "../ui";
@@ -37,6 +37,8 @@ export class ResultScene extends Phaser.Scene {
     text(this, W / 2, 44, title, 40, { origin: 0.5, color, bold: true });
     let y = 92;
     if (end.reason === "forfeit" && end.result === "win") { text(this, W / 2, y, t("result.forfeit"), 18, { origin: 0.5 }); y += 30; }
+    // offline adventure battles count on the friends' weekly board (sent now if online, else next time)
+    if (adventure && end.stats) { queueOfflineBattle(end.stats.correct, end.stats.rounds); void flushOfflineBattles(); }
     if (data.stageId && end.stats) {
       // adventure stars: win / 80%+ right / no timeouts (kept per stage, best result)
       const stars = stageStars(end.result === "win", end.stats);

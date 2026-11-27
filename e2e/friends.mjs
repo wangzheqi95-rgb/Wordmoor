@@ -30,7 +30,7 @@ try {
 
   const ctx = await browser.newContext({ locale: "zh-TW", viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });
   await ctx.addInitScript((account) => {
-    localStorage.setItem("wordmoor.state.v1", JSON.stringify({ native: "zh-Hant", learning: "en", bands: { en: "A1" }, review: {}, account, ageGroup: "adult" }));
+    localStorage.setItem("wordmoor.state.v1", JSON.stringify({ native: "zh-Hant", learning: "en", bands: { en: "A1" }, review: {}, account, ageGroup: "adult", pendingWeekly: [{ at: Date.now() - 60000, correct: 6, rounds: 10 }] }));
   }, { userId: me.userId, token: me.token, name: "小黑測試" });
   const page = await ctx.newPage();
   const errors = [];
@@ -44,6 +44,8 @@ try {
   const order = ["Mika", "小黑測試（你）", "Leo"].map((n) => texts.indexOf(n));
   assert(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), `board ranks by correct answers (${order})`);
   assert(texts.includes("答對 31 · 5 場"), "shows this week's numbers");
+  assert(texts.includes("答對 29 · 5 場"), "an offline adventure battle queued on the device was added (23+6 correct, 4+1 battles)");
+  assert((await page.evaluate(() => JSON.parse(localStorage.getItem("wordmoor.state.v1")).pendingWeekly?.length ?? 0)) === 0, "queue cleared after sending");
   await page.screenshot({ path: `${outDir}/friends-weekly.png` });
   await page.evaluate((id) => window.__game.scene.getScene("Menu").sendGift(id), f1.userId);
   await page.waitForTimeout(800);

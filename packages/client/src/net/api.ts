@@ -1,4 +1,4 @@
-import { DAILY_GOALS, type DailyGoalsState, type GuestResponse, type LearningLang, type NativeLang, type ProfileResponse, type Cefr } from "@lingo/shared";
+import { DAILY_GOALS, OFFLINE_WEEKLY, type DailyGoalsState, type GuestResponse, type LearningLang, type NativeLang, type ProfileResponse, type Cefr } from "@lingo/shared";
 import { save, state } from "../state";
 import { serverHttpUrl } from "./config";
 
@@ -155,3 +155,24 @@ export const friendsApi = {
   },
   gift: (to: string) => post<{ ok?: boolean; coins?: number }>("/api/friends/gift", { to }),
 };
+
+/** Queue a finished offline adventure battle for the friends' weekly board (kept on the device until sent). */
+export function queueOfflineBattle(correct: number, rounds: number): void {
+  state.pendingWeekly = [...(state.pendingWeekly ?? []), { at: Date.now(), correct, rounds }].slice(-OFFLINE_WEEKLY.maxEntries);
+  save();
+}
+
+/** Send queued offline battles when signed in; the queue is cleared once the server has them. */
+let flushing: Promise<void> | null = null;
+export function flushOfflineBattles(): Promise<void> {
+  // one send at a time (the menu and the friends board may both ask), so nothing is counted twice
+  flushing ??= (async () => {
+    const q = state.pendingWeekly ?? [];
+    if (!state.account || isChildOffline() || q.length === 0) return;
+    const r = await post<{ battles?: number }>("/api/friends/offline", { entries: q });
+    if (r.error) return;
+    state.pendingWeekly = (state.pendingWeekly ?? []).filter((e) => !q.includes(e));
+    save();
+  })().finally(() => { flushing = null; });
+  return flushing;
+}

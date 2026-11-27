@@ -64,3 +64,19 @@ describe("friends API", () => {
     expect((await fetch(`${base}/api/friends/weekly`)).status).toBe(401);
   });
 });
+
+describe("offline adventure report", () => {
+  it("adds this week's offline battles to the board, within limits", async () => {
+    const g = await guest();
+    const send = async (entries: unknown) => {
+      const r = await fetch(`${base}/api/friends/offline`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${g.token}` }, body: JSON.stringify({ entries }) });
+      return { status: r.status, body: (await r.json()) as { battles?: number; correct?: number } };
+    };
+    const now = Date.now();
+    expect((await send("x")).status).toBe(400);
+    const r = await send([{ at: now - 1000, correct: 7, rounds: 10 }, { at: now - 9 * 86400000, correct: 7, rounds: 10 }, { at: now, correct: 50, rounds: 50 }]);
+    expect(r.body).toEqual({ battles: 2, correct: 7 + 12 });
+    const me = (await board(g.token)).rows.find((x) => x.me)!;
+    expect(me).toMatchObject({ correct: 19, battles: 2 });
+  });
+});

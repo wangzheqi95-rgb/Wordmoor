@@ -1,7 +1,7 @@
 import type express from "express";
 import type { Request } from "express";
 import {
-  FRIEND_GIFT, giftRefusal, giftsToday, rankWeekly, utcDayKey, weekKey, weeklyNow, type FriendWeeklyResponse, type FriendWeeklyRow,
+  creditOffline, FRIEND_GIFT, giftRefusal, giftsToday, rankWeekly, utcDayKey, weekKey, weeklyNow, type FriendWeeklyResponse, type FriendWeeklyRow,
 } from "@lingo/shared";
 import type { AppContext } from "./context.js";
 import { withUserLock } from "./locks.js";
@@ -28,6 +28,24 @@ export function mountFriendRoutes(app: express.Express, c: AppContext, auth: Aut
     });
     const body: FriendWeeklyResponse = { week: weekKey(now), rows: rankWeekly(rows), giftsLeft, ...(blocked ? { giftBlocked: "new-account" as const } : {}) };
     res.json(body);
+  });
+
+  // offline adventure battles queued on the device, sent when the player is next online (limits: shared/friends.ts)
+  app.post("/api/friends/offline", async (req, res) => {
+    const me = await auth(req);
+    if (!me) { res.status(401).json({ error: "unauthorized" }); return; }
+    const entries = req.body?.entries;
+    if (!Array.isArray(entries)) { res.status(400).json({ error: "bad-request" }); return; }
+    const out = await withUserLock(me.id, async () => {
+      const u = (await c.repo.getUser(me.id))!;
+      const now = Date.now();
+      const r = creditOffline(u.weekly, u.offlineDaily, entries, now, utcDayKey(now));
+      u.weekly = r.weekly;
+      u.offlineDaily = r.daily;
+      await c.repo.saveUser(u);
+      return { battles: r.battles, correct: r.correct };
+    });
+    res.json(out);
   });
 
   app.post("/api/friends/gift", async (req, res) => {
