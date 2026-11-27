@@ -82,9 +82,11 @@ export class AvatarScene extends Phaser.Scene {
       this.values.push(text(this, vx, y + (rowH - 6) / 2, "", 14, { origin: 0.5, color: "#f5b453" }));
     });
 
-    const by = H - 34;
-    button(this, W / 2 - 110, by, 190, 46, t("avatar.random"), () => { this.cfg = randomAvatar(); this.changed(); }, 18);
-    button(this, W / 2 + 110, by, 190, 46, t("avatar.done"), () => this.done(), 18);
+    const by = H - 34, bw = Math.min(190, (W - 48) / 3);
+    button(this, W / 2 - bw - 12, by, bw, 46, t("avatar.random"), () => { this.cfg = randomAvatar(); this.changed(); }, 17);
+    // v3.6: in a hurry? keep the default look now, change it later from "My look"
+    if (!this.fromMenu) button(this, W / 2, by, bw, 46, t("avatar.useDefault"), () => { this.cfg = defaultAvatar(); this.done(); }, 15);
+    button(this, W / 2 + bw + 12, by, bw, 46, t("avatar.done"), () => this.done(), 17);
     this.refresh();
   }
 

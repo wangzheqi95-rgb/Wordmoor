@@ -1,5 +1,5 @@
 /**
- * Placement quiz: ~10 adaptive questions that set a new player's starting CEFR
+ * Placement quiz: 8 adaptive questions (design doc v3.6: at most 8, and skippable) that set a new player's starting CEFR
  * band for a learning language. Staircase: correct -> one level up, wrong ->
  * one level down. The band is the lowest level among the last few questions
  * that the player answered correctly at, so a lucky guess doesn't over-place.
@@ -7,7 +7,7 @@
 import { cefrIndex } from "./cefr.js";
 import { CEFR_LEVELS, type Cefr } from "./types.js";
 
-export const PLACEMENT_QUESTIONS = 10;
+export const PLACEMENT_QUESTIONS = 8;
 
 export interface PlacementState {
   levelIdx: number;

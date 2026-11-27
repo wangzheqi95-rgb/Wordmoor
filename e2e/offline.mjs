@@ -40,9 +40,9 @@ try {
   assert(look && look.hair && look.colors, "look saved");
   await clickText(page, "開始");
   texts = await sceneTexts(page);
-  assert(texts.some((t) => t.startsWith("第 1/10 題")), "placement question 1 shown");
+  assert(texts.some((t) => t.startsWith("第 1/8 題")), "placement question 1 shown");
   // answer all placement questions with option 0
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 8; i++) {
     await page.evaluate(() => {
       const s = window.__game.scene.getScene("Placement");
       s.choose(0, s.children.list.length ? [0, 1, 2, 3].map(() => ({ setTint() {} })) : []);

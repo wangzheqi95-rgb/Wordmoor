@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { nextStep } from "../flow";
 import {
   buildQuestion, cefrIndex, createRng, pickPrompt, placementAnswer, placementDone, placementLevel, placementResult,
   PLACEMENT_QUESTIONS, startPlacement, toPlayerQuestion, CEFR_LEVELS, type Cefr, type PlacementState, type Question,
@@ -83,6 +84,6 @@ export class PlacementScene extends Phaser.Scene {
     this.children.removeAll(true);
     const W = this.scale.width, H = this.scale.height;
     text(this, W / 2, H * 0.4, t("placement.result", { level: band }), 28, { origin: 0.5, color: "#c9e07a", bold: true });
-    this.time.delayedCall(1400, () => this.scene.start("Menu"));
+    this.time.delayedCall(1400, () => nextStep(this));
   }
 }
