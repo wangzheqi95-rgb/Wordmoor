@@ -3,7 +3,7 @@ import { music } from "../music";
 import { DAILY_GOALS, FRIEND_GIFT, dueCount, learningLangKey, type DailyGoalsState, type ProfileResponse } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { t } from "../i18n";
-import { fetchProfile, flushOfflineBattles, friendsApi, goalsApi, isChildOffline } from "../net/api";
+import { ensureAccount, fetchProfile, flushOfflineBattles, friendsApi, goalsApi, isChildOffline } from "../net/api";
 import { sound } from "../sound";
 import { reviewList, save, state } from "../state";
 import { button, panel, text, type Button } from "../ui";
@@ -72,8 +72,11 @@ export class MenuScene extends Phaser.Scene {
       if (child && (i === 0 || needsServer.has(label))) b.setEnabled(false);
     });
 
-    void flushOfflineBattles(); // offline adventure battles queued for the friends' weekly board
-    void fetchProfile().then((p: ProfileResponse | null) => {
+    // a new player gets a guest account as soon as the menu opens (not only on the first online feature), so goals,
+    // coins and the friends' board work from the start; under-13s stay offline (ensureAccount refuses), offline is fine
+    const online = state.account || child ? Promise.resolve() : ensureAccount(state.native).then(() => undefined, () => undefined);
+    void online.then(() => flushOfflineBattles()); // offline adventure battles queued for the friends' weekly board
+    void online.then(() => fetchProfile()).then((p: ProfileResponse | null) => {
       if (!p || !this.scene.isActive()) return;
       // The server's band is authoritative (e.g. a placement retake within 7 days is not accepted).
       const serverBand = p.bands[lang];
