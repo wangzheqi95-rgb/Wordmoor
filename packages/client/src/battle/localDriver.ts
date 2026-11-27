@@ -1,5 +1,5 @@
 import {
-  BattleSession, botProfileFor, createRng, MSG, reviewWeights, type BattleEndMsg, type BossSpec, type Cefr, type LearningLang,
+  BattleSession, botProfileFor, createRng, MSG, NEW_WORD_WEIGHT, reviewWeights, type BattleEndMsg, type BossSpec, type Cefr, type LearningLang, type StageSpec,
   type NativeLang, type WordEntry, type Card } from "@lingo/shared";
 import { MONSTERS } from "../art/sprites";
 import { t } from "../i18n";
@@ -21,14 +21,19 @@ export class LocalDriver implements BattleDriver {
     private focusReview = false,
     /** Chapter boss instead of a random monster. */
     private boss?: BossSpec,
+    /** Adventure: the stage's monster, the chapter's words (entry ids) and the stage's new words (entry ids). */
+    private stage?: { spec?: StageSpec; wordIds: string[]; newIds: string[] },
   ) {}
 
   start(h: BattleHandlers): void {
     const rng = createRng((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
     const boss = this.boss;
-    const monster = boss ? { nameKey: boss.nameKey, sprite: boss.sprite } : MONSTERS[Math.floor(rng() * MONSTERS.length)];
+    const st = this.stage?.spec;
+    const monster = boss ? { nameKey: boss.nameKey, sprite: boss.sprite }
+      : st ? { nameKey: `monster.${st.monster}`, sprite: st.monster }
+      : MONSTERS[Math.floor(rng() * MONSTERS.length)];
     const rating = BAND_RATING[this.band];
-    const bot = boss ? boss.bot : botProfileFor(rating);
+    const bot = boss ? boss.bot : st ? st.bot : botProfileFor(rating);
     const timers = new Map<unknown, ReturnType<typeof setTimeout>>();
     let id = 0;
     const session = new BattleSession(
@@ -48,8 +53,11 @@ export class LocalDriver implements BattleDriver {
       },
       {
         learning: this.learning,
-        levels: [this.band],
+        // adventure chapters are A1; everything else plays at the player's band
+        levels: this.stage ? ["A1"] : [this.band],
         ...(boss ? { boss } : {}),
+        ...(st ? { foe: { hp: st.hp } } : {}),
+        ...(this.stage ? { wordIds: this.stage.wordIds } : {}),
         participants: [
           { native: this.native, card: { name: t("hero.you"), rating, isBot: false, sprite: "hero" }, reviewWeights: this.weights() },
           { native: this.native, card: { name: monster.nameKey, rating: bot.rating, isBot: true, sprite: monster.sprite }, bot },
@@ -77,6 +85,8 @@ export class LocalDriver implements BattleDriver {
     // review drill: review-list words first while any are left (the bank is large now, so a mild boost
     // would still mostly pick other words)
     if (this.focusReview) for (const [k, v] of w) w.set(k, v * 1e6);
+    // adventure: this stage's new words come up more often
+    for (const id of this.stage?.newIds ?? []) w.set(id, Math.max(w.get(id) ?? 1, NEW_WORD_WEIGHT));
     return w;
   }
 

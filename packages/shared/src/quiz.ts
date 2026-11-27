@@ -109,6 +109,8 @@ export interface PromptPickOptions {
   weights?: ReadonlyMap<string, number>;
   /** Only entries passing this (e.g. words with a usable example for a fill question). Ignored if nothing passes. */
   filter?: (e: WordEntry) => boolean;
+  /** Ask only these entry ids (an adventure chapter's words) while any are left; then any word at the levels. */
+  only?: ReadonlySet<string>;
 }
 
 export function pickPrompt(
@@ -118,7 +120,8 @@ export function pickPrompt(
   rng: Rng,
   opts: PromptPickOptions,
 ): WordEntry {
-  const base = bank.filter((e) => e.lang === lang && hasTranslations(e, natives) && !opts.exclude?.has(e.id));
+  let base = bank.filter((e) => e.lang === lang && hasTranslations(e, natives) && !opts.exclude?.has(e.id));
+  if (opts.only) { const only = opts.only; const inSet = base.filter((e) => only.has(e.id)); if (inSet.length) base = inSet; }
   const filtered = opts.filter ? base.filter(opts.filter) : base;
   const allowedLevels = new Set(opts.levels);
   // a filter that leaves nothing at the match's levels is dropped (the caller falls back to a plain question)

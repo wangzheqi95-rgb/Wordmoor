@@ -58,6 +58,8 @@ export interface MissedWord {
 export interface BattleStats {
   rounds: number;
   correct: number;
+  /** Rounds that ran out of time (adventure stars). */
+  timeouts?: number;
   /** Average time of correct answers (ms), or null if none. */
   avgCorrectMs: number | null;
   fastestMs: number | null;

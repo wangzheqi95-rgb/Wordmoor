@@ -28,3 +28,4 @@ export * from "./daily.js";
 export * from "./boss.js";
 export * from "./guestbook.js";
 export * from "./age.js";
+export * from "./adventure.js";

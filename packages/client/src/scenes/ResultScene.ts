@@ -1,17 +1,19 @@
 import Phaser from "phaser";
 import { music } from "../music";
-import { recordCorrect, recordMiss, type BattleEndMsg, type PlayerCard } from "@lingo/shared";
+import { stageStars, recordCorrect, recordMiss, type BattleEndMsg, type PlayerCard } from "@lingo/shared";
 import { t } from "../i18n";
 import { speak } from "../speech";
 import { goalsApi } from "../net/api";
+import { recordStars } from "../adventure";
 import { reviewList, save, state } from "../state";
 import { button, panel, text } from "../ui";
 
 export class ResultScene extends Phaser.Scene {
   constructor() { super("Result"); }
 
-  create(data: { end: BattleEndMsg; mode: "ai" | "online" | "friendly" | "boss"; opponent: PlayerCard | null }): void {
+  create(data: { end: BattleEndMsg; mode: "ai" | "online" | "friendly" | "boss" | "stage"; opponent: PlayerCard | null; stageId?: string | null; chapterId?: string | null }): void {
     const { end, mode } = data;
+    const adventure = !!(data.stageId || data.chapterId);
     music.play(end.result === "loss" ? "defeat" : "victory");
     const W = this.scale.width, H = this.scale.height;
     const lang = state.learning!;
@@ -34,7 +36,16 @@ export class ResultScene extends Phaser.Scene {
     text(this, W / 2, 44, title, 40, { origin: 0.5, color, bold: true });
     let y = 92;
     if (end.reason === "forfeit" && end.result === "win") { text(this, W / 2, y, t("result.forfeit"), 18, { origin: 0.5 }); y += 30; }
-    if (end.practice) {
+    if (data.stageId && end.stats) {
+      // adventure stars: win / 80%+ right / no timeouts (kept per stage, best result)
+      const stars = stageStars(end.result === "win", end.stats);
+      recordStars(lang, data.stageId, stars);
+      text(this, W / 2, y, `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`, 30, { origin: 0.5, color: "#f5b453" }); y += 34;
+      text(this, W / 2, y, t("adv.starRules"), 13, { origin: 0.5, color: "#a99bb5" }); y += 24;
+    } else if (data.chapterId && end.result === "win") {
+      recordStars(lang, `${data.chapterId}-boss`, 3);
+      text(this, W / 2, y, t("adv.bossCleared"), 18, { origin: 0.5, color: "#f5b453" }); y += 30;
+    } else if (end.practice) {
       text(this, W / 2, y, t("result.practice"), 16, { origin: 0.5, color: "#a99bb5" }); y += 30;
     } else {
       if (end.coins) {
@@ -73,7 +84,8 @@ export class ResultScene extends Phaser.Scene {
     }
     const by = H - 50;
     if (mode === "friendly") button(this, W / 2 - 130, by, 230, 50, t("menu.town"), () => this.scene.start("Town"), 20);
-    else button(this, W / 2 - 130, by, 230, 50, t("result.again"), () => this.scene.start("Battle", { mode }), 20);
-    button(this, W / 2 + 130, by, 230, 50, t("result.menu"), () => this.scene.start("Menu"), 20);
+    else button(this, W / 2 - 130, by, 230, 50, t("result.again"), () => this.scene.start("Battle", { mode, stageId: data.stageId ?? undefined, chapterId: data.chapterId ?? undefined }), 20);
+    if (adventure) button(this, W / 2 + 130, by, 230, 50, t("adv.map"), () => this.scene.start("Adventure"), 20);
+    else button(this, W / 2 + 130, by, 230, 50, t("result.menu"), () => this.scene.start("Menu"), 20);
   }
 }

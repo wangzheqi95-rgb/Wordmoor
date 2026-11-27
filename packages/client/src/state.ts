@@ -18,6 +18,8 @@ export interface LocalState {
   ageGroup?: AgeGroup;
   /** When it was answered (it cannot be re-answered on this device within a day). */
   ageSetAt?: number;
+  /** Adventure progress: best stars per stage id per learning language (kept on this device for now). */
+  adventure?: Partial<Record<LearningLang, Record<string, number>>>;
 }
 
 export interface ClientSettings {

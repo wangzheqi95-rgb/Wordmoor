@@ -2,9 +2,10 @@ import Phaser from "phaser";
 import { music } from "../music";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
-import { BLANK, BOSSES, CARDS, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
+import { BLANK, BOSSES, CARDS, type LearningLang, type StageSpec, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { BANK } from "../bank";
+import { chapterById, chapterWords, findStage } from "../adventure";
 import type { BattleDriver, DriverStatus } from "../battle/driver";
 import { LocalDriver } from "../battle/localDriver";
 import { t } from "../i18n";
@@ -74,7 +75,10 @@ class HpBar {
 
 export class BattleScene extends Phaser.Scene {
   private driver: BattleDriver | null = null;
-  private mode: "ai" | "online" | "friendly" | "boss" = "ai";
+  private mode: "ai" | "online" | "friendly" | "boss" | "stage" = "ai";
+  /** Adventure: the stage being played, or the chapter whose boss this is. */
+  private stageId: string | null = null;
+  private chapterId: string | null = null;
   private reservation: unknown = null;
   private focusReview = false;
   private L!: Layout;
@@ -110,7 +114,9 @@ export class BattleScene extends Phaser.Scene {
 
   constructor() { super("Battle"); }
 
-  init(data: { mode?: "ai" | "online" | "friendly" | "boss"; reservation?: unknown; focusReview?: boolean }): void {
+  init(data: { mode?: "ai" | "online" | "friendly" | "boss" | "stage"; reservation?: unknown; focusReview?: boolean; stageId?: string; chapterId?: string }): void {
+    this.stageId = data.stageId ?? null;
+    this.chapterId = data.chapterId ?? null;
     this.mode = data.mode ?? "ai";
     this.focusReview = !!data.focusReview;
     this.reservation = data.reservation ?? null;
@@ -140,8 +146,8 @@ export class BattleScene extends Phaser.Scene {
 
     const lang = state.learning!;
     const band = state.bands[lang] ?? "A1";
-    this.driver = this.mode === "ai" || this.mode === "boss"
-      ? new LocalDriver(BANK, lang, state.native, band, this.focusReview, this.mode === "boss" ? BOSSES.gatekeeper : undefined)
+    this.driver = this.mode === "ai" || this.mode === "boss" || this.mode === "stage"
+      ? new LocalDriver(BANK, lang, state.native, band, this.focusReview, this.mode === "boss" ? BOSSES.gatekeeper : undefined, this.adventureWords(lang))
       : new OnlineDriver(lang, state.native, band, this.mode === "friendly" ? this.reservation : undefined);
     this.driver.start({
       status: (s) => this.onStatus(s),
@@ -152,6 +158,19 @@ export class BattleScene extends Phaser.Scene {
       opponentStatus: (m) => this.say(t(m.connected ? "battle.oppBack" : "battle.oppLeft"), UI.textDim),
       cardUsed: (m) => this.onCardUsed(m),
     });
+  }
+
+  /** Adventure: the stage's monster and words, or (chapter boss) the chapter's words. */
+  private adventureWords(lang: LearningLang): { spec?: StageSpec; wordIds: string[]; newIds: string[] } | undefined {
+    const found = this.stageId ? findStage(this.stageId) : null;
+    const chapter = found?.chapter ?? (this.chapterId ? chapterById(this.chapterId) : undefined);
+    if (!chapter) return undefined;
+    const words = chapterWords(chapter, lang);
+    return {
+      ...(found ? { spec: found.stage } : {}),
+      wordIds: words.map((e) => e.id),
+      newIds: (found?.stage.newWords ?? []).map((i) => words[i]?.id).filter((x): x is string => !!x),
+    };
   }
 
   private layout(): Layout {
@@ -335,7 +354,7 @@ export class BattleScene extends Phaser.Scene {
     // Human opponents share the hero art: mirror it so they face the player.
     this.oppSprite.setFlipX(!m.opponent.isBot);
     this.oppName.setText(`${this.displayName(m.opponent)}${m.opponent.isBot ? "" : `  · ${m.opponent.rating}`}`);
-    this.youName.setText(`${m.you.name}${this.mode !== "ai" && this.mode !== "boss" ? ` · ${m.you.rating}` : ""}`);
+    this.youName.setText(`${m.you.name}${this.mode === "online" || this.mode === "friendly" ? ` · ${m.you.rating}` : ""}`);
     this.oppHp?.destroy();
     this.youHp?.destroy();
     this.oppHp = new HpBar(this, this.L.oppInfo[0] + 12, this.L.oppInfo[1] + 36, this.L.infoW - 118, m.opponentMaxHp ?? m.maxHp);
@@ -539,7 +558,7 @@ export class BattleScene extends Phaser.Scene {
     else if (m.result === "loss") this.buddy?.play("lose", "doze");
     if (loser) this.tweens.add({ targets: loser, alpha: 0, y: loser.y + 20, duration: 600 });
     this.time.delayedCall(1700, () =>
-      this.scene.start("Result", { end: m, mode: this.mode, opponent: this.match?.opponent ?? null }),
+      this.scene.start("Result", { end: m, mode: this.mode, opponent: this.match?.opponent ?? null, stageId: this.stageId, chapterId: this.chapterId }),
     );
   }
 }
