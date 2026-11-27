@@ -718,5 +718,17 @@
       "file": "avatar2x/top/tunic.png",
       "provided": true
     }
+  ],
+  "scenes": [
+    {
+      "name": "demo",
+      "file": "scenes/demo.png",
+      "fg": "scenes/demo.fg.png",
+      "walk": "scenes/demo.walk.json",
+      "width": 1376,
+      "height": 768,
+      "cols": 43,
+      "rows": 24
+    }
   ]
 }

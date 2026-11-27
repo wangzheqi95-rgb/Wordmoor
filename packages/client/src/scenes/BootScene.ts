@@ -25,7 +25,7 @@ export class BootScene extends Phaser.Scene {
         }
       | undefined;
     // Double-resolution art (obj2x_, furn2x_, avatar 48x64) is only for the dev comparison page.
-    const artSample = new URLSearchParams(location.search).get("scene") === "artsample";
+    const artSample = ["artsample", "backdrop"].includes(new URLSearchParams(location.search).get("scene") ?? "");
     this.entries = (manifest?.entries ?? []).filter((e) => artSample || !/^(obj|furn)2x_/.test(e.key));
     if (artSample) for (const p of manifest?.avatarParts2x ?? []) if (p.provided) this.load.image(`av2_${p.layer}_${p.id}`, `assets/${p.file}`);
     sound.register(manifest?.sounds);
@@ -46,6 +46,7 @@ export class BootScene extends Phaser.Scene {
       document.title = t("app.title");
       // Dev-only art sample page.
       if (new URLSearchParams(location.search).get("scene") === "artsample") { this.scene.start("ArtSample"); return; }
+      if (new URLSearchParams(location.search).get("scene") === "backdrop") { this.scene.start("Backdrop"); return; }
       if (!state.learning) this.scene.start("Language");
       else if (!state.bands[state.learning]) this.scene.start("Placement");
       else this.scene.start("Menu");

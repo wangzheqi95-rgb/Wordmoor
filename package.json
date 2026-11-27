@@ -31,7 +31,8 @@
     "dev:client": "npm run dev -w @lingo/client",
     "art:import": "tsx packages/tools/src/importStyleA.ts",
     "art:avatar": "tsx packages/tools/src/importAvatar.ts",
-    "art:objects": "tsx packages/tools/src/importObjects.ts --compare docs/screenshots/res-compare-objects.png"
+    "art:objects": "tsx packages/tools/src/importObjects.ts --compare docs/screenshots/res-compare-objects.png",
+    "art:scenes": "tsx packages/tools/src/importScenes.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

@@ -8,8 +8,9 @@ import { fileURLToPath } from "node:url";
 const DIR = fileURLToPath(new URL("../art-source/", import.meta.url));
 const ORIGIN = "https://gemini.google.com";
 const MAX = 20 * 1024 * 1024;
-// Optional single "avatar/" subfolder; no other path parts allowed.
-const okName = (n) => typeof n === "string" && /^(avatar\/)?[A-Za-z0-9_-][A-Za-z0-9._-]*\.png$/.test(n) && !n.includes("..");
+// Optional single "avatar/" or "scenes/" subfolder; no other path parts allowed.
+const SUBDIRS = ["avatar/", "scenes/"];
+const okName = (n) => typeof n === "string" && /^((avatar|scenes)\/)?[A-Za-z0-9_-][A-Za-z0-9._-]*\.png$/.test(n) && !n.includes("..");
 const received = [];
 
 function cors(res) {
@@ -42,7 +43,7 @@ function save(res, name, buf) {
   if (buf.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") return reply(res, 415, { error: "not-a-png" });
   const path = DIR + name;
   if (existsSync(path)) return reply(res, 409, { error: "exists" });
-  if (name.startsWith("avatar/")) mkdirSync(DIR + "avatar", { recursive: true });
+  for (const sub of SUBDIRS) if (name.startsWith(sub)) mkdirSync(DIR + sub, { recursive: true });
   writeFileSync(path, buf, { flag: "wx" });
   received.push({ name, bytes: buf.length });
   console.log(`saved ${name} (${buf.length} bytes)`);
@@ -83,7 +84,7 @@ createServer(async (req, res) => {
     if (req.method === "OPTIONS") { cors(res); res.writeHead(204); res.end(); return; }
     if (req.method === "GET" && url.pathname === "/status") {
       const list = (sub) => (existsSync(DIR + sub) ? readdirSync(DIR + sub) : []).filter((f) => f.endsWith(".png")).map((f) => ({ name: sub + f, bytes: statSync(DIR + sub + f).size }));
-      const files = [...list(""), ...list("avatar/")];
+      const files = [...list(""), ...SUBDIRS.flatMap((s) => list(s))];
       return reply(res, 200, { received, files });
     }
     if (req.method === "GET" && url.pathname === "/recv") {
