@@ -32,12 +32,16 @@ function cellIndex(layer: AvatarLayer, pose: FramePose, part: "upper" | "legs" =
 }
 
 export class AvatarRenderer {
-  /** res 2 = the 48x64 comparison set (dev art sample only): Gemini's own faces, no face/accessory layers. */
-  constructor(private scene: Phaser.Scene, readonly res: 1 | 2 = 1) {}
+  /**
+   * res 1 = 24x32 layered parts; 2 = the 48x64 comparison set; "c" = the C-style characters (64x64 full-figure
+   * frames with their own faces, 26 poses; art direction C, 2026-11-28).
+   */
+  constructor(private scene: Phaser.Scene, readonly res: 1 | 2 | "c" = 1) {}
 
   /** Texture key for one composed, recoloured frame (cached). */
   frame(cfg: AvatarConfig, action: string, index: number, mode: OutlineMode): string {
     if (this.res === 2) return this.frameHi(cfg, action, index, mode);
+    if (this.res === "c") return this.frameC(cfg, action, index, mode);
     const key = `avf_${JSON.stringify(cfg)}_${action}_${index}_${mode}`;
     if (this.scene.textures.exists(key)) return key;
     const pose = AVATAR_ACTIONS[action].frames[index];
@@ -61,6 +65,28 @@ export class AvatarRenderer {
     for (const layer of AVATAR_LAYERS) {
       const headLayer = layer === "hairBack" || layer === "hairFront" || layer === "face" || layer === "accessory";
       this.drawLayer(ctx, px, layer, partFor(cfg, layer), headLayer ? headPose : pose, cfg);
+    }
+    this.recolor(ctx, cfg, mode);
+    this.scene.textures.addCanvas(key, canvas);
+    return key;
+  }
+
+  private frameC(cfg: AvatarConfig, action: string, index: number, mode: OutlineMode): string {
+    const poses = C_ACTION_POSES[action] ?? ["frontStand"];
+    const n = AVATAR_ACTIONS[action]?.frames.length ?? 1;
+    const pose = poses[Math.min(poses.length - 1, Math.floor((index * poses.length) / n))];
+    const key = `avfc_${JSON.stringify(cfg)}_${pose}_${mode}`;
+    if (this.scene.textures.exists(key)) return key;
+    const info = this.scene.registry.get("avatarC") as { frame: number; poses: string[] } | undefined;
+    const F = info?.frame ?? 64, cell = Math.max(0, info?.poses.indexOf(pose) ?? 0);
+    const canvas = document.createElement("canvas");
+    canvas.width = F; canvas.height = F;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingEnabled = false;
+    for (const [layer, id] of [["body", "base"], ["bottom", cfg.bottom], ["shoes", cfg.shoes], ["top", cfg.top], ["hair", cfg.hair]] as const) {
+      const k = `avc_${layer}_${id}`;
+      if (id === "none" || !this.scene.textures.exists(k)) continue;
+      ctx.drawImage(this.scene.textures.get(k).getSourceImage() as HTMLImageElement, cell * F, 0, F, F, 0, 0, F, F);
     }
     this.recolor(ctx, cfg, mode);
     this.scene.textures.addCanvas(key, canvas);
@@ -219,3 +245,22 @@ export class AvatarSprite {
     this.image.destroy();
   }
 }
+
+/** Which C-style poses each action uses (spread over that action's frame count). */
+export const C_ACTION_POSES: Record<string, string[]> = {
+  idle: ["frontStand"],
+  idleDown: ["frontStand"],
+  correct: ["cheer", "happyJump", "happyJump", "cheer", "cheer", "frontStand"],
+  wrong: ["sad"],
+  timeout: ["scratch"],
+  idk: ["think"],
+  hit: ["hit", "hit", "frontStand"],
+  win: ["cheer", "spin", "spin", "happyJump", "spin", "cheer", "happyJump", "wave"],
+  lose: ["sad", "sad", "sit", "sitDoze"],
+  card: ["point"],
+  walkDown: ["frontWalkA", "frontStand", "frontWalkB", "frontStand"],
+  walkSide: ["sideWalkA", "sideWalkB", "sideWalkC", "sideWalkB"],
+  walkUp: ["backWalkA", "backStand", "backWalkB", "backStand"],
+  stretch: ["stretch", "stretch", "wave", "frontStand"],
+  doze: ["sitDoze"],
+};

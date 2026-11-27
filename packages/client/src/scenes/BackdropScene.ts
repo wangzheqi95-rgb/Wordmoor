@@ -77,7 +77,9 @@ export class BackdropScene extends Phaser.Scene {
     // world: base image, characters (depth = feet y), foreground on top of everything in the world
     this.add.image(0, 0, `scene_${e.name}`).setOrigin(0).setDepth(-1);
     if (e.fg) this.add.image(0, 0, `scene_${e.name}_fg`).setOrigin(0).setDepth(1e6);
-    const renderer = new AvatarRenderer(this, 2);
+    // C-style characters when imported (64x64 frames, figure ~58 px tall); ?avatar=old for the 48x64 set
+    const useC = qp.get("avatar") !== "old" && !!this.registry.get("avatarC");
+    const renderer = new AvatarRenderer(this, useC ? "c" : 2);
     // the 48x64 character at 1 screen pixel per art pixel (pass &h=<image pixels> to try other sizes)
     // interiors are close-ups: there a character is about 1/6 of the image height
     const charH = Number(qp.get("h")) || (e.name.startsWith("house") ? e.height / 6 : 0);

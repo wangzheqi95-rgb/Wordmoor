@@ -33,7 +33,8 @@
     "art:avatar": "tsx packages/tools/src/importAvatar.ts",
     "art:objects": "tsx packages/tools/src/importObjects.ts --compare docs/screenshots/res-compare-objects.png",
     "art:scenes": "tsx packages/tools/src/importScenes.ts",
-    "art:scene-draft": "tsx packages/tools/src/sceneDraft.ts"
+    "art:scene-draft": "tsx packages/tools/src/sceneDraft.ts",
+    "art:avatar-c": "tsx packages/tools/src/importAvatarC.ts --sheet docs/screenshots/c-avatar-sheet.png"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

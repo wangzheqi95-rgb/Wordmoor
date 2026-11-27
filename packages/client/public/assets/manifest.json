@@ -759,5 +759,63 @@
       "ox": 0,
       "oy": 0
     }
-  ]
+  ],
+  "avatarC": {
+    "frame": 64,
+    "poses": [
+      "frontStand",
+      "frontWalkA",
+      "frontWalkB",
+      "backStand",
+      "backWalkA",
+      "backWalkB",
+      "sideStand",
+      "sideWalkA",
+      "sideWalkB",
+      "sideWalkC",
+      "sit",
+      "sitDoze",
+      "stretch",
+      "wave",
+      "cheer",
+      "happyJump",
+      "sad",
+      "scratch",
+      "hit",
+      "spin",
+      "bow",
+      "think",
+      "point",
+      "sitChair",
+      "lieSleep",
+      "surprised"
+    ],
+    "parts": [
+      {
+        "layer": "body",
+        "id": "base",
+        "file": "avatarC/body/base.png"
+      },
+      {
+        "layer": "top",
+        "id": "tunic",
+        "file": "avatarC/top/tunic.png"
+      },
+      {
+        "layer": "bottom",
+        "id": "trousers",
+        "file": "avatarC/bottom/trousers.png"
+      },
+      {
+        "layer": "shoes",
+        "id": "boots",
+        "file": "avatarC/shoes/boots.png"
+      },
+      {
+        "layer": "hair",
+        "id": "bob",
+        "file": "avatarC/hair/bob.png"
+      }
+    ]
+  }
 }

@@ -167,8 +167,8 @@ function bbox(img: Image) {
 }
 
 /** Resample with a fixed scale so the content's feet sit on row `footRow` and its centre on x=12. */
-export function anchoredDownsample(cell: Image, scale: number, cx: number, bottom: number, footRow = AVATAR_H - 2, r = 1): Image {
-  const AW = AVATAR_W * r, AH = AVATAR_H * r;
+export function anchoredDownsample(cell: Image, scale: number, cx: number, bottom: number, footRow = AVATAR_H - 2, r = 1, outW?: number, outH?: number): Image {
+  const AW = outW ?? AVATAR_W * r, AH = outH ?? AVATAR_H * r;
   const out = createImage(AW, AH);
   for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
     const sx0 = cx + (x - AW / 2) * scale, sy0 = bottom - (footRow + 1 - y) * scale;

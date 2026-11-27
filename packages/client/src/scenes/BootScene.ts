@@ -22,12 +22,18 @@ export class BootScene extends Phaser.Scene {
           sounds?: Record<string, { file: string; provided: boolean }>;
           avatarParts?: { layer: string; id: string; file: string; provided: boolean; heads?: { x: number; y: number }[] }[];
           avatarParts2x?: { layer: string; id: string; file: string; provided: boolean }[];
+          avatarC?: { frame: number; poses: string[]; parts: { layer: string; id: string; file: string }[] };
         }
       | undefined;
     // Double-resolution art (obj2x_, furn2x_, avatar 48x64) is only for the dev comparison page.
     const artSample = ["artsample", "backdrop"].includes(new URLSearchParams(location.search).get("scene") ?? "");
     this.entries = (manifest?.entries ?? []).filter((e) => artSample || !/^(obj|furn)2x_/.test(e.key));
     if (artSample) for (const p of manifest?.avatarParts2x ?? []) if (p.provided) this.load.image(`av2_${p.layer}_${p.id}`, `assets/${p.file}`);
+    // C-style characters (art direction C): loaded on the dev pages until they replace the old set in game
+    if (artSample && manifest?.avatarC) {
+      this.registry.set("avatarC", { frame: manifest.avatarC.frame, poses: manifest.avatarC.poses });
+      for (const p of manifest.avatarC.parts) this.load.image(`avc_${p.layer}_${p.id}`, `assets/${p.file}`);
+    }
     sound.register(manifest?.sounds);
     const failed = new Set<string>();
     for (const p of manifest?.avatarParts ?? []) {
