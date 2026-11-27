@@ -1,0 +1,166 @@
+import Phaser from "phaser";
+import {
+  AVATAR_ACTIONS, AVATAR_H, AVATAR_LAYERS, AVATAR_W, COLOR_KEYS, OUTLINE_KEY, RAMPS, SOFT_OUTLINE, sheetCells,
+  type AvatarConfig, type AvatarLayer, type ColorChannel, type FramePose,
+} from "@lingo/shared";
+import { drawAccessory, drawBody, drawBottom, drawFace, drawHair, drawShoes, drawTop, headBox, type Px } from "./placeholderParts";
+
+export type OutlineMode = "soft" | "battle";
+
+/** Texture key of an imported part sheet (see tools importAvatar + manifest "avatarParts"). */
+export const partKey = (layer: AvatarLayer, id: string) => `av_${layer}_${id}`;
+
+const hexToRgb = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+function partFor(cfg: AvatarConfig, layer: AvatarLayer): string {
+  switch (layer) {
+    case "hairBack": case "hairFront": return cfg.hair;
+    case "face": return cfg.eyes;
+    case "body": return "base";
+    default: return cfg[layer];
+  }
+}
+
+/** Which cell of an imported sheet a layer uses for this frame (null = layer not drawn). */
+function cellIndex(layer: AvatarLayer, pose: FramePose, part: "upper" | "legs" = "upper"): number {
+  const cells = sheetCells(layer);
+  if (layer === "body") return cells.indexOf(part === "upper" ? pose.upper : pose.legs);
+  if (layer === "top") return cells.indexOf(pose.upper);
+  if (layer === "bottom" || layer === "shoes") return cells.indexOf(pose.legs);
+  if (layer === "face") return pose.view === "front" ? cells.indexOf(pose.expr) : pose.view === "side" ? cells.indexOf(pose.expr === "happy" || pose.expr === "excited" ? "sideHappy" : "sideCalm") : -1;
+  return cells.indexOf(`${pose.view}${pose.head.tilt ? "Tilt" : ""}`);
+}
+
+export class AvatarRenderer {
+  constructor(private scene: Phaser.Scene) {}
+
+  /** Texture key for one composed, recoloured frame (cached). */
+  frame(cfg: AvatarConfig, action: string, index: number, mode: OutlineMode): string {
+    const key = `avf_${JSON.stringify(cfg)}_${action}_${index}_${mode}`;
+    if (this.scene.textures.exists(key)) return key;
+    const pose = AVATAR_ACTIONS[action].frames[index];
+    const canvas = document.createElement("canvas");
+    canvas.width = AVATAR_W; canvas.height = AVATAR_H;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingEnabled = false;
+    const px: Px = (x, y, w, h, color) => {
+      if (color === "transparent") { ctx.clearRect(x, y, w, h); return; }
+      ctx.fillStyle = color; ctx.fillRect(x, y, w, h);
+    };
+    for (const layer of AVATAR_LAYERS) this.drawLayer(ctx, px, layer, partFor(cfg, layer), pose, cfg);
+    this.recolor(ctx, cfg, mode);
+    this.scene.textures.addCanvas(key, canvas);
+    return key;
+  }
+
+  private drawLayer(ctx: CanvasRenderingContext2D, px: Px, layer: AvatarLayer, id: string, pose: FramePose, cfg: AvatarConfig) {
+    if (id === "none") return;
+    const tex = this.scene.textures.exists(partKey(layer, id)) ? this.scene.textures.get(partKey(layer, id)).getSourceImage() as HTMLImageElement : null;
+    if (tex) {
+      // Imported art: cells of 24x32 left to right; head layers are moved by the head offset.
+      const headLayer = layer === "hairBack" || layer === "hairFront" || layer === "face" || layer === "accessory";
+      const blit = (cell: number) => {
+        if (cell < 0) return;
+        const hb = headBox(pose);
+        const ox = headLayer ? hb.x - (pose.view === "side" ? 7 : 6) : 0;
+        const oy = headLayer ? hb.y - 6 : (layer === "bottom" || layer === "shoes" ? Math.max(0, pose.dy) : pose.dy);
+        ctx.drawImage(tex, cell * AVATAR_W, 0, AVATAR_W, AVATAR_H, ox, oy, AVATAR_W, AVATAR_H);
+      };
+      if (layer === "body") { blit(cellIndex(layer, pose, "legs")); blit(cellIndex(layer, pose, "upper")); } else blit(cellIndex(layer, pose));
+      return;
+    }
+    switch (layer) {
+      case "hairBack": return drawHair(px, pose, id, "back");
+      case "body": return drawBody(px, pose);
+      case "bottom": return drawBottom(px, pose, id);
+      case "shoes": return drawShoes(px, pose, id);
+      case "top": return drawTop(px, pose, id);
+      case "face": return drawFace(px, pose, id);
+      case "hairFront": return drawHair(px, pose, id, "front");
+      case "accessory": return drawAccessory(px, pose, id);
+    }
+    void cfg;
+  }
+
+  /** Swap key colours for the chosen ramps; soft or bold outline. */
+  private recolor(ctx: CanvasRenderingContext2D, cfg: AvatarConfig, mode: OutlineMode) {
+    const img = ctx.getImageData(0, 0, AVATAR_W, AVATAR_H);
+    const d = img.data;
+    const map = new Map<string, number[]>();
+    for (const ch of Object.keys(COLOR_KEYS) as ColorChannel[]) {
+      const ramp = RAMPS[ch][cfg.colors[ch] % RAMPS[ch].length];
+      COLOR_KEYS[ch].forEach((k, i) => map.set(k, hexToRgb(ramp[Math.min(i, ramp.length - 1)])));
+    }
+    const outline = hexToRgb(OUTLINE_KEY), soft = hexToRgb(SOFT_OUTLINE);
+    const hex = (i: number) => "#" + [d[i], d[i + 1], d[i + 2]].map((v) => v.toString(16).padStart(2, "0")).join("");
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 128) { d[i + 3] = 0; continue; }
+      d[i + 3] = 255;
+      const m = map.get(hex(i));
+      if (m) d.set(m, i);
+      else if (mode === "soft" && d[i] === outline[0] && d[i + 1] === outline[1] && d[i + 2] === outline[2]) d.set(soft, i);
+    }
+    if (mode === "battle") {
+      // bold style: add an outer 1px stroke around the whole figure
+      const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < AVATAR_W && y < AVATAR_H && d[(y * AVATAR_W + x) * 4 + 3] === 255;
+      const add: number[] = [];
+      for (let y = 0; y < AVATAR_H; y++) for (let x = 0; x < AVATAR_W; x++) {
+        if (solid(x, y)) continue;
+        if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) add.push((y * AVATAR_W + x) * 4);
+      }
+      for (const i of add) d.set([...outline, 255], i);
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+}
+
+/** An image that plays avatar actions by swapping composed frame textures. */
+export class AvatarSprite {
+  readonly image: Phaser.GameObjects.Image;
+  private action = "idle";
+  private frameIdx = 0;
+  private timer: Phaser.Time.TimerEvent | null = null;
+  private after: string | null = null;
+
+  constructor(private scene: Phaser.Scene, private renderer: AvatarRenderer, public cfg: AvatarConfig, x: number, y: number, scale: number, public mode: OutlineMode) {
+    this.image = scene.add.image(x, y, renderer.frame(cfg, "idle", 0, mode)).setOrigin(0.5, 1).setScale(scale);
+    this.play("idle");
+  }
+
+  /** Play an action; non-looping actions return to `then` (default idle). */
+  play(action: string, then = "idle"): void {
+    this.action = action;
+    this.frameIdx = 0;
+    this.after = AVATAR_ACTIONS[action].loop ? null : then;
+    this.timer?.remove();
+    this.show();
+    const a = AVATAR_ACTIONS[action];
+    this.timer = this.scene.time.addEvent({
+      delay: 1000 / a.fps, loop: true,
+      callback: () => {
+        this.frameIdx++;
+        if (this.frameIdx >= a.frames.length) {
+          if (a.loop) this.frameIdx = 0;
+          else { this.timer?.remove(); this.scene.time.delayedCall(400, () => { if (this.after && this.action === action) this.play(this.after); }); return; }
+        }
+        this.show();
+      },
+    });
+  }
+
+  setConfig(cfg: AvatarConfig): void {
+    this.cfg = cfg;
+    this.show();
+  }
+
+  private show(): void {
+    const pose = AVATAR_ACTIONS[this.action].frames[this.frameIdx];
+    this.image.setTexture(this.renderer.frame(this.cfg, this.action, this.frameIdx, this.mode));
+    this.image.setFlipX(!!pose.flip);
+  }
+
+  destroy(): void {
+    this.timer?.remove();
+    this.image.destroy();
+  }
+}

@@ -29,7 +29,8 @@
     "e2e:shop": "tsx e2e/shop.mjs",
     "e2e:town": "tsx e2e/town.mjs",
     "dev:client": "npm run dev -w @lingo/client",
-    "art:import": "tsx packages/tools/src/importStyleA.ts"
+    "art:import": "tsx packages/tools/src/importStyleA.ts",
+    "art:avatar": "tsx packages/tools/src/importAvatar.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

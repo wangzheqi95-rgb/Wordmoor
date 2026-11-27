@@ -17,11 +17,18 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     const manifest = this.cache.json.get("asset-manifest") as
-      | { entries: ManifestEntry[]; sounds?: Record<string, { file: string; provided: boolean }> }
+      | {
+          entries: ManifestEntry[];
+          sounds?: Record<string, { file: string; provided: boolean }>;
+          avatarParts?: { layer: string; id: string; file: string; provided: boolean }[];
+        }
       | undefined;
     this.entries = manifest?.entries ?? [];
     sound.register(manifest?.sounds);
     const failed = new Set<string>();
+    for (const p of manifest?.avatarParts ?? []) {
+      if (p.provided) this.load.image(`av_${p.layer}_${p.id}`, `assets/${p.file}`);
+    }
     for (const e of this.entries) {
       if (e.provided) this.load.spritesheet(e.key, `assets/${e.file}`, { frameWidth: e.frameWidth, frameHeight: e.frameHeight });
     }
@@ -31,6 +38,8 @@ export class BootScene extends Phaser.Scene {
         if (!e.provided || failed.has(e.key) || !this.textures.exists(e.key)) generatePlaceholder(this, e);
       }
       document.title = t("app.title");
+      // Dev-only art sample page.
+      if (new URLSearchParams(location.search).get("scene") === "artsample") { this.scene.start("ArtSample"); return; }
       if (!state.learning) this.scene.start("Language");
       else if (!state.bands[state.learning]) this.scene.start("Placement");
       else this.scene.start("Menu");

@@ -340,5 +340,6 @@
       "file": "audio/chat.ogg",
       "provided": false
     }
-  }
+  },
+  "avatarParts": []
 }
