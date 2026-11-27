@@ -74,7 +74,9 @@ export class TownScene extends Phaser.Scene {
     this.uiCam = this.cameras.add(0, 0, W, H);
     const e = sceneEntry(this, "town");
     CELL = e?.cell ?? CELL;
-    this.cameras.main.setZoom(ZOOM).setBounds(0, 0, e?.width ?? TOWN_W * CELL, e?.height ?? TOWN_H * CELL).setBackgroundColor(UI.bg);
+    const mapW = e?.width ?? TOWN_W * CELL, mapH = e?.height ?? TOWN_H * CELL;
+    // tall phone screens: zoom in enough that the map fills the screen (no empty band under it)
+    this.cameras.main.setZoom(Math.max(ZOOM, H / mapH, W / mapW)).setBounds(0, 0, mapW, mapH).setBackgroundColor(UI.bg);
     this.drawMap();
     this.toastText = this.ui(text(this, W / 2, 64, "", 16, { origin: 0.5, color: UI.accentText, wrap: W - 40, align: "center" })).setDepth(60);
     this.drawHud();
@@ -180,7 +182,7 @@ export class TownScene extends Phaser.Scene {
     let sprite: Phaser.GameObjects.Image;
     if (AvatarRenderer.useA(this)) {
       // style A is one finished look for now, so everyone shares it (name tags tell players apart)
-      av = new AvatarSprite(this, new AvatarRenderer(this, "a"), state.avatar ?? defaultAvatar(), 0, 0, A_SCREEN_PX / ZOOM, "soft");
+      av = new AvatarSprite(this, new AvatarRenderer(this, "a"), state.avatar ?? defaultAvatar(), 0, 0, A_SCREEN_PX / this.cameras.main.zoom, "soft");
       av.play("idleDown");
       sprite = this.world(av.image);
     } else {

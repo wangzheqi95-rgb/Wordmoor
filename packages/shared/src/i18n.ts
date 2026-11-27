@@ -1443,7 +1443,7 @@ const es: Dictionary = {
   "battle.wrong": "¡Fallaste!",
   "battle.timeout": "¡Demasiado lento!",
   "battle.damage": "{n} de daño",
-  "battle.combo": "Combo ×{n}",
+  "battle.combo": "Racha ×{n}",
   "battle.idk": "No lo sé",
   "battle.idkResult": "Guardado para repasar",
   "battle.fastWrong": "¡Demasiado rápido!",

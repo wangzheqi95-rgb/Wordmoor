@@ -51,6 +51,9 @@ export function button(
 ): Button {
   const g = scene.add.graphics();
   const lbl = text(scene, 0, 0, label, size, { origin: 0.5, align: "center", wrap: w - 16 });
+  // long labels (Spanish, narrow phone buttons) shrink to fit instead of spilling out of the frame
+  const fit = () => { for (let s = size; s > 10 && (lbl.height > h - 6 || lbl.width > w - 8); s--) lbl.setFontSize(s - 1); };
+  fit();
   const c = scene.add.container(x, y, [g, lbl]);
   let enabled = true;
   let kind: "normal" | "good" | "bad" | "selected" = "normal";
@@ -72,7 +75,7 @@ export function button(
     container: c,
     label: lbl,
     setEnabled(on) { enabled = on; redraw(); },
-    setLabel(s) { lbl.setText(s); },
+    setLabel(s) { lbl.setFontSize(size).setText(s); fit(); },
     setTint(k) { kind = k; redraw(); },
   };
 }
