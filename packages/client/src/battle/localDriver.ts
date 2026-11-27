@@ -74,7 +74,9 @@ export class LocalDriver implements BattleDriver {
 
   private weights(): Map<string, number> {
     const w = reviewWeights(reviewList(this.learning), Date.now());
-    if (this.focusReview) for (const [k, v] of w) w.set(k, v * 25);
+    // review drill: review-list words first while any are left (the bank is large now, so a mild boost
+    // would still mostly pick other words)
+    if (this.focusReview) for (const [k, v] of w) w.set(k, v * 1e6);
     return w;
   }
 
