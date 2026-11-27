@@ -103,6 +103,29 @@ export const CHAPTERS: ChapterSpec[] = [
     levels: ["A1", "A2"],
     requires: "ch2",
   },
+  {
+    id: "ch4",
+    titleKey: "adv.ch4",
+    // weather and the seasons; A1-A2. C art is requested (docs/art-requests-chapter4.md).
+    words: {
+      en: ["sun", "rain", "snow", "wind", "cloud", "weather", "hot", "cold", "spring", "summer", "autumn", "winter"],
+      ja: ["太陽", "雨", "雪", "風", "雲", "天気", "暑い", "寒い", "春", "夏", "秋", "冬"],
+      es: ["sol", "lluvia", "nieve", "viento", "nube", "tiempo", "caliente", "frío", "primavera", "verano", "otoño", "invierno"],
+      zh: ["太阳", "雨", "雪", "风", "云", "天气", "热", "冷", "春天", "夏天", "秋天", "冬天"],
+    },
+    stages: [
+      { id: "4-1", monster: "rainCloud", hp: 90, bot: { rating: 1050, accuracy: 0.5, meanMs: 4400 }, newWords: [0, 1, 2] },
+      { id: "4-2", monster: "windKite", hp: 100, bot: { rating: 1080, accuracy: 0.52, meanMs: 4300 }, newWords: [3, 4, 5] },
+      { id: "4-3", monster: "sunflowerImp", hp: 110, bot: { rating: 1110, accuracy: 0.54, meanMs: 4200 }, newWords: [6, 7, 8] },
+      { id: "4-4", monster: "leafFox", hp: 120, bot: { rating: 1140, accuracy: 0.56, meanMs: 4100 }, newWords: [9, 10, 11] },
+      { id: "4-5", monster: "snowBunny", hp: 130, bot: { rating: 1170, accuracy: 0.58, meanMs: 4000 }, newWords: [] },
+      { id: "4-6", monster: "thunderDrum", hp: 140, bot: { rating: 1200, accuracy: 0.6, meanMs: 3900 }, newWords: [] },
+    ],
+    boss: "seasonKeeper",
+    rewardItem: "weather_vane",
+    levels: ["A1", "A2"],
+    requires: "ch3",
+  },
 ];
 
 /** A chapter is open when it needs nothing, or the chapter it needs has its boss beaten. */

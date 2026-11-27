@@ -45,6 +45,11 @@ export const BOSSES: Record<string, BossSpec> = {
     id: "stationmaster", nameKey: "boss.stationmaster", sprite: "stationmaster",
     hp: 155, rounds: 12, bot: { rating: 1200, accuracy: 0.6, meanMs: 4200 }, frenzySpeed: 0.75, shieldFactor: 0.6, sealFactor: 0.8,
   },
+  // chapter 4 boss: another small step up (docs/simulation-boss.md); C art is requested
+  seasonKeeper: {
+    id: "seasonKeeper", nameKey: "boss.seasonKeeper", sprite: "seasonKeeper",
+    hp: 160, rounds: 12, bot: { rating: 1250, accuracy: 0.61, meanMs: 4200 }, frenzySpeed: 0.75, shieldFactor: 0.6, sealFactor: 0.8,
+  },
 };
 
 export type BossPhase = 1 | 2 | 3;
