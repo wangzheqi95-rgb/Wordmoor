@@ -26,6 +26,7 @@ export class BootScene extends Phaser.Scene {
           avatarC?: { frame: number; poses: string[]; parts: { layer: string; id: string; file: string }[] };
           avatarA?: { frame: number; poses: string[]; file: string };
           music?: Record<string, { file: string; provided: boolean }>;
+          monstersC?: { id: string; file: string; frameWidth: number; frameHeight: number }[];
         }
       | undefined;
     // Double-resolution art (obj2x_, furn2x_, avatar 48x64) is only for the dev comparison page.
@@ -44,6 +45,8 @@ export class BootScene extends Phaser.Scene {
     }
     sound.register(manifest?.sounds);
     music.register(manifest?.music);
+    // C-style monsters (3 poses per strip: idle, attack, hurt); battle uses them when present
+    for (const mc of manifest?.monstersC ?? []) this.load.spritesheet(`cm_${mc.id}`, `assets/${mc.file}`, { frameWidth: mc.frameWidth, frameHeight: mc.frameHeight });
     const failed = new Set<string>();
     for (const p of manifest?.avatarParts ?? []) {
       if (!p.provided) continue;

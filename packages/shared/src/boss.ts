@@ -28,7 +28,7 @@ export interface BossSpec {
 
 export const BOSSES: Record<string, BossSpec> = {
   gatekeeper: {
-    id: "gatekeeper", nameKey: "boss.gatekeeper", sprite: "stoneGolem",
+    id: "gatekeeper", nameKey: "boss.gatekeeper", sprite: "gatekeeper",
     hp: 140, rounds: 12, bot: { rating: 1100, accuracy: 0.55, meanMs: 4500 }, frenzySpeed: 0.75, shieldFactor: 0.6,
   },
 };

@@ -513,6 +513,30 @@
       "provided": true,
       "frameWidth": 1200,
       "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_market",
+      "kind": "background",
+      "file": "backgrounds/battle-market.png",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_gate",
+      "kind": "background",
+      "file": "backgrounds/battle-gate.png",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_chapter1_map",
+      "kind": "background",
+      "file": "backgrounds/chapter1-map.png",
+      "provided": true,
+      "frameWidth": 1376,
+      "frameHeight": 768
     }
   ],
   "sounds": {
@@ -1065,5 +1089,49 @@
       "file": "music/defeat.m4a",
       "provided": false
     }
-  }
+  },
+  "monstersC": [
+    {
+      "id": "candleGhost",
+      "file": "monstersC/candleGhost.png",
+      "frameWidth": 145,
+      "frameHeight": 175
+    },
+    {
+      "id": "gatekeeper",
+      "file": "monstersC/gatekeeper.png",
+      "frameWidth": 158,
+      "frameHeight": 164
+    },
+    {
+      "id": "grimoire",
+      "file": "monstersC/grimoire.png",
+      "frameWidth": 141,
+      "frameHeight": 130
+    },
+    {
+      "id": "paperBat",
+      "file": "monstersC/paperBat.png",
+      "frameWidth": 208,
+      "frameHeight": 149
+    },
+    {
+      "id": "quillOwl",
+      "file": "monstersC/quillOwl.png",
+      "frameWidth": 164,
+      "frameHeight": 122
+    },
+    {
+      "id": "stoneGolem",
+      "file": "monstersC/stoneGolem.png",
+      "frameWidth": 151,
+      "frameHeight": 138
+    },
+    {
+      "id": "waxCrab",
+      "file": "monstersC/waxCrab.png",
+      "frameWidth": 218,
+      "frameHeight": 112
+    }
+  ]
 }

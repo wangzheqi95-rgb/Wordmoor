@@ -21,6 +21,15 @@ const YOU_BOX = 192;
 const BG_KEY = "bg_battle_moor";
 /** Art direction C battle field (Google Flow, 1200x896): drawn 1:1, a crop chosen per orientation. */
 const MEADOW_KEY = "bg_battle_meadow";
+/** Adventure fields by stage (C art): market stages and the boss gate; everything else plays on the meadow. */
+const FIELD_BY_STAGE: Record<string, string> = { "1-1": "bg_battle_market", "1-5": "bg_battle_market" };
+const BOSS_FIELD = "bg_battle_gate";
+/** Where each field picture is cut (1:1): landscape band top, portrait band bottom; feet land on its road. */
+const FIELD_CROP: Record<string, { top: number; bottom: number }> = {
+  bg_battle_meadow: { top: 360, bottom: 728 },
+  bg_battle_market: { top: 500, bottom: 840 },
+  bg_battle_gate: { top: 380, bottom: 800 },
+};
 /** Style A hero: pose per battle state (the sheet's side poses face right, towards the monster). */
 const A_POSE = { idle: "sideStand", attack: "point", hurt: "hit", victory: "cheer" } as const;
 /** Style A hero scale: whole number so the pixels stay square (44 px frames -> 176 px). */
@@ -189,8 +198,8 @@ export class BattleScene extends Phaser.Scene {
     const ow = 440, oh = 52;
     const field = 292;
     const bg = this.textures.exists(BG_KEY);
-    if (this.textures.exists(MEADOW_KEY)) {
-      // C meadow: both fighters on the dirt road, each name plate straight above its own fighter
+    if (this.textures.exists(this.field())) {
+      // C field: both fighters on the dirt road, each name plate straight above its own fighter
       return {
         oppInfo: [W - 324, 20], youInfo: [24, 20], infoW: 300,
         oppSprite: [Math.round(W * 0.78), 262 - SPRITE_BOX / 2], youSprite: [Math.round(W * 0.2), field - 16],
@@ -213,23 +222,31 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
+  /** The battle field picture: the stage's (or the boss gate), else the meadow. */
+  private field(): string {
+    const want = this.mode === "boss" ? BOSS_FIELD : this.stageId ? FIELD_BY_STAGE[this.stageId] : undefined;
+    return want && this.textures.exists(want) ? want : MEADOW_KEY;
+  }
+
   /** Where the hero's feet go: on the road of the C meadow, else under the old layout's centre point. */
   private heroFeetY(): number {
-    if (!this.textures.exists(MEADOW_KEY)) return this.L.youSprite[1] + YOU_BOX / 2;
+    if (!this.textures.exists(this.field())) return this.L.youSprite[1] + YOU_BOX / 2;
     return isPortrait(this) ? Math.round(this.L.promptY * 0.88) : this.L.youSprite[1];
   }
 
   private drawField(): void {
     const W = this.scale.width;
     const groundY = this.L.promptY - 10;
-    if (this.textures.exists(MEADOW_KEY)) {
+    const fieldKey = this.field();
+    if (this.textures.exists(fieldKey)) {
       // 1:1, no resampling: landscape shows the road band (signpost, river, fence); portrait is tall
       // enough to keep the village on the horizon with the road at the bottom.
-      const src = this.textures.get(MEADOW_KEY).getSourceImage() as HTMLImageElement;
+      const src = this.textures.get(fieldKey).getSourceImage() as HTMLImageElement;
       const fw = Math.min(W, src.width), fh = Math.min(groundY + 10, src.height);
       const x0 = isPortrait(this) ? Math.round((src.width - fw) / 2) : 0;
-      const y0 = isPortrait(this) ? Math.max(0, 728 - fh) : 360;
-      this.add.image(Math.round((W - fw) / 2), 0, MEADOW_KEY).setOrigin(0).setCrop(x0, y0, fw, fh).setPosition(Math.round((W - fw) / 2) - x0, -y0);
+      const crop = FIELD_CROP[fieldKey] ?? FIELD_CROP.bg_battle_meadow;
+      const y0 = Math.min(src.height - fh, isPortrait(this) ? Math.max(0, crop.bottom - fh) : crop.top);
+      this.add.image(Math.round((W - fw) / 2), 0, fieldKey).setOrigin(0).setCrop(x0, y0, fw, fh).setPosition(Math.round((W - fw) / 2) - x0, -y0);
       return;
     }
     if (this.textures.exists(BG_KEY)) {
@@ -338,7 +355,12 @@ export class BattleScene extends Phaser.Scene {
     this.match = m;
     this.overlay?.destroy();
     this.overlay = null;
-    fitSprite(this.oppSprite.setTexture(m.opponent.sprite), SPRITE_BOX).setVisible(true);
+    const cm = `cm_${m.opponent.sprite}`;
+    if (this.textures.exists(cm)) {
+      // C monster strip (idle / attack / hurt), drawn 1:1 with its feet on the ground
+      const feet = this.L.oppSprite[1] + SPRITE_BOX / 2;
+      this.oppSprite.setTexture(cm, 0).setOrigin(0.5, 1).setScale(1).setY(feet).setVisible(true);
+    } else fitSprite(this.oppSprite.setTexture(this.textures.exists(m.opponent.sprite) ? m.opponent.sprite : "stoneGolem"), SPRITE_BOX).setVisible(true);
     if (AvatarRenderer.useA(this)) {
       // style A stands in for the hero (the Settings / look page can switch back to the classic art)
       const r = new AvatarRenderer(this, "a");
@@ -346,8 +368,8 @@ export class BattleScene extends Phaser.Scene {
       this.youSprite.setData("aPoses", poses).setTexture(poses.idle).setOrigin(0.5, 1).setScale(A_SCALE).setVisible(true);
       this.youSprite.setY(this.heroFeetY());
     } else {
-      fitSprite(this.youSprite.setTexture(m.you.sprite), this.textures.exists(BG_KEY) || this.textures.exists(MEADOW_KEY) ? YOU_BOX : SPRITE_BOX).setVisible(true);
-      if (this.textures.exists(MEADOW_KEY)) this.youSprite.setY(this.heroFeetY() - YOU_BOX / 2);
+      fitSprite(this.youSprite.setTexture(m.you.sprite), this.textures.exists(BG_KEY) || this.textures.exists(this.field()) ? YOU_BOX : SPRITE_BOX).setVisible(true);
+      if (this.textures.exists(this.field())) this.youSprite.setY(this.heroFeetY() - YOU_BOX / 2);
     }
     setPose(this.oppSprite, "idle");
     setPose(this.youSprite, "idle");

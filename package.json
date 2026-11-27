@@ -38,7 +38,8 @@
     "art:furniture-c": "tsx packages/tools/src/importFurnitureC.ts",
     "art:avatar-a": "tsx packages/tools/src/importAvatarA.ts",
     "art:music": "tsx packages/tools/src/importMusic.ts",
-    "art:town-grid": "tsx packages/tools/src/townGrid.ts"
+    "art:town-grid": "tsx packages/tools/src/townGrid.ts",
+    "art:monsters-c": "tsx packages/tools/src/importMonstersC.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

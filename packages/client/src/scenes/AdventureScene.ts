@@ -17,15 +17,24 @@ import { speakAlways } from "../speech";
 import { state } from "../state";
 import { button, fitSprite, isPortrait, panel, text } from "../ui";
 
+/** The C chapter map (1376x768) and its 7 clearings, marked by hand on the art: market, bakery, bridge,
+ *  orchard, fish market, farm kitchen, stone gate (boss). */
+const MAP_KEY = "bg_chapter1_map";
+const CH1_MAP_SPOTS: [number, number][] = [[195, 672], [285, 380], [568, 352], [742, 528], [928, 528], [892, 276], [1213, 220]];
+
 export class AdventureScene extends Phaser.Scene {
   private chapter: ChapterSpec = CHAPTERS[0];
   private overlay: Phaser.GameObjects.Container | null = null;
+  /** Pixels dragged since the last press (portrait map panning). */
+  private dragged = 0;
 
   constructor() { super("Adventure"); }
 
+  /** The chapter map comes with the other backgrounds (Boot); the town backdrop is only the placeholder. */
   preload(): void {
-    const map = sceneEntry(this, "chapter1-map") ?? sceneEntry(this, "town");
-    if (map) loadBackdrop(this, map);
+    if (this.textures.exists(MAP_KEY)) return;
+    const town = sceneEntry(this, "town");
+    if (town) loadBackdrop(this, town);
   }
 
   create(): void {
@@ -36,50 +45,79 @@ export class AdventureScene extends Phaser.Scene {
     const stars = starsFor(lang);
     // stars earned on another device come from the server
     void fetchProfile().then((p) => { if (p && this.scene.isActive() && mergeStars(lang, p.adventure?.[lang])) this.scene.restart(); });
-    // placeholder map: the real C chapter map ("chapter1-map") is used as soon as it is imported
-    const mapKey = this.textures.exists("scene_chapter1-map") ? "scene_chapter1-map" : this.textures.exists("scene_town") ? "scene_town" : null;
-    if (mapKey) {
-      const img = this.add.image(W / 2, H / 2, mapKey);
-      img.setScale(Math.max(W / img.width, H / img.height));
-      if (mapKey === "scene_town") this.add.rectangle(0, 0, W, H, 0x1a1423, 0.45).setOrigin(0);
-    } else this.add.rectangle(0, 0, W, H, 0x2f5d3a).setOrigin(0);
+    const n = this.chapter.stages.length + 1;
+    let pts: { x: number; y: number }[];
+    let layer: Phaser.GameObjects.Container | null = null;
+    if (this.textures.exists(MAP_KEY)) {
+      // the C chapter map: markers on its clearings; portrait shows the full height and drags sideways
+      const src = this.textures.get(MAP_KEY).getSourceImage() as HTMLImageElement;
+      const sc = portrait ? (H - 56) / src.height : Math.max(W / src.width, H / src.height);
+      const mapW = src.width * sc, mapH = src.height * sc;
+      layer = this.add.container(0, portrait ? 56 : (H - mapH) / 2);
+      layer.add(this.add.image(0, 0, MAP_KEY).setOrigin(0).setScale(sc));
+      pts = CH1_MAP_SPOTS.map(([x, y]) => ({ x: x * sc, y: y * sc }));
+      const minX = Math.min(0, W - mapW);
+      if (portrait) {
+        // start on the furthest open stage
+        let focus = 0;
+        this.chapter.stages.forEach((_, k) => { if (stageUnlocked(this.chapter, k, stars)) focus = k; });
+        if (bossUnlocked(this.chapter, stars)) focus = n - 1;
+        layer.x = Phaser.Math.Clamp(W / 2 - pts[focus].x, minX, 0);
+        this.input.on("pointerdown", () => { this.dragged = 0; });
+        this.input.on("pointermove", (ptr: Phaser.Input.Pointer) => {
+          if (!ptr.isDown || this.overlay || !layer) return;
+          const dx = ptr.position.x - ptr.prevPosition.x;
+          this.dragged += Math.abs(dx);
+          layer.x = Phaser.Math.Clamp(layer.x + dx, minX, 0);
+        });
+      } else layer.x = (W - mapW) / 2;
+    } else {
+      // placeholder: the town backdrop, dimmed, with a drawn path
+      const mapKey = this.textures.exists("scene_town") ? "scene_town" : null;
+      if (mapKey) {
+        const img = this.add.image(W / 2, H / 2, mapKey);
+        img.setScale(Math.max(W / img.width, H / img.height));
+        this.add.rectangle(0, 0, W, H, 0x1a1423, 0.45).setOrigin(0);
+      } else this.add.rectangle(0, 0, W, H, 0x2f5d3a).setOrigin(0);
+      pts = Array.from({ length: n }, (_, k) => {
+        const f = k / (n - 1);
+        return portrait
+          ? { x: W * (k % 2 === 0 ? 0.3 : 0.7), y: 110 + f * (H - 200) }
+          : { x: W * (0.09 + f * 0.82), y: H * (k % 2 === 0 ? 0.42 : 0.7) };
+      });
+      const path = this.add.graphics();
+      path.lineStyle(10, 0xe8d3a3, 0.9);
+      path.beginPath(); path.moveTo(pts[0].x, pts[0].y);
+      for (const q of pts.slice(1)) path.lineTo(q.x, q.y);
+      path.strokePath();
+    }
+    this.chapter.stages.forEach((st, k) => {
+      const open = stageUnlocked(this.chapter, k, stars);
+      this.node(layer, pts[k].x, pts[k].y, st.id, stars[st.id] ?? 0, open, false, () => this.openStage(k));
+    });
+    const bossOpen = bossUnlocked(this.chapter, stars);
+    this.node(layer, pts[n - 1].x, pts[n - 1].y, t("adv.boss"), stars[`${this.chapter.id}-boss`] ? 3 : 0, bossOpen, true, () => this.openBoss());
+    // title bar on top of the map
     const bar = this.add.graphics();
     bar.fillStyle(UI.bg, 0.85).fillRect(0, 0, W, 56);
     text(this, 16, 28, t(this.chapter.titleKey as I18nKey), 20, { origin: [0, 0.5], color: "#f5b453", bold: true });
     button(this, W - 66, 28, 112, 36, t("common.back"), () => this.scene.start("Menu"), 15);
-
-    // the path: a snake across the screen (landscape) or down it (portrait)
-    const n = this.chapter.stages.length + 1;
-    const pts = Array.from({ length: n }, (_, i) => {
-      const f = i / (n - 1);
-      return portrait
-        ? { x: W * (i % 2 === 0 ? 0.3 : 0.7), y: 110 + f * (H - 200) }
-        : { x: W * (0.09 + f * 0.82), y: H * (i % 2 === 0 ? 0.42 : 0.7) };
-    });
-    const path = this.add.graphics();
-    path.lineStyle(10, 0xe8d3a3, 0.9);
-    path.beginPath(); path.moveTo(pts[0].x, pts[0].y);
-    for (const p of pts.slice(1)) path.lineTo(p.x, p.y);
-    path.strokePath();
-    this.chapter.stages.forEach((st, i) => {
-      const open = stageUnlocked(this.chapter, i, stars);
-      this.node(pts[i].x, pts[i].y, st.id, stars[st.id] ?? 0, open, false, () => this.openStage(i));
-    });
-    const bossOpen = bossUnlocked(this.chapter, stars);
-    const last = pts[n - 1];
-    this.node(last.x, last.y, t("adv.boss"), stars[`${this.chapter.id}-boss`] ? 3 : 0, bossOpen, true, () => this.openBoss());
   }
 
-  private node(x: number, y: number, label: string, stars: number, open: boolean, boss: boolean, onTap: () => void): void {
+  private node(layer: Phaser.GameObjects.Container | null, x: number, y: number, label: string, stars: number, open: boolean, boss: boolean, onTap: () => void): void {
     const r = boss ? 34 : 26;
-    const g = this.add.graphics();
+    const made: Phaser.GameObjects.GameObject[] = [];
+    const g = this.add.graphics(); made.push(g);
     g.fillStyle(0x1a1423, 1).fillCircle(x, y + 3, r + 3);
     g.fillStyle(open ? (boss ? 0xe0703a : 0xf5b453) : 0x6b5f78, 1).fillCircle(x, y, r);
     g.lineStyle(3, 0xfff6dc, open ? 1 : 0.4).strokeCircle(x, y, r);
-    text(this, x, y, open ? label : "🔒", boss ? 15 : 14, { origin: 0.5, color: "#1a1423", bold: true });
-    if (!boss || stars) text(this, x, y + r + 12, `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`, 15, { origin: 0.5, color: "#f5b453" }).setStroke("#1a1423", 3);
+    made.push(text(this, x, y, open ? label : "🔒", boss ? 15 : 14, { origin: 0.5, color: "#1a1423", bold: true }));
+    if (!boss || stars) made.push(text(this, x, y + r + 12, `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`, 15, { origin: 0.5, color: "#f5b453" }).setStroke("#1a1423", 3));
     const z = this.add.zone(x, y, r * 2 + 10, r * 2 + 10).setInteractive({ useHandCursor: open });
-    z.on("pointerup", () => { if (open) { sound.play("click"); onTap(); } else this.flash(t("adv.locked")); });
+    made.push(z);
+    // a drag across the map (portrait) is not a tap on a stage
+    z.on("pointerup", () => { if (this.dragged > 12) return; if (open) { sound.play("click"); onTap(); } else this.flash(t("adv.locked")); });
+    layer?.add(made);
   }
 
   private flash(msg: string): void {
@@ -99,7 +137,9 @@ export class AdventureScene extends Phaser.Scene {
     const pw = Math.min(520, W - 30), ph = 320, x0 = (W - pw) / 2, y0 = (H - ph) / 2;
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, 0x000000, 0.5).setOrigin(0).setInteractive(), panel(this, x0, y0, pw, ph)];
     items.push(text(this, W / 2, y0 + 24, `${st.id} · ${t(`monster.${st.monster}` as I18nKey)}`, 20, { origin: 0.5, color: "#f5b453", bold: true }));
-    if (this.textures.exists(st.monster)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, st.monster), 110));
+    const cm = `cm_${st.monster}`; // C monster (idle frame) when imported, else the older art
+    if (this.textures.exists(cm)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, cm, 0), 120));
+    else if (this.textures.exists(st.monster)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, st.monster), 110));
     items.push(text(this, x0 + 150, y0 + 60, `HP ${st.hp}`, 15, { color: UI.textDim }));
     items.push(text(this, x0 + 150, y0 + 86, fresh.length ? t("adv.newWords") : t("adv.mixed"), 15, { color: "#a6dcef", bold: true }));
     fresh.forEach((e, k) => items.push(text(this, x0 + 150, y0 + 112 + k * 26, `${e.lemma}${e.reading && e.reading !== e.lemma ? ` (${e.reading})` : ""} — ${e.translations[state.native] ?? ""}`, 15, { wrap: pw - 170 })));
