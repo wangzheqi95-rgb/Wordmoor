@@ -732,6 +732,32 @@
       "cell": 32,
       "ox": 0,
       "oy": 0
+    },
+    {
+      "name": "house-hut",
+      "file": "scenes/house-hut.png",
+      "occ": "scenes/house-hut.occ.json",
+      "walk": "scenes/house-hut.walk.json",
+      "width": 1200,
+      "height": 896,
+      "cols": 8,
+      "rows": 7,
+      "cell": 128,
+      "ox": 88,
+      "oy": 0
+    },
+    {
+      "name": "town",
+      "file": "scenes/town.png",
+      "occ": "scenes/town.occ.json",
+      "walk": "scenes/town.walk.json",
+      "width": 1376,
+      "height": 768,
+      "cols": 48,
+      "rows": 26,
+      "cell": 28.666666666666668,
+      "ox": 0,
+      "oy": 0
     }
   ]
 }

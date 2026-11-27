@@ -14,7 +14,7 @@ import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { UI } from "../art/palette";
 import { drawFrame, text } from "../ui";
 
-interface SceneEntry { name: string; file: string; fg?: string; walk: string; width: number; height: number; cols: number; rows: number; cell?: number; ox?: number; oy?: number }
+interface SceneEntry { name: string; file: string; fg?: string; walk: string; occ?: string; width: number; height: number; cols: number; rows: number; cell?: number; ox?: number; oy?: number }
 interface WalkGrid { cols: number; rows: number; cells: string[] }
 
 const CFG: AvatarConfig = { hair: "bob", eyes: "round", top: "tunic", bottom: "trousers", shoes: "boots", accessory: "none", colors: { skin: 1, hair: 1, top: 0, bottom: 0, shoes: 0, accessory: 0 } };
@@ -33,6 +33,10 @@ export class BackdropScene extends Phaser.Scene {
   private moving = false;
   private lastWalk = "";
   private editing = false;
+  /** Which grid the editor paints: walkable area, or occlusion (half-size cells). */
+  private layer: "walk" | "occ" = "walk";
+  private occ: boolean[][] = [];
+  private occPieces: Phaser.GameObjects.Image[] = [];
   private brush = 1;
   private overlay!: Phaser.GameObjects.Graphics;
   private status!: Phaser.GameObjects.Text;
@@ -51,6 +55,7 @@ export class BackdropScene extends Phaser.Scene {
     this.load.image(`scene_${e.name}`, `assets/${e.file}`);
     if (e.fg) this.load.image(`scene_${e.name}_fg`, `assets/${e.fg}`);
     this.load.json(`scene_${e.name}_walk`, `assets/${e.walk}?t=${Date.now()}`);
+    if (e.occ) this.load.json(`scene_${e.name}_occ`, `assets/${e.occ}?t=${Date.now()}`);
   }
 
   create(): void {
@@ -61,14 +66,22 @@ export class BackdropScene extends Phaser.Scene {
     this.walk = grid.cells.map((l) => [...l].map((c) => c === "1"));
     this.cw = this.ch = e.cell ?? Math.min(e.width / e.cols, e.height / e.rows);
     this.gx = e.ox ?? 0; this.gy = e.oy ?? 0;
+    const occGrid = e.occ ? (this.cache.json.get(`scene_${e.name}_occ`) as WalkGrid | undefined) : undefined;
+    this.occ = occGrid ? occGrid.cells.map((l) => [...l].map((c) => c === "1")) : Array.from({ length: e.rows * 2 }, () => new Array<boolean>(e.cols * 2).fill(false));
+    // Display: the town at 4/3 so a character 1/16 of the image tall is drawn at exactly 1:1 screen
+    // pixels; interiors fit the screen height. ?zoom= overrides. Downscaled backdrops use smooth filtering.
+    const qp = new URLSearchParams(location.search);
+    const zoom = Number(qp.get("zoom")) || (e.name === "town" ? 4 / 3 : e.name.startsWith("house") ? Math.min(1, H / e.height) : 1);
+    if (zoom < 1) this.textures.get(`scene_${e.name}`).setFilter(Phaser.Textures.FilterMode.LINEAR);
 
     // world: base image, characters (depth = feet y), foreground on top of everything in the world
     this.add.image(0, 0, `scene_${e.name}`).setOrigin(0).setDepth(-1);
     if (e.fg) this.add.image(0, 0, `scene_${e.name}_fg`).setOrigin(0).setDepth(1e6);
     const renderer = new AvatarRenderer(this, 2);
-    // character height ~ 2 cells (pass &h=<pixels> to try other sizes)
-    const target = Number(new URLSearchParams(location.search).get("h")) || this.ch * 2;
-    const scale = target / 64;
+    // the 48x64 character at 1 screen pixel per art pixel (pass &h=<image pixels> to try other sizes)
+    // interiors are close-ups: there a character is about 1/6 of the image height
+    const charH = Number(qp.get("h")) || (e.name.startsWith("house") ? e.height / 6 : 0);
+    const scale = charH ? charH / 64 : 1 / zoom;
     const start = this.firstWalkable();
     this.cell = start;
     const p = this.cellCentre(start.x, start.y);
@@ -87,8 +100,9 @@ export class BackdropScene extends Phaser.Scene {
     this.overlay = this.add.graphics().setDepth(2e6).setVisible(false);
 
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, e.width, e.height).setZoom(Number(new URLSearchParams(location.search).get("zoom")) || 1);
-    cam.startFollow(this.me.image, true, 0.15, 0.15);
+    cam.setZoom(zoom);
+    if (e.width * zoom <= W && e.height * zoom <= H) cam.centerOn(e.width / 2, e.height / 2); // whole scene fits: keep it centred
+    else { cam.setBounds(0, 0, e.width, e.height); cam.startFollow(this.me.image, true, 0.15, 0.15); }
 
     // screen-space UI on its own camera
     this.ui = this.cameras.add(0, 0, W, H);
@@ -103,23 +117,33 @@ export class BackdropScene extends Phaser.Scene {
       const z = this.add.zone(x, 14, 92, 28).setOrigin(0).setInteractive({ useHandCursor: true }).on("pointerup", (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); fn(); });
       this.uiObjs.push(g, t, z);
     };
-    btn("編輯可走範圍", W - 410, () => { this.editing = !this.editing; this.overlay.setVisible(this.editing); this.drawOverlay(); this.refreshStatus(); });
+    const toggle = (layer: "walk" | "occ") => {
+      this.editing = !(this.editing && this.layer === layer);
+      this.layer = layer;
+      this.overlay.setVisible(this.editing); this.drawOverlay(); this.refreshStatus();
+    };
+    btn("編輯可走範圍", W - 510, () => toggle("walk"));
+    btn("編輯遮擋區", W - 410, () => toggle("occ"));
     btn("全部可走", W - 310, () => { this.fill(true); });
     btn("全部不可走", W - 210, () => { this.fill(false); });
     btn("存檔", W - 110, () => void this.save());
     for (const o of this.uiObjs) cam.ignore(o);
     this.ui.ignore(this.children.list.filter((o) => !this.uiObjs.includes(o)));
+    this.buildOcclusion();
 
     // input: click to walk (or paint in edit mode), arrows/WASD to step, B = brush size
     this.input.mouse?.disableContextMenu();
     const paint = (ptr: Phaser.Input.Pointer) => {
       if (!this.editing || !ptr.isDown || ptr.y < 50) return;
       const wp = cam.getWorldPoint(ptr.x, ptr.y);
-      const cx = Math.floor((wp.x - this.gx) / this.cw), cy = Math.floor((wp.y - this.gy) / this.ch);
+      const occ = this.layer === "occ", size = occ ? this.cw / 2 : this.cw;
+      const cx = Math.floor((wp.x - this.gx) / size), cy = Math.floor((wp.y - this.gy) / size);
       const val = !(ptr.rightButtonDown() || this.keys?.SHIFT?.isDown);
       const r = Math.floor(this.brush / 2);
-      for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (this.inGrid(x, y)) this.walk[y][x] = val;
+      const grid = occ ? this.occ : this.walk;
+      for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (grid[y]?.[x] !== undefined) grid[y][x] = val;
       this.drawOverlay();
+      if (occ) this.buildOcclusion();
     };
     this.input.on("pointerdown", (ptr: Phaser.Input.Pointer) => {
       if (ptr.y < 50) return;
@@ -190,11 +214,65 @@ export class BackdropScene extends Phaser.Scene {
     for (let k = end; k !== key(from.x, from.y); k = prev.get(k)!) path.unshift({ x: k % cols, y: (k / cols) | 0 });
     return path;
   }
-  private fill(v: boolean) { this.walk = this.walk.map((r) => r.map(() => v)); this.drawOverlay(); }
+  private fill(v: boolean) {
+    if (this.layer === "occ") { this.occ = this.occ.map((r) => r.map(() => v)); this.buildOcclusion(); }
+    else this.walk = this.walk.map((r) => r.map(() => v));
+    this.drawOverlay();
+  }
+
+  /**
+   * Occluders: each connected patch of occlusion cells is cut out of the backdrop and drawn at depth =
+   * its bottom edge, so a character whose feet are above (behind) that edge is covered, one in front is not.
+   */
+  private buildOcclusion(): void {
+    for (const p of this.occPieces) p.destroy();
+    this.occPieces = [];
+    const e = this.entry, rows = this.occ.length, cols = this.occ[0]?.length ?? 0, size = this.cw / 2;
+    const src = this.textures.get(`scene_${e.name}`).getSourceImage() as HTMLImageElement;
+    const seen = rows ? this.occ.map((r) => r.map(() => false)) : [];
+    for (let y0 = 0; y0 < rows; y0++) for (let x0 = 0; x0 < cols; x0++) {
+      if (!this.occ[y0][x0] || seen[y0][x0]) continue;
+      const cells: [number, number][] = [];
+      const stack: [number, number][] = [[x0, y0]];
+      seen[y0][x0] = true;
+      while (stack.length) {
+        const [x, y] = stack.pop()!;
+        cells.push([x, y]);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && this.occ[ny][nx] && !seen[ny][nx]) { seen[ny][nx] = true; stack.push([nx, ny]); }
+        }
+      }
+      const minX = Math.min(...cells.map((c) => c[0])), maxX = Math.max(...cells.map((c) => c[0]));
+      const minY = Math.min(...cells.map((c) => c[1])), maxY = Math.max(...cells.map((c) => c[1]));
+      const px = Math.floor(this.gx + minX * size), py = Math.floor(this.gy + minY * size);
+      const pw = Math.ceil((maxX - minX + 1) * size) + 1, ph = Math.ceil((maxY - minY + 1) * size) + 1;
+      const key = `occ_${e.name}_${this.occPieces.length}_${Date.now()}`;
+      const canvas = document.createElement("canvas");
+      canvas.width = pw; canvas.height = ph;
+      const ctx = canvas.getContext("2d")!;
+      ctx.beginPath();
+      for (const [x, y] of cells) ctx.rect(Math.floor(this.gx + x * size) - px, Math.floor(this.gy + y * size) - py, Math.ceil(size) + 1, Math.ceil(size) + 1);
+      ctx.clip();
+      ctx.drawImage(src, px, py, pw, ph, 0, 0, pw, ph);
+      if (this.textures.exists(key)) this.textures.remove(key);
+      this.textures.addCanvas(key, canvas);
+      const img = this.add.image(px, py, key).setOrigin(0).setDepth(py + ph);
+      this.ui?.ignore(img);
+      this.occPieces.push(img);
+    }
+  }
 
   private drawOverlay(): void {
     const g = this.overlay.clear();
     if (!this.editing) return;
+    if (this.layer === "occ") {
+      const size = this.cw / 2;
+      for (let y = 0; y < this.occ.length; y++) for (let x = 0; x < this.occ[y].length; x++) {
+        if (this.occ[y][x]) g.fillStyle(0x4a6cff, 0.45).fillRect(this.gx + x * size, this.gy + y * size, size, size);
+      }
+      return;
+    }
     for (let y = 0; y < this.entry.rows; y++) for (let x = 0; x < this.entry.cols; x++) {
       g.fillStyle(this.walk[y][x] ? 0x5fd35f : 0xe0484f, this.walk[y][x] ? 0.22 : 0.38).fillRect(this.gx + x * this.cw, this.gy + y * this.ch, this.cw, this.ch);
     }
@@ -206,14 +284,16 @@ export class BackdropScene extends Phaser.Scene {
 
   private refreshStatus(extra = ""): void {
     const e = this.entry;
-    this.status.setText(`${e.name}  ${e.width}×${e.height}  格 ${e.cols}×${e.rows}  ${this.editing ? `編輯中：左鍵塗可走、右鍵或 Shift 塗不可走、B 筆刷 ${this.brush}` : "點地面走路／方向鍵"}  ${extra}`);
+    const what = this.layer === "occ" ? "遮擋區（藍）：左鍵塗、右鍵或 Shift 擦" : "可走範圍：左鍵塗可走、右鍵或 Shift 塗不可走";
+    this.status.setText(`${e.name}  ${e.width}×${e.height}  格 ${e.cols}×${e.rows}  ${this.editing ? `編輯${what}、B 筆刷 ${this.brush}` : "點地面走路／方向鍵"}  ${extra}`);
   }
 
   private async save(): Promise<void> {
-    const body = JSON.stringify({ cols: this.entry.cols, rows: this.entry.rows, cells: this.walk.map((r) => r.map((v) => (v ? "1" : "0")).join("")) });
+    const pack = (g: boolean[][]) => JSON.stringify({ cols: g[0]?.length ?? 0, rows: g.length, cells: g.map((r) => r.map((v) => (v ? "1" : "0")).join("")) });
+    const post = (kind: "walk" | "occ", body: string) => fetch(`/__dev/scene-walk?name=${encodeURIComponent(this.entry.name)}&kind=${kind}`, { method: "POST", headers: { "content-type": "application/json" }, body });
     try {
-      const r = await fetch(`/__dev/scene-walk?name=${encodeURIComponent(this.entry.name)}`, { method: "POST", headers: { "content-type": "application/json" }, body });
-      this.refreshStatus(r.ok ? "已存檔 ✓" : `存檔失敗（${r.status}）`);
+      const [a, b] = await Promise.all([post("walk", pack(this.walk)), post("occ", pack(this.occ))]);
+      this.refreshStatus(a.ok && b.ok ? "已存檔 ✓（可走範圍＋遮擋區）" : `存檔失敗（${a.status}/${b.status}）`);
     } catch { this.refreshStatus("存檔失敗（開發伺服器？）"); }
   }
 }
