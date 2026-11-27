@@ -25,6 +25,22 @@ import zhB1b from "./zh-b1b.js";
 import zhB2a from "./zh-b2a.js";
 import zhB2b from "./zh-b2b.js";
 
+import enA2b from "./en-a2b.js";
+import enB1c from "./en-b1c.js";
+import enB2c from "./en-b2c.js";
+import enB2d from "./en-b2d.js";
+import jaA2b from "./ja-a2b.js";
+import jaB1c from "./ja-b1c.js";
+import jaB2c from "./ja-b2c.js";
+import jaB2d from "./ja-b2d.js";
+import esA2b from "./es-a2b.js";
+import esB1c from "./es-b1c.js";
+import esB2c from "./es-b2c.js";
+import esB2d from "./es-b2d.js";
+import zhA2b from "./zh-a2b.js";
+import zhB1c from "./zh-b1c.js";
+import zhB2c from "./zh-b2c.js";
+import zhB2d from "./zh-b2d.js";
 export const BATCHES: { lang: LearningLang; name: string; text: string }[] = [
   { lang: "en", name: "en-a1", text: enA1 },
   { lang: "en", name: "en-a2", text: enA2 },
@@ -50,4 +66,21 @@ export const BATCHES: { lang: LearningLang; name: string; text: string }[] = [
   { lang: "zh", name: "zh-b1b", text: zhB1b },
   { lang: "zh", name: "zh-b2a", text: zhB2a },
   { lang: "zh", name: "zh-b2b", text: zhB2b },
+  // round 3 (2026-11-28): A2 / B1 / B2 toward 2,500 words per language, drafts
+  { lang: "en", name: "en-a2b", text: enA2b },
+  { lang: "en", name: "en-b1c", text: enB1c },
+  { lang: "en", name: "en-b2c", text: enB2c },
+  { lang: "en", name: "en-b2d", text: enB2d },
+  { lang: "ja", name: "ja-a2b", text: jaA2b },
+  { lang: "ja", name: "ja-b1c", text: jaB1c },
+  { lang: "ja", name: "ja-b2c", text: jaB2c },
+  { lang: "ja", name: "ja-b2d", text: jaB2d },
+  { lang: "es", name: "es-a2b", text: esA2b },
+  { lang: "es", name: "es-b1c", text: esB1c },
+  { lang: "es", name: "es-b2c", text: esB2c },
+  { lang: "es", name: "es-b2d", text: esB2d },
+  { lang: "zh", name: "zh-a2b", text: zhA2b },
+  { lang: "zh", name: "zh-b1c", text: zhB1c },
+  { lang: "zh", name: "zh-b2c", text: zhB2c },
+  { lang: "zh", name: "zh-b2d", text: zhB2d },
 ];
