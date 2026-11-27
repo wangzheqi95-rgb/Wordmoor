@@ -19,7 +19,7 @@ export const UI = {
   good: hex("c"),
   goodText: "#c9e07a",
   bad: hex("6"),
-  badText: "#e0703a",
+  badText: "#f08a5c",
   hpHigh: hex("c"),
   hpMid: hex("8"),
   hpLow: hex("6"),

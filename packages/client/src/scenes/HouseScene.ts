@@ -173,7 +173,7 @@ export class HouseScene extends Phaser.Scene {
         this.drawBoard(px, py + 150, pw, ph - 150, true);
       } else text(this, px + 12, py + 12, t("room.soon"), 14, { wrap: pw - 24, color: "#a99bb5" });
     }
-    if (this.toast) text(this, W / 2, H - 76, this.toast, 15, { origin: 0.5, color: "#e0703a" });
+    if (this.toast) text(this, W / 2, H - 76, this.toast, 15, { origin: 0.5, color: "#f08a5c" });
     button(this, W / 2, H - 36, 200, 44, this.edit ? t("house.done") : t("common.back"), () => {
       if (this.edit) { this.edit = false; this.selected = null; this.draw(); } else this.scene.start(this.visiting ? "Town" : "Menu");
     }, 18);

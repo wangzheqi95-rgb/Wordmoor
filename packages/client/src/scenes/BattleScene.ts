@@ -11,7 +11,7 @@ import type { BattleDriver, DriverStatus } from "../battle/driver";
 import { LocalDriver } from "../battle/localDriver";
 import { t } from "../i18n";
 import { OnlineDriver } from "../net/onlineDriver";
-import { state } from "../state";
+import { motionOK, state } from "../state";
 import { sound } from "../sound";
 import { canSpeak, speak, speakAlways } from "../speech";
 import { button, drawFrame, fitSprite, isPortrait, panel, text, type Button } from "../ui";
@@ -423,8 +423,10 @@ export class BattleScene extends Phaser.Scene {
     this.lemma.setText("");
     const name = this.displayName(m.opponent);
     this.say(m.opponent.isBot ? t("battle.appears", { name }) : t("battle.vsPlayer", { name }));
-    this.tweens.add({ targets: this.oppSprite, x: { from: this.scale.width + 80, to: this.L.oppSprite[0] }, duration: 600, ease: "Back.easeOut" });
-    this.tweens.add({ targets: this.youSprite, x: { from: -80, to: this.L.youSprite[0] }, duration: 600, ease: "Back.easeOut" });
+    if (motionOK()) {
+      this.tweens.add({ targets: this.oppSprite, x: { from: this.scale.width + 80, to: this.L.oppSprite[0] }, duration: 600, ease: "Back.easeOut" });
+      this.tweens.add({ targets: this.youSprite, x: { from: -80, to: this.L.youSprite[0] }, duration: 600, ease: "Back.easeOut" });
+    }
   }
 
   private onRoundStart(m: RoundStartMsg): void {
@@ -549,7 +551,7 @@ export class BattleScene extends Phaser.Scene {
     const hit = (m.opponent.damageDealt > 0 ? `  ·  ${t("battle.oppHit", { n: m.opponent.damageDealt })}` : "") + (m.you.blocked ? `  ·  ${t("battle.blocked", { n: m.you.blocked })}` : "");
     this.say(line.text + hit, line.color);
     const ev = m.boss?.event;
-    if (ev) this.time.delayedCall(1000, () => { if (this.scene.isActive()) { this.say(t(`boss.${ev}` as never), "#f29bb8"); this.cameras.main.shake(180, 0.006); } });
+    if (ev) this.time.delayedCall(1000, () => { if (this.scene.isActive()) { this.say(t(`boss.${ev}` as never), "#f29bb8"); if (motionOK()) this.cameras.main.shake(180, 0.006); } });
     // reveal: the word, its reading and the right meaning stay on screen, and the word is spoken
     const q = this.question;
     if (q) {
@@ -572,8 +574,8 @@ export class BattleScene extends Phaser.Scene {
     // You attack first, then the opponent.
     this.attack(this.youSprite, this.oppSprite, m.you.damageDealt, () => this.oppHp.set(m.hp.opponent), 0);
     this.attack(this.oppSprite, this.youSprite, m.opponent.damageDealt, () => this.youHp.set(m.hp.you), 650);
-    if (m.you.selfDamage) this.time.delayedCall(650, () => { this.youHp.set(m.hp.you); this.floatNumber(this.youSprite, m.you.selfDamage, "#e0703a"); });
-    if (m.opponent.selfDamage) this.time.delayedCall(300, () => { this.oppHp.set(m.hp.opponent); this.floatNumber(this.oppSprite, m.opponent.selfDamage, "#e0703a"); });
+    if (m.you.selfDamage) this.time.delayedCall(650, () => { this.youHp.set(m.hp.you); this.floatNumber(this.youSprite, m.you.selfDamage, "#f08a5c"); });
+    if (m.opponent.selfDamage) this.time.delayedCall(300, () => { this.oppHp.set(m.hp.opponent); this.floatNumber(this.oppSprite, m.opponent.selfDamage, "#f08a5c"); });
   }
 
   private outcomeLine(r: RoundResult): { text: string; color: string } {
@@ -608,8 +610,8 @@ export class BattleScene extends Phaser.Scene {
         sound.play("hit");
         setPose(to, "hurt");
         this.time.delayedCall(420, () => setPose(to, "idle"));
-        this.tweens.add({ targets: to, alpha: 0.2, duration: 70, yoyo: true, repeat: 2 });
-        const n = text(this, to.x, to.y - 60, `-${dmg}`, 26, { origin: 0.5, color: "#e0703a", bold: true }).setDepth(50);
+        if (motionOK()) this.tweens.add({ targets: to, alpha: 0.2, duration: 70, yoyo: true, repeat: 2 }); // hit blink (off with reduced motion)
+        const n = text(this, to.x, to.y - 60, `-${dmg}`, 26, { origin: 0.5, color: "#f08a5c", bold: true }).setDepth(50);
         this.tweens.add({ targets: n, y: n.y - 40, alpha: 0, duration: 900, onComplete: () => n.destroy() });
       },
     });

@@ -64,6 +64,8 @@ export function button(
     const fill = kind !== "normal" ? fills[kind] : hover && enabled ? UI.panelLight : UI.panel;
     drawFrame(g, -w / 2, -h / 2, w, h, fill, kind === "normal" && hover && enabled ? UI.accent : UI.border);
     lbl.setAlpha(enabled ? 1 : 0.45);
+    // contrast (WCAG 4.5:1): light text on the green "correct" fill is only 2.1:1, so that one uses dark text
+    lbl.setColor(kind === "good" ? "#1a1423" : UI.text);
   };
   const zone = scene.add.zone(0, 0, w + 8, h + 8).setInteractive({ useHandCursor: true });
   c.add(zone);

@@ -33,7 +33,7 @@ export class ResultScene extends Phaser.Scene {
     save();
 
     const title = end.result === "win" ? t("result.win") : end.result === "loss" ? t("result.loss") : t("result.draw");
-    const color = end.result === "win" ? "#f5b453" : end.result === "loss" ? "#e0703a" : "#a6dcef";
+    const color = end.result === "win" ? "#f5b453" : end.result === "loss" ? "#f08a5c" : "#a6dcef";
     text(this, W / 2, 44, title, 40, { origin: 0.5, color, bold: true });
     let y = 92;
     if (end.reason === "forfeit" && end.result === "win") { text(this, W / 2, y, t("result.forfeit"), 18, { origin: 0.5 }); y += 30; }
@@ -90,8 +90,15 @@ export class ResultScene extends Phaser.Scene {
     const by = H - 50;
     if (mode === "friendly") button(this, W / 2 - 130, by, 230, 50, t("menu.town"), () => this.scene.start("Town"), 20);
     else button(this, W / 2 - 130, by, 230, 50, t("result.again"), () => this.scene.start("Battle", { mode, stageId: data.stageId ?? undefined, chapterId: data.chapterId ?? undefined }), 20);
-    if (adventure) button(this, W / 2 + 130, by, 230, 50, t("adv.map"), () => this.scene.start("Adventure", { chapterId: data.chapterId ?? (data.stageId ? findStage(data.stageId)?.chapter.id : undefined) }), 20);
-    else button(this, W / 2 + 130, by, 230, 50, t("result.menu"), () => this.scene.start("Menu"), 20);
+    const again = () => mode === "friendly" ? this.scene.start("Town") : this.scene.start("Battle", { mode, stageId: data.stageId ?? undefined, chapterId: data.chapterId ?? undefined });
+    const onward = () => adventure ? this.scene.start("Adventure", { chapterId: data.chapterId ?? (data.stageId ? findStage(data.stageId)?.chapter.id : undefined) }) : this.scene.start("Menu");
+    if (adventure) button(this, W / 2 + 130, by, 230, 50, t("adv.map"), onward, 20);
+    else button(this, W / 2 + 130, by, 230, 50, t("result.menu"), onward, 20);
+    // keyboard: Enter = map / menu, R = play again (the whole battle loop works without a mouse)
+    this.input.keyboard?.on("keydown", (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") onward();
+      else if (e.key.toLowerCase() === "r") again();
+    });
   }
 
   /** Tell the server about an adventure clear; the first clear of a stage or boss pays coins once. */

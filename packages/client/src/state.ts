@@ -38,9 +38,17 @@ export interface ClientSettings {
   listening: boolean;
   /** Character art: "a" = style A (classic two-head-tall, art direction C) or "classic" = the earlier hero. */
   charStyle: "a" | "classic";
+  /** Fewer moving effects: no screen shake, no blinking hit flash, no drifting backgrounds (default: the OS setting). */
+  reduceMotion: boolean;
+  /** Single-player answer time: 1 (standard), 1.5 or 2. Online battles always use the standard time. */
+  timeScale: number;
 }
 
-const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5, listening: true, charStyle: "a" };
+const prefersReducedMotion = (): boolean => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5, listening: true, charStyle: "a", reduceMotion: prefersReducedMotion(), timeScale: 1 };
+
+/** Whether decorative motion (shake, blinking, drifting) may play (accessibility setting). */
+export const motionOK = (): boolean => !state.settings.reduceMotion;
 
 /**
  * `?profile=name` keeps a separate local profile (and guest account) per tab,
@@ -59,6 +67,7 @@ function load(): LocalState {
     if (!raw) return defaults();
     const s = { ...defaults(), ...JSON.parse(raw) } as LocalState;
     s.settings = { ...DEFAULT_SETTINGS, ...(s.settings ?? {}) };
+    if (![1, 1.5, 2].includes(s.settings.timeScale)) s.settings.timeScale = 1;
     if (!isNativeLang(s.native)) s.native = defaults().native;
     if (s.learning !== null && !isLearningLang(s.learning)) s.learning = null;
     for (const [k, v] of Object.entries(s.bands)) if (!isCefr(v)) delete s.bands[k as LearningLang];

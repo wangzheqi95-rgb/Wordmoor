@@ -13,7 +13,7 @@ import { goalsApi, isChildOffline } from "../net/api";
 import { sound } from "../sound";
 import { speakAlways } from "../speech";
 import { music } from "../music";
-import { reviewList, save, state } from "../state";
+import { motionOK, reviewList, save, state } from "../state";
 import { button, isPortrait, panel, text, type Button } from "../ui";
 
 export const SPELL_ROUNDS = 8;
@@ -169,8 +169,8 @@ export class SpellScene extends Phaser.Scene {
     }
     this.attempts++;
     sound.play("wrong");
-    this.slots.forEach((s) => s.setColor("#e0703a"));
-    this.cameras.main.shake(120, 0.004);
+    this.slots.forEach((s) => s.setColor("#f08a5c"));
+    if (motionOK()) this.cameras.main.shake(120, 0.004);
     if (this.attempts < ATTEMPTS) { this.time.delayedCall(600, () => this.clearPicks()); return; }
     // show the answer, keep the word for review
     this.locked = true;

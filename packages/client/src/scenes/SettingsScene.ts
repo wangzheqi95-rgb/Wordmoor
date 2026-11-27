@@ -19,7 +19,7 @@ export class SettingsScene extends Phaser.Scene {
     const s = state.settings;
     text(this, W / 2, 34, t("settings.title"), 30, { origin: 0.5, color: "#f5b453", bold: true });
     const pw = Math.min(560, W - 40), px = (W - pw) / 2;
-    panel(this, px, 70, pw, 384);
+    panel(this, px, 70, pw, 456);
     const onOff = (v: boolean) => (v ? t("settings.on") : t("settings.off"));
     const row = (y: number, label: string, value: string, onClick: () => void) => {
       text(this, px + 16, y, label, 17, { origin: [0, 0.5], wrap: pw - 160 });
@@ -44,11 +44,15 @@ export class SettingsScene extends Phaser.Scene {
       void saveServerSettings({ chatFreeText: s.chatFreeText });
       this.draw();
     });
-    button(this, W / 2, 364, pw - 40, 36, t("settings.language"), () => this.scene.start("Language"), 17);
-    button(this, W / 2, 408, pw - 40, 36, t("settings.placement"), () => {
+    row(364, t("settings.reduceMotion"), onOff(s.reduceMotion), () => { s.reduceMotion = !s.reduceMotion; save(); this.draw(); });
+    row(408, t("settings.timeScale"), s.timeScale === 1 ? t("settings.timeStandard") : `×${s.timeScale}`, () => {
+      s.timeScale = s.timeScale === 1 ? 1.5 : s.timeScale === 1.5 ? 2 : 1; save(); this.draw();
+    });
+    button(this, W / 2, 452, pw - 40, 36, t("settings.language"), () => this.scene.start("Language"), 17);
+    button(this, W / 2, 496, pw - 40, 36, t("settings.placement"), () => {
       delete state.bands[state.learning!]; save(); this.scene.start("Placement");
     }, 17);
-    text(this, W / 2, 472, state.account ? t("settings.account", { name: state.account.name }) : t("settings.noAccount"), 14, { origin: 0.5, color: "#a99bb5" });
+    text(this, W / 2, 548, state.account ? t("settings.account", { name: state.account.name }) : t("settings.noAccount"), 14, { origin: 0.5, color: "#a99bb5" });
     button(this, W / 2, H - 40, 200, 44, t("common.back"), () => this.scene.start("Menu"), 18);
   }
 }

@@ -59,6 +59,11 @@ export class AdventureScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.onEnter = null;
+    this.input.keyboard?.on("keydown", (e: KeyboardEvent) => {
+      if ((e.key === "Enter" || e.key === " ") && this.onEnter) this.onEnter();
+      else if (e.key === "Escape") this.closeOverlay();
+    });
     music.play("town");
     this.overlay = null;
     const W = this.scale.width, H = this.scale.height, portrait = isPortrait(this);
@@ -172,7 +177,7 @@ export class AdventureScene extends Phaser.Scene {
     this.time.delayedCall(1600, () => tx.destroy());
   }
 
-  private closeOverlay(): void { this.overlay?.destroy(); this.overlay = null; }
+  private closeOverlay(): void { this.overlay?.destroy(); this.overlay = null; this.onEnter = null; }
 
   /** Stage card: monster, its HP, the new words, stars; start (with new-word cards first). */
   private openStage(i: number): void {
@@ -197,6 +202,7 @@ export class AdventureScene extends Phaser.Scene {
     items.push(button(this, W / 2 - 100, y0 + ph - 36, 180, 44, t("adv.start"), go, 17).container);
     items.push(button(this, W / 2 + 100, y0 + ph - 36, 180, 44, t("common.back"), () => this.closeOverlay(), 16).container);
     this.overlay = this.add.container(0, 0, items).setDepth(100);
+    this.onEnter = go;
   }
 
   /** Start a stage: new-word cards first when it has new words, then the fight (also used by tests). */
@@ -210,6 +216,8 @@ export class AdventureScene extends Phaser.Scene {
 
   /** Next card, or the fight after the last one (also used by tests). */
   cardIndex = 0;
+  /** Keyboard: Enter / Space does the open panel's main action (start the stage, next card, fight); Esc closes it. */
+  private onEnter: (() => void) | null = null;
   nextCard: () => void = () => {};
 
   /** New-word cards (design doc §5.5): one word at a time, untimed, with sound; then the fight. */
@@ -233,6 +241,7 @@ export class AdventureScene extends Phaser.Scene {
       else this.openCards(words, k + 1, stageId);
     }, 17).container);
     this.overlay = this.add.container(0, 0, items).setDepth(100);
+    this.onEnter = () => this.nextCard();
     speakAlways(e.lemma, state.learning!);
   }
 
@@ -242,10 +251,11 @@ export class AdventureScene extends Phaser.Scene {
     const boss = BOSSES[this.chapter.boss];
     const pw = Math.min(480, W - 30), ph = 240, x0 = (W - pw) / 2, y0 = (H - ph) / 2;
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, 0x000000, 0.5).setOrigin(0).setInteractive(), panel(this, x0, y0, pw, ph)];
-    items.push(text(this, W / 2, y0 + 26, t(boss.nameKey as I18nKey), 22, { origin: 0.5, color: "#e0703a", bold: true }));
+    items.push(text(this, W / 2, y0 + 26, t(boss.nameKey as I18nKey), 22, { origin: 0.5, color: "#f08a5c", bold: true }));
     items.push(text(this, W / 2, y0 + 86, t("adv.bossInfo", { hp: boss.hp, rounds: boss.rounds }), 15, { origin: 0.5, wrap: pw - 40, align: "center" }));
     items.push(button(this, W / 2 - 100, y0 + ph - 36, 180, 44, t("adv.start"), () => this.scene.start("Battle", { mode: "boss", chapterId: this.chapter.id }), 17).container);
     items.push(button(this, W / 2 + 100, y0 + ph - 36, 180, 44, t("common.back"), () => this.closeOverlay(), 16).container);
     this.overlay = this.add.container(0, 0, items).setDepth(100);
+    this.onEnter = () => this.scene.start("Battle", { mode: "boss", chapterId: this.chapter.id });
   }
 }

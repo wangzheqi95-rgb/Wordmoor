@@ -4,7 +4,7 @@ import {
 import { MONSTERS } from "../art/sprites";
 import { t } from "../i18n";
 import type { BattleDriver, BattleHandlers } from "./driver";
-import { reviewList } from "../state";
+import { reviewList, state } from "../state";
 
 const BAND_RATING: Record<Cefr, number> = { A1: 1000, A2: 1150, B1: 1300, B2: 1450, C1: 1600, C2: 1750 };
 
@@ -58,6 +58,8 @@ export class LocalDriver implements BattleDriver {
         ...(boss ? { boss } : {}),
         ...(st ? { foe: { hp: st.hp } } : {}),
         ...(this.stage ? { wordIds: this.stage.wordIds } : {}),
+        // single-player accessibility: longer answer time (Settings); online battles never get this
+        ...(state.settings.timeScale > 1 ? { timeScale: state.settings.timeScale } : {}),
         participants: [
           { native: this.native, card: { name: t("hero.you"), rating, isBot: false, sprite: "hero" }, reviewWeights: this.weights() },
           { native: this.native, card: { name: monster.nameKey, rating: bot.rating, isBot: true, sprite: monster.sprite }, bot },

@@ -14,7 +14,7 @@ import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { nextStep } from "../flow";
 import { ageGroupFrom, type AgeGroup } from "@lingo/shared";
 import { t } from "../i18n";
-import { save, state } from "../state";
+import { motionOK, save, state } from "../state";
 import { button, text } from "../ui";
 
 const DOZE_AFTER_MS = 6000;
@@ -70,7 +70,7 @@ export class TitleScene extends Phaser.Scene {
     const title = text(this, W / 2, H * 0.17, t("app.title"), 52, { origin: 0.5, color: "#fff6dc", bold: true });
     title.setStroke("#5c3220", 8).setShadow(0, 4, "#3e2838", 0, true, true);
     text(this, W / 2, H * 0.17 + 48, t("app.tagline"), 18, { origin: 0.5, color: "#5c3220", bold: true }).setStroke("#fff6dc", 4);
-    this.tweens.add({ targets: title, y: title.y - 4, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    if (motionOK()) this.tweens.add({ targets: title, y: title.y - 4, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
 
     // the player's character on the path
     const hx = W / 2, hy = groundY + T * Z * 1.7;
@@ -101,7 +101,7 @@ export class TitleScene extends Phaser.Scene {
     const clampX = (x: number) => Math.min(0, Math.max(W - IW * z, x)), clampY = (y: number) => Math.min(0, Math.max(H - IH * z, y));
     const hy = portrait ? H * 0.66 : H * 0.7;
     bg.setPosition(clampX(W / 2 - FX * z), clampY(hy - FY * z));
-    this.tweens.add({ targets: bg, x: clampX(bg.x - 24), duration: 14000, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    if (motionOK()) this.tweens.add({ targets: bg, x: clampX(bg.x - 24), duration: 14000, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
     const shade = this.add.graphics().setDepth(5);
     shade.fillGradientStyle(0x2b1d33, 0x2b1d33, 0x2b1d33, 0x2b1d33, 0.42, 0.42, 0, 0).fillRect(0, 0, W, H * 0.3);
     shade.fillGradientStyle(0x2b1d33, 0x2b1d33, 0x2b1d33, 0x2b1d33, 0, 0, 0.5, 0.5).fillRect(0, H * 0.68, W, H * 0.32);
@@ -110,7 +110,7 @@ export class TitleScene extends Phaser.Scene {
     const title = text(this, W / 2, ty, t("app.title"), portrait ? 48 : 56, { origin: 0.5, color: "#fff6dc", bold: true }).setDepth(10);
     title.setStroke("#5c3220", 9).setShadow(0, 5, "#2b1d33", 0, true, true);
     text(this, W / 2, ty + (portrait ? 46 : 52), t("app.tagline"), 18, { origin: 0.5, color: "#5c3220", bold: true }).setStroke("#fff6dc", 5).setDepth(10);
-    this.tweens.add({ targets: title, y: title.y - 4, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    if (motionOK()) this.tweens.add({ targets: title, y: title.y - 4, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
 
     const hx = W / 2, S = portrait ? 4 : 4.5;
     addShadow(this, hx, hy, 22, S * 0.9).setDepth(19);

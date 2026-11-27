@@ -54,6 +54,8 @@ export interface SessionOptions {
   foe?: { hp: number; rounds?: number };
   /** Ask only these words while any are left (an adventure chapter's words). */
   wordIds?: readonly string[];
+  /** Single-player only (accessibility setting): answer time ×1.5 or ×2; speed bonuses scale with it. Never for online. */
+  timeScale?: number;
 }
 
 export interface SideSummary {
@@ -240,7 +242,7 @@ export class BattleSession {
     this.used.add(prompt.id);
     const q = buildQuestion(this.deps.bank, prompt, natives, this.deps.rng, wanted);
     this.question = q;
-    this.roundCfg = { ...this.config, roundTimeMs: KIND_TIME_MS[q.kind] };
+    this.roundCfg = { ...this.config, roundTimeMs: Math.round(KIND_TIME_MS[q.kind] * Math.min(2, Math.max(1, this.opts.timeScale ?? 1))) };
     this.answers = [this.empty(), this.empty()];
     this.cardThisRound = [false, false];
     this.removed = [null, null];

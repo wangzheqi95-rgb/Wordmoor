@@ -155,3 +155,25 @@ describe("Mandarin pinyin-tone question", () => {
     expect(_ms("chá", "zh", _rng(1), new Set())).toHaveLength(3);
   });
 });
+
+import { BattleSession as _BS, createRng as _r2, MSG as _MSG, type RoundStartMsg as _RS, type WordEntry as _WE } from "../src/index.js";
+describe("single-player time scale (accessibility)", () => {
+  it("multiplies the answer time, clamped to x1-x2", () => {
+    const tr = (i: number) => ({ en: `w${i}`, "zh-Hant": `字${i}`, "zh-Hans": `字${i}`, ja: `語${i}`, es: `p${i}` });
+    const bank = Array.from({ length: 20 }, (_, i) => ({ id: `en:word${i}x:noun`, lang: "en", lemma: `word${i}x`, pos: "noun", cefr: "A1", translations: tr(i) }) as unknown as _WE);
+    const limit = (timeScale?: number) => {
+      let got = 0;
+      const queue: (() => void)[] = [];
+      const s = new _BS({ bank, rng: _r2(1), now: () => 0, setTimer: (fn) => { queue.push(fn); return 0; }, clearTimer: () => {}, send: (side, type, p) => { if (side === 0 && type === _MSG.roundStart && !got) got = (p as _RS).timeLimitMs; } },
+        { learning: "en", levels: ["A1"], introMs: 0, ...(timeScale ? { timeScale } : {}), participants: [
+          { native: "en", card: { name: "a", rating: 1000, isBot: false, sprite: "hero" } },
+          { native: "en", card: { name: "b", rating: 1000, isBot: true, sprite: "x" }, bot: { rating: 1000, accuracy: 0.5, meanMs: 4000 } }] });
+      s.start();
+      for (let i = 0; i < 5 && !got; i++) queue.shift()?.();
+      return got;
+    };
+    expect(limit()).toBe(7000);
+    expect(limit(1.5)).toBe(10500);
+    expect(limit(5)).toBe(14000);
+  });
+});
