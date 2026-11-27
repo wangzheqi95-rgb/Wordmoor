@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { itemById, tierOf, newHouse, sellBackPrice, type HouseState, type I18nKey, type OwnedItem } from "@lingo/shared";
+import { paintRoom } from "../art/interior";
 import { t } from "../i18n";
 import { ensureAccount, fetchHouse, fetchProfile, likeHouse, shopApi } from "../net/api";
 import { sound } from "../sound";
@@ -67,12 +68,17 @@ export class HouseScene extends Phaser.Scene {
     const gw = tier.grid.w * TILE * zoom, gh = (tier.grid.h + 1) * TILE * zoom;
     const ox = portrait ? (W - gw) / 2 : 24 + (areaW - gw) / 2, oy = 80;
     this.grid = { x: ox, y: oy + TILE * zoom, zoom };
-    for (let x = 0; x < tier.grid.w; x++) {
-      this.add.image(ox + x * TILE * zoom, oy, "tile_wall").setOrigin(0).setScale(zoom);
-      for (let y = 0; y < tier.grid.h; y++) {
-        const tile = this.add.image(ox + x * TILE * zoom, oy + (y + 1) * TILE * zoom, "tile_floor").setOrigin(0).setScale(zoom);
-        if (this.edit) tile.setInteractive().on("pointerup", () => void this.tapCell(x, y));
-      }
+    // procedural room (panelled wall, plank floor, window light); one texture per house size
+    const roomKey = `room_${tier.grid.w}x${tier.grid.h + 1}`;
+    if (!this.textures.exists(roomKey)) {
+      const canvas = document.createElement("canvas");
+      canvas.width = tier.grid.w * TILE; canvas.height = (tier.grid.h + 1) * TILE;
+      paintRoom(canvas.getContext("2d")!, tier.grid.w, tier.grid.h + 1, TILE, 1, Math.max(1, tier.grid.w - 2));
+      this.textures.addCanvas(roomKey, canvas);
+    }
+    this.add.image(ox, oy, roomKey).setOrigin(0).setScale(zoom);
+    if (this.edit) for (let x = 0; x < tier.grid.w; x++) for (let y = 0; y < tier.grid.h; y++) {
+      this.add.zone(ox + x * TILE * zoom, oy + (y + 1) * TILE * zoom, TILE * zoom, TILE * zoom).setOrigin(0).setInteractive().on("pointerup", () => void this.tapCell(x, y));
     }
     // draw back-to-front (by footprint bottom) instead of using depth, so UI added later stays on top
     const bottomOf = (i: OwnedItem) => i.at!.y + (itemById(i.itemId)?.size.h ?? 1);
