@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { itemById, tierOf, newHouse, sellBackPrice, type HouseState, type I18nKey, type OwnedItem } from "@lingo/shared";
 import { paintRoom } from "../art/interior";
+import { sunOverlay } from "../art/lighting";
 import { t } from "../i18n";
 import { ensureAccount, fetchHouse, fetchProfile, likeHouse, shopApi } from "../net/api";
 import { sound } from "../sound";
@@ -77,6 +78,8 @@ export class HouseScene extends Phaser.Scene {
       this.textures.addCanvas(roomKey, canvas);
     }
     this.add.image(ox, oy, roomKey).setOrigin(0).setScale(zoom);
+    const sun = sunOverlay(this, gw, gh);
+    if (sun) this.add.image(ox, oy, sun).setOrigin(0).setDepth(1);
     if (this.edit) for (let x = 0; x < tier.grid.w; x++) for (let y = 0; y < tier.grid.h; y++) {
       this.add.zone(ox + x * TILE * zoom, oy + (y + 1) * TILE * zoom, TILE * zoom, TILE * zoom).setOrigin(0).setInteractive().on("pointerup", () => void this.tapCell(x, y));
     }

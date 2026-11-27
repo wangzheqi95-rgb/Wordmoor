@@ -4,7 +4,7 @@ import {
   type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer, type TownTile,
 } from "@lingo/shared";
 import { paintGround } from "../art/ground";
-import { addGlow, addShadow, OBJECT_LIGHTS } from "../art/lighting";
+import { addGlow, addShadow, OBJECT_LIGHTS, sunOverlay } from "../art/lighting";
 import { bridgeTexture, stairsTexture } from "../art/terrainProps";
 import { GROUND_OF, needsTile, townSprites } from "../art/townLayout";
 import { UI } from "../art/palette";
@@ -112,6 +112,8 @@ export class TownScene extends Phaser.Scene {
 
   private drawHud(): void {
     const W = this.scale.width, H = this.scale.height;
+    const sun = sunOverlay(this, W, H); // "mid" look only; drawn first by the UI camera so the HUD stays on top
+    if (sun) this.ui(this.add.image(0, 0, sun).setOrigin(0).setDepth(-1));
     const bar = this.add.graphics();
     bar.fillStyle(UI.bg, 0.85).fillRect(0, H - 56, W, 56).fillRect(0, 0, W, 40);
     this.ui(bar);

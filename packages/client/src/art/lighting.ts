@@ -4,6 +4,7 @@
  * later night mode but are off in daytime (DAYTIME).
  */
 import Phaser from "phaser";
+import { LOOK } from "./look";
 
 export const DAYTIME = true;
 const GLOW = "fx_glow";
@@ -30,7 +31,7 @@ function shadowTexture(scene: Phaser.Scene, w: number, h: number, color: string)
  * w = its width in art pixels, scale = the art's zoom (so shadow pixels match art pixels).
  * Default colour is a darker grass green; pass a brown for wooden floors.
  */
-export function addShadow(scene: Phaser.Scene, x: number, bottom: number, w: number, scale = 1, color = "#2f7d4a", alpha = 0.55): Phaser.GameObjects.Image {
+export function addShadow(scene: Phaser.Scene, x: number, bottom: number, w: number, scale = 1, color = LOOK === "mid" ? "#285f3e" : "#2f7d4a", alpha = 0.55): Phaser.GameObjects.Image {
   const sw = Math.max(4, Math.round(w * 0.7)), sh = Math.max(2, Math.round(sw * 0.28));
   return scene.add.image(Math.round(x + scale * sw * 0.08), Math.round(bottom + scale), shadowTexture(scene, sw, sh, color))
     .setOrigin(0.5, 1).setScale(scale).setAlpha(alpha);
@@ -58,3 +59,18 @@ export const OBJECT_LIGHTS: Record<string, { dx: number; dy: number; r: number }
   obj_lamp: [{ dx: 0, dy: -26, r: 22 }],
   obj_cottage: [{ dx: -12, dy: -40, r: 9 }, { dx: 14, dy: -26, r: 8 }],
 };
+
+/** "mid" look only: a soft warm sunlight from the top-left over the view (no vignette, no cool tint). Returns a texture key or null. */
+export function sunOverlay(scene: Phaser.Scene, w: number, h: number): string | null {
+  if (LOOK !== "mid") return null;
+  const W = Math.max(8, Math.round(w)), H = Math.max(8, Math.round(h)), key = `fx_sun_${W}x${H}`;
+  if (scene.textures.exists(key)) return key;
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const c = canvas.getContext("2d")!;
+  const g = c.createRadialGradient(W * 0.15, -H * 0.15, 0, W * 0.15, -H * 0.15, Math.hypot(W, H) * 0.8);
+  g.addColorStop(0, "rgba(255,226,150,0.26)"); g.addColorStop(0.6, "rgba(255,226,150,0.08)"); g.addColorStop(1, "rgba(255,232,160,0)");
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  scene.textures.addCanvas(key, canvas);
+  return key;
+}

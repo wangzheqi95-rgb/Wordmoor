@@ -7,9 +7,11 @@
  * - Terrain: "cliff" tiles are the face of raised ground (raised grass is a touch brighter);
  *   water has a bank on the far shore and a light rim on the near shore.
  */
+import { LOOK } from "./look";
+
 export type GroundKind = "grass" | "path" | "water" | "cliff";
 
-export const GROUND_COLORS = {
+const BRIGHT = {
   grass: ["#3e9a5c", "#62b548", "#86cc3f", "#aee050"], // shade (teal-green) -> light (yellow-green)
   tuftDark: "#4ea64e",
   tuftLight: "#d4f06a",
@@ -23,7 +25,25 @@ export const GROUND_COLORS = {
   earthLine: "#5c3220",
   castGrass: "#3a8f56", // shadow colour on grass
   castPath: "#c48446",
-} as const;
+};
+
+const MID = {
+  grass: ["#2f7356", "#4c9450", "#6dab4b", "#93c556"], // halfway between bright and the richer version
+  tuftDark: "#468f4c",
+  tuftLight: "#c6e472",
+  bloom: ["#f79ab6", "#fbe07a", "#ffffff", "#aec8f6"],
+  path: ["#b98252", "#d6a46e", "#e6bd86", "#f2d6a2"],
+  pathEdge: "#a8703f",
+  pebble: ["#a98058", "#f8e8c0"],
+  water: ["#356fa8", "#4590c6", "#5fb0dc", "#93d3ee", "#f4fcfe"],
+  waterLine: "#245e78",
+  earth: ["#6e432e", "#93593a", "#b67348", "#d2925c"],
+  earthLine: "#4e2c22",
+  castGrass: "#2c6a4a",
+  castPath: "#ab7140",
+};
+
+export const GROUND_COLORS: typeof BRIGHT = LOOK === "mid" ? MID : BRIGHT;
 
 /** Small integer hash -> [0, 1). */
 function hash(x: number, y: number, seed = 0): number {

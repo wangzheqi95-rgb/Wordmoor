@@ -3,15 +3,27 @@
  * Wall: vertical wood panels, dark top trim, baseboard. Floor: horizontal planks with
  * hue-shifted browns, seams, knots, a shadow band under the wall and a window light patch.
  */
+import { LOOK } from "./look";
+
 const rgb = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
-export const INTERIOR_COLORS = {
+const BRIGHT = {
   wall: ["#e2c79a", "#f0dab0", "#f8e8c6", "#fff6e0"], // cream: shade -> light
   trim: "#a8693c", // warm wood trim and baseboard
   plank: ["#b8733e", "#cf8a4c", "#e0a05e", "#eeb872", "#f8cf8c"], // warm wood: shade -> light
   seam: "#9a5c32",
   sun: "#fff1c4",
-} as const;
+};
+
+const MID = {
+  wall: ["#cfb08c", "#dfc4a0", "#ecd6b4", "#f6e6ca"],
+  trim: "#93583a",
+  plank: ["#a8693c", "#bf7d48", "#d39258", "#e2a86a", "#efc282"],
+  seam: "#8a5030",
+  sun: "#fff0c0",
+};
+
+export const INTERIOR_COLORS: typeof BRIGHT = LOOK === "mid" ? MID : BRIGHT;
 
 function hash(x: number, y: number, seed = 0): number {
   let h = (x * 374761393 + y * 668265263 + seed * 982451653) | 0;

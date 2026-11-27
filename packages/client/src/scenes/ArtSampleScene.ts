@@ -6,7 +6,8 @@
  */
 import Phaser from "phaser";
 import { paintGround } from "../art/ground";
-import { addGlow, addShadow, OBJECT_LIGHTS } from "../art/lighting";
+import { addGlow, addShadow, OBJECT_LIGHTS, sunOverlay } from "../art/lighting";
+import { LOOK } from "../art/look";
 import { bridgeTexture, stairsTexture } from "../art/terrainProps";
 import { GROUND_OF, needsTile, townSprites } from "../art/townLayout";
 import { paintRoom } from "../art/interior";
@@ -36,7 +37,7 @@ export class ArtSampleScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(UI.bg);
     const pw = (W - 24) / 2, ph = (H - 24) / 2;
     const panels = [[8, 8], [16 + pw, 8], [8, 16 + ph], [16 + pw, 16 + ph]] as const;
-    const grid = this.R === 1 ? "16px 格・角色 24×32" : "32px 格・角色 48×64";
+    const grid = `${this.R === 1 ? "16px 格・角色 24×32" : "32px 格・角色 48×64"}・${LOOK === "mid" ? "中間版" : "明亮版"}`;
     const titles = [`小鎮一角（${grid}）`, "分層角色（點按鈕換部件）", "對戰（粗框）", `小屋一角（${grid}）`];
     panels.forEach(([x, y], i) => {
       const g = this.add.graphics();
@@ -80,6 +81,12 @@ export class ArtSampleScene extends Phaser.Scene {
     for (const l of OBJECT_LIGHTS[key] ?? []) addGlow(this, x0 + l.dx * this.R * this.Z, y0 + l.dy * this.R * this.Z, l.r * this.R * this.Z, 0.4)?.setDepth(ty + 0.01).setMask(mask);
   }
 
+  /** Soft warm sunlight over a panel ("mid" look only). */
+  private sun(x: number, y: number, w: number, h: number, mask: Phaser.Display.Masks.GeometryMask): void {
+    const k = sunOverlay(this, w, h);
+    if (k) this.add.image(x, y, k).setOrigin(0).setDepth(100).setMask(mask);
+  }
+
   /** Character with a small crisp shadow that follows it. */
   private actor(x: number, y: number, action: string, mask: Phaser.Display.Masks.GeometryMask, depth: number, indoor = false): AvatarSprite {
     const a = this.addSprite(x, y, this.Z, "soft", action);
@@ -96,7 +103,7 @@ export class ArtSampleScene extends Phaser.Scene {
     const X0 = 22, Y0 = 3; // road, cottages on the raised ground, the cliff face and the stairs up
     const m = townMap();
     const tileAt = (cx: number, cy: number) => m[Math.min(TOWN_H - 1, Y0 + cy)][Math.min(TOWN_W - 1, X0 + cx)];
-    const key = `artsample_town_${cols}x${rows}_${T}`;
+    const key = `artsample_town_${cols}x${rows}_${T}_${LOOK}`;
     if (!this.textures.exists(key)) {
       const canvas = document.createElement("canvas");
       canvas.width = cols * T; canvas.height = rows * T;
@@ -128,6 +135,7 @@ export class ArtSampleScene extends Phaser.Scene {
     } });
     this.actor(ox + 12.3 * t, oy + 6.8 * t, "idleDown", mask, 6.8);
     this.actor(ox + 1 * t, oy + 4.5 * t, "idleDown", mask, 4.5);
+    this.sun(ox, oy, w - 12, h - 34, mask);
   }
 
   private avatarPanel(x: number, y: number, w: number, h: number): void {
@@ -208,7 +216,7 @@ export class ArtSampleScene extends Phaser.Scene {
     const Z = this.Z, t = 16 * this.R * Z, ox = x + 6, oy = y + 26;
     const cols = Math.ceil((w - 12) / t), rows = Math.ceil((h - 34) / t);
     // procedural room: panelled wall (2 rows, 3/4 view) and plank floor with window light
-    const T = 16 * this.R, key = `artsample_room_${cols}x${rows}_${T}`;
+    const T = 16 * this.R, key = `artsample_room_${cols}x${rows}_${T}_${LOOK}`;
     if (!this.textures.exists(key)) {
       const canvas = document.createElement("canvas");
       canvas.width = cols * T; canvas.height = rows * T;
@@ -221,6 +229,7 @@ export class ArtSampleScene extends Phaser.Scene {
     o("furn_straw_bed", 1.2, 3.6); o("furn_bookshelf", 3.2, 2.3); o("furn_desk", 5.2, 2.7); o("furn_mirror", 6.8, 2.4); o("furn_potted_fern", 8.0, 2.5);
     o("furn_plank_table", 7.0, 5.1); o("furn_stool", 8.4, 5.2);
     this.actor(ox + 3 * t, oy + 5.3 * t, "idleDown", mask, 5.3, true);
+    this.sun(ox, oy, w - 12, h - 34, mask);
   }
 
 }
