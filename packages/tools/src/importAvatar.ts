@@ -8,7 +8,7 @@
  */
 import { readdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { AVATAR_H, AVATAR_LAYERS, AVATAR_W, AVATAR_FIXED_COLORS, COLOR_KEYS, sheetCells, type AvatarLayer } from "@lingo/shared";
+import { AVATAR_H, AVATAR_LAYERS, AVATAR_W, AVATAR_FIXED_COLORS, COLOR_KEYS, OUTLINE_KEY, sheetCells, type AvatarLayer } from "@lingo/shared";
 import { readPng, writePng } from "./png.js";
 import { createImage, crop, removeBackground, type Image } from "./sprite.js";
 
@@ -42,12 +42,15 @@ export function gridDownsample(cell: Image, w: number, h: number): Image {
   return out;
 }
 
-export function snapToAvatarPalette(img: Image): Image {
+/** Body base: skin keys + outline + white underwear only (keeps edge blends from turning into pink/blue specks). */
+export const BODY_PALETTE: number[][] = [...COLOR_KEYS.skin.map(hex), hex(OUTLINE_KEY), hex("#f2ecf7")];
+
+export function snapToAvatarPalette(img: Image, palette: number[][] = AVATAR_PALETTE): Image {
   const o: Image = { ...img, data: img.data.slice() };
   for (let i = 0; i < o.data.length; i += 4) {
     if (o.data[i + 3] < 128) { o.data[i + 3] = 0; continue; }
-    let best = AVATAR_PALETTE[0], bd = Infinity;
-    for (const c of AVATAR_PALETTE) {
+    let best = palette[0], bd = Infinity;
+    for (const c of palette) {
       const d = (o.data[i] - c[0]) ** 2 + (o.data[i + 1] - c[1]) ** 2 + (o.data[i + 2] - c[2]) ** 2;
       if (d < bd) { bd = d; best = c; }
     }
@@ -86,23 +89,192 @@ export function processAvatarSheet(src: Image, layer: AvatarLayer): Image {
   return out;
 }
 
+// ---- full-figure sheets (the body base): per-cell cleanup + feet/centre anchoring ------------
+
+export interface CellAnchor { cx: number; bottom: number; scale: number; cellX: number; cellY: number; cellW: number; cellH: number }
+
+/** Measured head box (top-left of a 12x12 head) in 24x32 space, per cell. */
+export function measureHead(img: Image): { x: number; y: number } {
+  let top = -1;
+  for (let y = 0; y < img.height && top < 0; y++) for (let x = 0; x < img.width; x++) if (img.data[(y * img.width + x) * 4 + 3] >= 128) { top = y; break; }
+  if (top < 0) return { x: 6, y: 6 };
+  let sx = 0, cnt = 0;
+  for (let y = top; y < Math.min(img.height, top + 5); y++) for (let x = 0; x < img.width; x++) if (img.data[(y * img.width + x) * 4 + 3] >= 128) { sx += x; cnt++; }
+  return { x: Math.round((cnt ? sx / cnt : 12) - 5.5), y: top };
+}
+
+/** Remove flat light greys (sheet background and the grid lines Gemini draws between cells). */
+export function removeGreyBackground(img: Image): Image {
+  // Flood from the cell border through light, colourless greys only: interior greys (e.g. shading on
+  // white clothes) are kept because they are not connected to the border.
+  const o: Image = { ...img, data: img.data.slice() };
+  const { width: w, height: h } = img;
+  const isBg = (p: number) => {
+    const i = p * 4, r = img.data[i], g = img.data[i + 1], b = img.data[i + 2];
+    return img.data[i + 3] < 128 || (Math.abs(r - g) < 14 && Math.abs(g - b) < 14 && Math.abs(r - b) < 14 && r >= 140 && r <= 232);
+  };
+  const seen = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const push = (x: number, y: number) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const p = y * w + x; if (seen[p] || !isBg(p)) return; seen[p] = 1; stack.push(p); };
+  for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+  for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+  while (stack.length) {
+    const p = stack.pop()!;
+    o.data[p * 4 + 3] = 0;
+    const x = p % w, y = (p / w) | 0;
+    push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1);
+  }
+  return o;
+}
+
+/** Keep only the largest 8-connected opaque component (drops stray symbols like "!!" or "zZ"). */
+export function keepLargestComponent(img: Image): Image {
+  const { width: w, height: h, data } = img;
+  const label = new Int32Array(w * h).fill(-1);
+  let best = -1, bestSize = 0, id = 0;
+  const sizes: number[] = [];
+  for (let start = 0; start < w * h; start++) {
+    if (label[start] !== -1 || data[start * 4 + 3] < 128) continue;
+    const stack = [start];
+    label[start] = id;
+    let size = 0;
+    while (stack.length) {
+      const p = stack.pop()!;
+      size++;
+      const x = p % w, y = (p / w) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const q = ny * w + nx;
+        if (label[q] === -1 && data[q * 4 + 3] >= 128) { label[q] = id; stack.push(q); }
+      }
+    }
+    sizes.push(size);
+    if (size > bestSize) { bestSize = size; best = id; }
+    id++;
+  }
+  const out: Image = { ...img, data: data.slice() };
+  for (let p = 0; p < w * h; p++) if (label[p] !== best) out.data[p * 4 + 3] = 0;
+  return out;
+}
+
+function bbox(img: Image) {
+  let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+    if (img.data[(y * img.width + x) * 4 + 3] >= 128) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  }
+  return x1 < 0 ? null : { x0, y0, x1, y1 };
+}
+
+/** Resample with a fixed scale so the content's feet sit on row `footRow` and its centre on x=12. */
+export function anchoredDownsample(cell: Image, scale: number, cx: number, bottom: number, footRow = AVATAR_H - 2): Image {
+  const out = createImage(AVATAR_W, AVATAR_H);
+  for (let y = 0; y < AVATAR_H; y++) for (let x = 0; x < AVATAR_W; x++) {
+    const sx0 = cx + (x - AVATAR_W / 2) * scale, sy0 = bottom - (footRow + 1 - y) * scale;
+    const votes = new Map<string, { n: number; c: number[] }>();
+    let transparent = 0, total = 0;
+    for (let yy = Math.floor(sy0 + scale * 0.25); yy < Math.ceil(sy0 + scale * 0.75); yy++) for (let xx = Math.floor(sx0 + scale * 0.25); xx < Math.ceil(sx0 + scale * 0.75); xx++) {
+      total++;
+      if (xx < 0 || yy < 0 || xx >= cell.width || yy >= cell.height) { transparent++; continue; }
+      const i = (yy * cell.width + xx) * 4;
+      if (cell.data[i + 3] < 128) { transparent++; continue; }
+      const k = `${cell.data[i] >> 4},${cell.data[i + 1] >> 4},${cell.data[i + 2] >> 4}`;
+      const v = votes.get(k) ?? { n: 0, c: [cell.data[i], cell.data[i + 1], cell.data[i + 2]] };
+      v.n++; votes.set(k, v);
+    }
+    if (total === 0 || transparent * 2 >= total || votes.size === 0) continue;
+    out.data.set([...[...votes.values()].sort((a, b) => b.n - a.n)[0].c, 255], (y * AVATAR_W + x) * 4);
+  }
+  return out;
+}
+
+/** Body layer only: paint over eyes/mouth drawn into the base (interior non-skin pixels in the head) with mid skin. */
+export function stripFace(img: Image, headRows = 12, halfWidth = 5): Image {
+  const o: Image = { ...img, data: img.data.slice() };
+  const skin = COLOR_KEYS.skin.map(hex);
+  const isSkin = (i: number) => skin.some((c) => o.data[i] === c[0] && o.data[i + 1] === c[1] && o.data[i + 2] === c[2]);
+  const opaque = (x: number, y: number) => x >= 0 && y >= 0 && x < o.width && y < o.height && img.data[(y * o.width + x) * 4 + 3] >= 128;
+  const top = (() => { for (let y = 0; y < o.height; y++) for (let x = 0; x < o.width; x++) if (opaque(x, y)) return y; return 0; })();
+  // head centre = mean x of the top 5 opaque rows
+  let sx = 0, cnt = 0;
+  for (let y = top; y < Math.min(o.height, top + 5); y++) for (let x = 0; x < o.width; x++) if (opaque(x, y)) { sx += x; cnt++; }
+  const hc = cnt ? Math.round(sx / cnt) : 12;
+  for (let y = top; y < Math.min(o.height, top + headRows); y++) for (let x = Math.max(0, hc - halfWidth); x <= Math.min(o.width - 1, hc + halfWidth); x++) {
+    const i = (y * o.width + x) * 4;
+    if (o.data[i + 3] < 128) continue;
+    // the head's main skin is the light key; eyes, mouth and shading inside the head become light skin
+    if (o.data[i] === skin[0][0] && o.data[i + 1] === skin[0][1] && o.data[i + 2] === skin[0][2]) continue;
+    // interior = all 4 neighbours opaque (the silhouette outline stays)
+    if (opaque(x - 1, y) && opaque(x + 1, y) && opaque(x, y - 1) && opaque(x, y + 1)) o.data.set([...skin[0], 255], i);
+  }
+  return o;
+}
+
+/** Make every silhouette edge pixel the outline colour (clean 1px outline after shrinking). */
+export function outlineSilhouette(img: Image): Image {
+  const o: Image = { ...img, data: img.data.slice() };
+  const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < img.width && y < img.height && img.data[(y * img.width + x) * 4 + 3] >= 128;
+  const ol = hex(OUTLINE_KEY);
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+    if (!solid(x, y)) continue;
+    if (!solid(x - 1, y) || !solid(x + 1, y) || !solid(x, y - 1) || !solid(x, y + 1)) o.data.set([...ol, 255], (y * img.width + x) * 4);
+  }
+  return o;
+}
+
+/**
+ * Full-figure sheet (body base): per cell remove background (inset past grid lines), keep the
+ * main figure, then resample with ONE scale for the whole sheet, anchored at feet + centre.
+ * Returns the 24x32 strip and the per-cell anchors (reused to align clothing sheets later).
+ */
+export function processFullFigureSheet(src: Image, n: number, opts: { stripFace?: boolean } = {}): { image: Image; anchors: CellAnchor[]; heads: { x: number; y: number }[] } {
+  const { cols, rows } = detectLayout(src.width, src.height, n);
+  const cw = src.width / cols, chh = src.height / rows;
+  const inset = Math.max(2, Math.round(Math.min(cw, chh) * 0.02));
+  const scale = chh / AVATAR_H; // one logical pixel = cell height / 32
+  const out = createImage(AVATAR_W * n, AVATAR_H);
+  const anchors: CellAnchor[] = [];
+  const heads: { x: number; y: number }[] = [];
+  for (let k = 0; k < n; k++) {
+    const cellX = Math.round((k % cols) * cw) + inset, cellY = Math.round(Math.floor(k / cols) * chh) + inset;
+    const cellW = Math.round(cw) - inset * 2, cellH = Math.round(chh) - inset * 2;
+    const cell = keepLargestComponent(removeGreyBackground(crop(src, cellX, cellY, cellW, cellH)));
+    const b = bbox(cell);
+    if (!b) { anchors.push({ cx: cellW / 2, bottom: cellH, scale, cellX, cellY, cellW, cellH }); heads.push({ x: 6, y: 6 }); continue; }
+    const anchor = { cx: (b.x0 + b.x1 + 1) / 2, bottom: b.y1 + 1, scale, cellX, cellY, cellW, cellH };
+    anchors.push(anchor);
+    let small = snapToAvatarPalette(anchoredDownsample(cell, scale, anchor.cx, anchor.bottom), opts.stripFace ? BODY_PALETTE : AVATAR_PALETTE);
+    if (opts.stripFace) small = outlineSilhouette(stripFace(small));
+    heads.push(measureHead(small));
+    for (let y = 0; y < AVATAR_H; y++) out.data.set(small.data.subarray(y * AVATAR_W * 4, (y + 1) * AVATAR_W * 4), (y * out.width + k * AVATAR_W) * 4);
+  }
+  return { image: out, anchors, heads };
+}
+
 if (process.argv[1]?.endsWith("importAvatar.ts")) {
   const dry = process.argv.includes("--dry");
   if (!existsSync(SRC)) { console.log(`no ${SRC} yet — nothing to import`); process.exit(0); }
   const manifestPath = `${ASSETS}manifest.json`;
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { avatarParts?: { layer: string; id: string; file: string; provided: boolean }[] };
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { avatarParts?: { layer: string; id: string; file: string; provided: boolean; heads?: { x: number; y: number }[] }[] };
   manifest.avatarParts ??= [];
-  for (const f of readdirSync(SRC).filter((x) => x.endsWith(".png"))) {
+  for (const f of readdirSync(SRC).filter((x) => x.endsWith(".png") && !x.includes("preview"))) {
     const m = /^([a-zA-Z]+)__([\w-]+)\.png$/.exec(f);
     if (!m || !(AVATAR_LAYERS as readonly string[]).includes(m[1])) { console.warn(`skip ${f}: name must be <layer>__<id>.png with layer in ${AVATAR_LAYERS.join(", ")}`); continue; }
     const layer = m[1] as AvatarLayer, id = m[2];
-    const out = processAvatarSheet(readPng(SRC + f), layer);
+    let out: Image;
+    let heads: { x: number; y: number }[] | undefined;
+    if (layer === "body") {
+      const r = processFullFigureSheet(readPng(SRC + f), sheetCells("body").length, { stripFace: true });
+      out = r.image;
+      heads = r.heads;
+      if (!dry) writeFileSync(`${SRC}${f.replace(/\.png$/, ".anchors.json")}`, JSON.stringify(r.anchors, null, 1) + "\n");
+    } else out = processAvatarSheet(readPng(SRC + f), layer);
     const file = `avatar/${layer}/${id}.png`;
     console.log(`${f}: ${sheetCells(layer).length} cells -> ${file}`);
     if (dry) continue;
     writePng(ASSETS + file, out);
     manifest.avatarParts = manifest.avatarParts.filter((p) => !(p.layer === layer && p.id === id));
-    manifest.avatarParts.push({ layer, id, file, provided: true });
+    manifest.avatarParts.push({ layer, id, file, provided: true, ...(heads ? { heads } : {}) });
   }
   if (!dry) writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 }

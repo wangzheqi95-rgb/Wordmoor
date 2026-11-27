@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import {
-  AVATAR_ACTIONS, AVATAR_H, AVATAR_HIP_Y, AVATAR_LAYERS, AVATAR_W, COLOR_KEYS, OUTLINE_KEY, RAMPS, SOFT_OUTLINE, sheetCells,
+  AVATAR_ACTIONS, AVATAR_H, AVATAR_HIP_Y, AVATAR_LAYERS, AVATAR_W, FULL_FIGURE_LEG_POSES, COLOR_KEYS, OUTLINE_KEY, RAMPS, SOFT_OUTLINE, sheetCells,
   type AvatarConfig, type AvatarLayer, type ColorChannel, type FramePose,
 } from "@lingo/shared";
 import { drawAccessory, drawBody, drawBottom, drawFace, drawHair, drawShoes, drawTop, headBox, type Px } from "./placeholderParts";
@@ -47,7 +47,19 @@ export class AvatarRenderer {
       if (color === "transparent") { ctx.clearRect(x, y, w, h); return; }
       ctx.fillStyle = color; ctx.fillRect(x, y, w, h);
     };
-    for (const layer of AVATAR_LAYERS) this.drawLayer(ctx, px, layer, partFor(cfg, layer), pose, cfg);
+    // With imported body art, head-anchored layers follow the head measured in that art cell.
+    const heads = this.scene.registry.get(`av_heads_body_base`) as { x: number; y: number }[] | undefined;
+    let headPose = pose;
+    if (heads && this.scene.textures.exists(partKey("body", "base"))) {
+      const full = FULL_FIGURE_LEG_POSES.includes(pose.legs);
+      const h = heads[cellIndex("body", pose, full ? "legs" : "upper")];
+      const lift = full ? Math.min(0, pose.dy) : pose.dy;
+      if (h) headPose = { ...pose, dy: 0, head: { dx: h.x - (pose.view === "side" ? 7 : 6) - (pose.head.tilt ? 1 : 0), dy: h.y + lift - 6, tilt: pose.head.tilt } };
+    }
+    for (const layer of AVATAR_LAYERS) {
+      const headLayer = layer === "hairBack" || layer === "hairFront" || layer === "face" || layer === "accessory";
+      this.drawLayer(ctx, px, layer, partFor(cfg, layer), headLayer ? headPose : pose, cfg);
+    }
     this.recolor(ctx, cfg, mode);
     this.scene.textures.addCanvas(key, canvas);
     return key;
@@ -69,7 +81,10 @@ export class AvatarRenderer {
       };
       // Body sheet cells are full figures: legs come from the leg-pose cell (below the hip line),
       // head/torso/arms from the upper-pose cell (above it).
-      if (layer === "body") { blit(cellIndex(layer, pose, "legs"), [AVATAR_HIP_Y, AVATAR_H]); blit(cellIndex(layer, pose, "upper"), [0, AVATAR_HIP_Y]); } else blit(cellIndex(layer, pose));
+      if (layer === "body" && FULL_FIGURE_LEG_POSES.includes(pose.legs)) {
+        // whole-figure pose (sit, jump): the leg cell already contains the full body; only lift for jumps
+        ctx.drawImage(tex, cellIndex(layer, pose, "legs") * AVATAR_W, 0, AVATAR_W, AVATAR_H, 0, Math.min(0, pose.dy), AVATAR_W, AVATAR_H);
+      } else if (layer === "body") { blit(cellIndex(layer, pose, "legs"), [AVATAR_HIP_Y, AVATAR_H]); blit(cellIndex(layer, pose, "upper"), [0, AVATAR_HIP_Y]); } else blit(cellIndex(layer, pose));
       return;
     }
     switch (layer) {

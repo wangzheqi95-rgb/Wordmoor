@@ -18,6 +18,8 @@ export const UPPER_POSES = ["down", "up", "half", "slump", "scratch", "recoil", 
 export type UpperPose = (typeof UPPER_POSES)[number];
 export const LEG_POSES = ["stand", "stepA", "stepB", "tuck", "wide", "sit", "sideA", "sideB", "sideStand", "backA", "backB", "backStand"] as const;
 export type LegPose = (typeof LEG_POSES)[number];
+/** Leg poses whose whole figure cell is used as-is (body posed differently, so no hip-line split). */
+export const FULL_FIGURE_LEG_POSES: readonly LegPose[] = ["sit", "tuck"];
 
 /** Head-anchored layers are drawn once per view and tilt, then moved by the frame's head offset. */
 export const HEAD_CELLS = ["front", "frontTilt", "side", "sideTilt", "back", "backTilt"] as const;

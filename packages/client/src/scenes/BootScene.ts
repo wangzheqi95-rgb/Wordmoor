@@ -20,14 +20,16 @@ export class BootScene extends Phaser.Scene {
       | {
           entries: ManifestEntry[];
           sounds?: Record<string, { file: string; provided: boolean }>;
-          avatarParts?: { layer: string; id: string; file: string; provided: boolean }[];
+          avatarParts?: { layer: string; id: string; file: string; provided: boolean; heads?: { x: number; y: number }[] }[];
         }
       | undefined;
     this.entries = manifest?.entries ?? [];
     sound.register(manifest?.sounds);
     const failed = new Set<string>();
     for (const p of manifest?.avatarParts ?? []) {
-      if (p.provided) this.load.image(`av_${p.layer}_${p.id}`, `assets/${p.file}`);
+      if (!p.provided) continue;
+      this.load.image(`av_${p.layer}_${p.id}`, `assets/${p.file}`);
+      if (p.heads) this.registry.set(`av_heads_${p.layer}_${p.id}`, p.heads);
     }
     for (const e of this.entries) {
       if (e.provided) this.load.spritesheet(e.key, `assets/${e.file}`, { frameWidth: e.frameWidth, frameHeight: e.frameHeight });

@@ -109,9 +109,16 @@ export class ArtSampleScene extends Phaser.Scene {
     });
     const ry = by + 6 * 30;
     const g = this.add.graphics();
-    drawFrame(g, bx, ry, 210, 24, UI.panelLight);
-    text(this, bx + 105, ry + 4, "隨機組合", 12, { origin: [0.5, 0], color: UI.accentText, bold: true });
-    this.add.zone(bx, ry, 210, 24).setOrigin(0).setInteractive({ useHandCursor: true }).on("pointerup", () => {
+    drawFrame(g, bx, ry, 100, 24, UI.panelLight);
+    text(this, bx + 50, ry + 4, "隨機組合", 12, { origin: [0.5, 0], color: UI.accentText, bold: true });
+    const g2 = this.add.graphics();
+    drawFrame(g2, bx + 110, ry, 100, 24, UI.panelLight);
+    text(this, bx + 160, ry + 4, "只看基底", 12, { origin: [0.5, 0], color: UI.accentText, bold: true });
+    this.add.zone(bx + 110, ry, 100, 24).setOrigin(0).setInteractive({ useHandCursor: true }).on("pointerup", () => {
+      this.cfg = { ...this.cfg, hair: "none", top: "none", bottom: "none", shoes: "none", accessory: "none" };
+      this.refresh();
+    });
+    this.add.zone(bx, ry, 100, 24).setOrigin(0).setInteractive({ useHandCursor: true }).on("pointerup", () => {
       const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
       this.cfg = {
         hair: pick(PLACEHOLDER_PARTS.hair), eyes: pick(PLACEHOLDER_PARTS.eyes), top: pick(PLACEHOLDER_PARTS.top), bottom: pick(PLACEHOLDER_PARTS.bottom),
