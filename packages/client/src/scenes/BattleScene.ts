@@ -146,7 +146,8 @@ export class BattleScene extends Phaser.Scene {
       const ow = W - 40, oh = 64, top = H - 4 * (oh + 14) - 20;
       const promptH = 100, promptY = top - promptH - 30; // field fills whatever height is left
       return {
-        oppInfo: [20, 20], youInfo: [W - 300, Math.round(promptY * 0.66) - 40], infoW: 280,
+        // each name plate on its own fighter's side: the rival's top-right above the monster, yours left above your hero
+        oppInfo: [W - 300, 20], youInfo: [20, Math.round(promptY * 0.72) - 150], infoW: 280,
         oppSprite: [W * 0.7, Math.round(promptY * 0.36)], youSprite: [W * 0.28, Math.round(promptY * 0.72)],
         promptY, promptH,
         options: [0, 1, 2, 3].map((i) => ({ x: W / 2, y: top + i * (oh + 14) + oh / 2, w: ow, h: oh })),
@@ -156,7 +157,8 @@ export class BattleScene extends Phaser.Scene {
     const field = 292;
     const bg = this.textures.exists(BG_KEY);
     return {
-      oppInfo: [24, 20], youInfo: [W - 324, 200], infoW: 300,
+      // each name plate next to its own fighter: the rival's under the monster (right), yours above your hero (left)
+      oppInfo: [W - 324, 200], youInfo: [24, 20], infoW: 300,
       // With the moor background: opponent on the upper-right plateau, player on the lower-left ledge.
       oppSprite: bg ? [W * 0.8, Math.round(field * 0.45) - SPRITE_BOX / 2] : [W * 0.72, 118],
       youSprite: bg ? [W * 0.2, Math.round(field * 0.94) - YOU_BOX / 2] : [W * 0.24, 236],
