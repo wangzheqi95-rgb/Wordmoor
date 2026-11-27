@@ -8,9 +8,9 @@ import { fileURLToPath } from "node:url";
 const DIR = fileURLToPath(new URL("../art-source/", import.meta.url));
 const ORIGIN = "https://gemini.google.com";
 const MAX = 20 * 1024 * 1024;
-// Optional single "avatar/" or "scenes/" subfolder; no other path parts allowed.
-const SUBDIRS = ["avatar/", "scenes/"];
-const okName = (n) => typeof n === "string" && /^((avatar|scenes)\/)?[A-Za-z0-9_-][A-Za-z0-9._-]*\.png$/.test(n) && !n.includes("..");
+// Optional single "avatar/", "scenes/" or "monsters/" subfolder; no other path parts allowed.
+const SUBDIRS = ["avatar/", "scenes/", "monsters/"];
+const okName = (n) => typeof n === "string" && /^((avatar|scenes|monsters)\/)?[A-Za-z0-9_-][A-Za-z0-9._-]*\.png$/.test(n) && !n.includes("..");
 const received = [];
 
 function cors(res) {
