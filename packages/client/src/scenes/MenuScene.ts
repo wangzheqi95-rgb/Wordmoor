@@ -3,7 +3,7 @@ import { music } from "../music";
 import { DAILY_GOALS, dueCount, learningLangKey, type DailyGoalsState, type ProfileResponse } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { t } from "../i18n";
-import { fetchProfile, goalsApi } from "../net/api";
+import { fetchProfile, goalsApi, isChildOffline } from "../net/api";
 import { sound } from "../sound";
 import { reviewList, save, state } from "../state";
 import { button, panel, text, type Button } from "../ui";
@@ -51,11 +51,16 @@ export class MenuScene extends Phaser.Scene {
     const portrait = H > W;
     const top = portrait ? 180 : 140;
     const bw = portrait ? W - 60 : 420;
+    // under-13s play offline until a parent agrees (design doc §16.1): server features are off
+    const child = isChildOffline();
+    const needsServer = new Set([t("menu.playOnline"), t("menu.town"), t("menu.shop"), t("menu.leaderboard"), t("menu.room")]);
     primary.forEach(([label, fn], i) => {
       const x = portrait ? W / 2 : W / 2 + (i === 0 ? -(bw / 2 + 8) : bw / 2 + 8);
       const y = portrait ? top + i * 70 : top;
-      button(this, x, y, bw, 56, label, fn, 20);
+      const b = button(this, x, y, bw, 56, label, fn, 20);
+      if (child && needsServer.has(label)) b.setEnabled(false);
     });
+    if (child) text(this, W / 2, H > W ? H - 112 : H - 82, t("menu.childOffline"), 15, { origin: 0.5, color: "#f29bb8" });
     const cols = portrait ? 2 : 3;
     const sw = portrait ? (W - 76) / 2 : 270;
     const sTop = portrait ? top + 170 : top + 90;
@@ -63,6 +68,7 @@ export class MenuScene extends Phaser.Scene {
       const c = i % cols, r = Math.floor(i / cols);
       const b = button(this, W / 2 + (c - (cols - 1) / 2) * (sw + 16), sTop + r * 62, sw, 48, label, fn, 18);
       if (i === 0) this.goalsBtn = b;
+      if (child && (i === 0 || needsServer.has(label))) b.setEnabled(false);
     });
 
     void fetchProfile().then((p: ProfileResponse | null) => {

@@ -2,7 +2,7 @@ import express, { type Request, type Response } from "express";
 import cors from "cors";
 import {
   isCefr, isLearningLang, ECONOMY, levelForXp, seasonAt, daysLeftInSeason, claimGoal, rollGoals, utcDayKey, DAILY_GOALS,
-  type ProfileResponse, type GuestResponse,
+  HOUSE_VISITS, isAgeGroup, type ProfileResponse, type GuestResponse,
 } from "@lingo/shared";
 import { countGoal } from "./goals.js";
 import { createGuest, rollDaily, userFromToken } from "./auth.js";
@@ -34,7 +34,9 @@ export function createHttpApp(c: AppContext): express.Express {
     if (hits.length >= c.config.guestsPerIpPerHour) { res.status(429).json({ error: "too-many-guests" }); return; }
     hits.push(now);
     guestHits.set(ip, hits);
-    const { user, token } = await createGuest(c.repo, req.body?.native);
+    // design doc §16.1: under-13s play offline until a parent agrees, so no account is made for them
+    if (req.body?.ageGroup === "child") { res.status(403).json({ error: "parent-consent-required" }); return; }
+    const { user, token } = await createGuest(c.repo, req.body?.native, isAgeGroup(req.body?.ageGroup) ? req.body.ageGroup : undefined);
     const body: GuestResponse = { userId: user.id, token, name: user.name };
     res.json(body);
   });
@@ -120,6 +122,7 @@ export function createHttpApp(c: AppContext): express.Express {
     const out = await withUserLock(u.id, async () => {
       const fresh = (await c.repo.getUser(u.id))!;
       if (typeof req.body?.chatFreeText === "boolean") fresh.settings.chatFreeText = req.body.chatFreeText;
+      if ((HOUSE_VISITS as readonly string[]).includes(req.body?.houseVisits)) fresh.settings.houseVisits = req.body.houseVisits;
       await c.repo.saveUser(fresh);
       return fresh.settings;
     });

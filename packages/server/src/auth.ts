@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { ELO, isNativeLang, newHouse, seasonAt, softReset, utcDayKey, type LearningLang, type NativeLang } from "@lingo/shared";
+import { ELO, isNativeLang, newHouse, seasonAt, softReset, utcDayKey, type LearningLang, type NativeLang, type AgeGroup } from "@lingo/shared";
 import type { Repository, UserRecord } from "./repo/types.js";
 
 export function newToken(): string {
@@ -18,7 +18,8 @@ export function guestName(): string {
   return `${ADJ[r[0] % ADJ.length]}${NOUN[r[1] % NOUN.length]}${100 + (r[2] % 900)}`;
 }
 
-export async function createGuest(repo: Repository, native: unknown): Promise<{ user: UserRecord; token: string }> {
+/** `ageGroup` from the age check (child accounts are refused before this; see http.ts). Teens get stricter defaults. */
+export async function createGuest(repo: Repository, native: unknown, ageGroup?: AgeGroup): Promise<{ user: UserRecord; token: string }> {
   const token = newToken();
   const now = Date.now();
   const user: UserRecord = {
@@ -38,7 +39,7 @@ export async function createGuest(repo: Repository, native: unknown): Promise<{ 
     flags: { fastAnswers: 0, reviewed: false },
     house: newHouse(),
     social: { friends: [], requests: [], blocked: [], likesReceived: 0, likesGiven: { day: "", ids: [] } },
-    settings: { chatFreeText: true },
+    settings: { chatFreeText: true, ...(ageGroup === "teen" ? { houseVisits: "friends" as const } : {}) },
     season: seasonAt(now),
   };
   await repo.createUser(user);

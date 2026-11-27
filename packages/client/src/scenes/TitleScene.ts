@@ -11,8 +11,9 @@ import { addShadow } from "../art/lighting";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { nextStep } from "../flow";
+import { ageGroupFrom, type AgeGroup } from "@lingo/shared";
 import { t } from "../i18n";
-import { state } from "../state";
+import { save, state } from "../state";
 import { button, text } from "../ui";
 
 const DOZE_AFTER_MS = 6000;
@@ -77,8 +78,58 @@ export class TitleScene extends Phaser.Scene {
     login.container.setDepth(1e5);
   }
 
-  /** Continue the first-run steps (also used by tests). */
-  start(): void { nextStep(this); }
+  /** Continue the first-run steps (also used by tests); the age check comes first (design doc §1.1). */
+  start(): void {
+    if (!state.ageGroup) { this.openAgeForm(); return; }
+    nextStep(this);
+  }
+
+  /** Answer the age check (the form calls this; tests too). Returns the group, or null for an impossible date. */
+  setAge(year: number, month: number): AgeGroup | null {
+    const g = ageGroupFrom(year, month);
+    if (!g) return null;
+    state.ageGroup = g;
+    state.ageSetAt = Date.now();
+    save();
+    return g;
+  }
+
+  /**
+   * Birth year and month only, no preset values, nothing that hints at an age limit (design doc §1.1).
+   * Plain HTML selects over the canvas: native pickers on phones, keyboard friendly.
+   */
+  private openAgeForm(): void {
+    if (document.getElementById("wm-age")) return;
+    const box = document.createElement("div");
+    box.id = "wm-age";
+    Object.assign(box.style, {
+      position: "fixed", left: "50%", top: "50%", transform: "translate(-50%,-50%)", zIndex: "1000",
+      background: "#2b2238", color: "#f2ecf7", border: "3px solid #1a1423", boxShadow: "0 0 0 3px #a99bb5 inset",
+      padding: "18px 20px", font: "16px system-ui, sans-serif", textAlign: "center", width: "min(320px, 86vw)",
+    } as CSSStyleDeclaration);
+    const now = new Date().getUTCFullYear();
+    const opt = (v: string, label: string) => `<option value="${v}">${label}</option>`;
+    const years = [opt("", "—"), ...Array.from({ length: 100 }, (_, i) => opt(String(now - 3 - i), String(now - 3 - i)))].join("");
+    const months = [opt("", "—"), ...Array.from({ length: 12 }, (_, i) => opt(String(i + 1), String(i + 1)))].join("");
+    const sel = "font-size:18px;padding:6px;margin:6px;background:#f2ecf7;color:#1a1423;border:2px solid #1a1423";
+    box.innerHTML = `<div style="font-weight:bold;margin-bottom:10px">${t("age.title")}</div>
+      <label>${t("age.year")} <select id="wm-age-y" style="${sel}">${years}</select></label>
+      <label>${t("age.month")} <select id="wm-age-m" style="${sel}">${months}</select></label>
+      <div id="wm-age-msg" style="min-height:20px;color:#f29bb8;font-size:13px;margin:6px 0"></div>
+      <button id="wm-age-ok" style="font-size:17px;padding:8px 28px;background:#f5b453;border:2px solid #1a1423;cursor:pointer">${t("age.ok")}</button>`;
+    document.body.appendChild(box);
+    const close = () => box.remove();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, close);
+    (box.querySelector("#wm-age-ok") as HTMLButtonElement).onclick = () => {
+      const y = Number((box.querySelector("#wm-age-y") as HTMLSelectElement).value);
+      const m = Number((box.querySelector("#wm-age-m") as HTMLSelectElement).value);
+      const g = y && m ? this.setAge(y, m) : null;
+      if (!g) { (box.querySelector("#wm-age-msg") as HTMLDivElement).textContent = t("age.pick"); return; }
+      close();
+      if (g === "child") this.toast(t("age.childNote"));
+      this.time.delayedCall(g === "child" ? 1800 : 0, () => nextStep(this));
+    };
+  }
 
   update(time: number): void {
     if (!this.dozing && time - this.idleSince > DOZE_AFTER_MS) this.doze();

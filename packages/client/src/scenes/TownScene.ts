@@ -344,11 +344,27 @@ export class TownScene extends Phaser.Scene {
         this.refreshFriendsButton(); this.closePanel();
       }]);
     }
-    for (const f of this.friends) {
-      rows.push([`${f.name}${f.online ? ` · ${t("town.online")}` : ""}`, () => this.scene.start("House", { userId: f.id, name: f.name })]);
+    // online friends first; each opens a small menu (visit / friendly match / remove)
+    for (const f of [...this.friends].sort((x, y) => Number(y.online) - Number(x.online) || x.name.localeCompare(y.name))) {
+      rows.push([`${f.online ? "● " : "○ "}${f.name}${f.online ? ` · ${t("town.online")}` : ""}`, () => this.openFriendMenu(f)]);
     }
     if (rows.length === 0) { this.toast(t("town.noFriends")); return; }
     this.openList(t("town.friends", { n: this.friends.length }), rows, 1);
+  }
+
+  private openFriendMenu(f: { id: string; name: string; online: boolean }): void {
+    this.closePanel();
+    const rows: [string, () => void][] = [[t("town.visit"), () => this.scene.start("House", { userId: f.id, name: f.name })]];
+    // a friendly match needs them online in town (the invite goes through the town room)
+    if (f.online) rows.push([t("town.invite"), () => { this.net?.invite(f.id); this.toast(t("town.inviteSent", { name: f.name })); this.closePanel(); }]);
+    rows.push([t("town.removeFriend"), () => {
+      this.net?.friend({ kind: "remove", userId: f.id });
+      this.friends = this.friends.filter((x) => x.id !== f.id);
+      this.refreshFriendsButton();
+      this.toast(t("town.removed", { name: f.name }));
+      this.closePanel();
+    }]);
+    this.openList(t("town.friendMenu", { name: f.name }), rows, 1);
   }
 
   private openPlayerMenu(id: string): void {

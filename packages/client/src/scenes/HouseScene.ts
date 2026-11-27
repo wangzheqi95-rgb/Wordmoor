@@ -1,13 +1,14 @@
 import Phaser from "phaser";
 import { music } from "../music";
-import { itemById, tierOf, newHouse, sellBackPrice, type HouseState, type I18nKey, type OwnedItem } from "@lingo/shared";
+import { EMOTES, HOUSE_VISITS, itemById, PRESET_PHRASES, tierOf, newHouse, sellBackPrice, type GuestNote, type HouseState, type HouseVisits, type I18nKey, type NoteSend, type OwnedItem } from "@lingo/shared";
 import { loadBackdrop, sceneEntry } from "../art/backdrop";
 import { paintRoom } from "../art/interior";
 import { addShadow, sunOverlay } from "../art/lighting";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { t } from "../i18n";
-import { ensureAccount, fetchHouse, fetchProfile, likeHouse, shopApi } from "../net/api";
+import { ensureAccount, fetchProfile, likeHouse, noteApi, saveServerSettings, shopApi, visitHouse } from "../net/api";
+import { EMOTE_GLYPHS } from "../net/townClient";
 import { sound } from "../sound";
 import { state } from "../state";
 import { button, isPortrait, panel, text } from "../ui";
@@ -24,6 +25,12 @@ export class HouseScene extends Phaser.Scene {
   private edit = false;
   private selected: OwnedItem | null = null;
   private toast = "";
+  /** Message board notes, whether we are the owner's friend, the owner's visit setting, closed to us. */
+  private notes: GuestNote[] = [];
+  private friend = false;
+  private visits: HouseVisits = "everyone";
+  private closed = false;
+  private picker: Phaser.GameObjects.Container | null = null;
   /** Floor origin on screen and one cell's size (cells are non-square on a C backdrop). */
   private grid = { x: 0, y: 0, cw: 32, ch: 32 };
 
@@ -36,6 +43,7 @@ export class HouseScene extends Phaser.Scene {
     this.selected = null;
     this.toast = "";
     this.house = newHouse();
+    this.notes = []; this.friend = false; this.visits = "everyone"; this.closed = false; this.picker = null;
   }
 
   /** C-style room backdrops (house-<tier>) and the C furniture art that stands in for shop items. */
@@ -60,15 +68,17 @@ export class HouseScene extends Phaser.Scene {
 
   private async fetchData(): Promise<void> {
     if (this.visiting) {
-      const v = await fetchHouse(this.visiting);
-      if (v) { this.house = v.house; this.ownerName = v.name; this.likes = v.likes; this.online = true; }
+      try { await ensureAccount(state.native); } catch { /* offline */ }
+      const v = await visitHouse(this.visiting);
+      if (v === "private") { this.closed = true; this.online = true; }
+      else if (v) { this.house = v.house; this.ownerName = v.name; this.likes = v.likes; this.online = true; this.notes = v.notes ?? []; this.friend = !!v.friend; }
     } else {
       try { await ensureAccount(state.native); } catch { /* offline */ }
       const p = await fetchProfile();
       if (p) {
         this.house = p.house; this.online = true;
-        const v = await fetchHouse(p.userId);
-        this.likes = v?.likes ?? 0;
+        const v = await visitHouse(p.userId);
+        if (v && v !== "private") { this.likes = v.likes; this.notes = v.notes ?? []; this.visits = v.visits ?? "everyone"; }
       }
     }
     if (this.scene.isActive()) this.draw();
@@ -148,13 +158,20 @@ export class HouseScene extends Phaser.Scene {
     panel(this, px, py, pw, ph);
     if (this.edit) this.drawEditPanel(px, py, pw, ph);
     else if (this.visiting) {
-      if (this.online) button(this, px + pw / 2, py + 40, pw - 40, 42, t("town.like"), () => void this.like(), 18);
-    } else {
-      text(this, px + 12, py + 12, t("room.soon"), 14, { wrap: pw - 24, color: "#a99bb5" });
-      if (this.online) {
-        button(this, px + pw / 2, py + 90, pw - 40, 42, t("house.edit"), () => { this.edit = true; this.draw(); }, 18);
-        button(this, px + pw / 2, py + 142, pw - 40, 42, t("menu.shop"), () => this.scene.start("Shop"), 18);
+      if (this.closed) text(this, px + pw / 2, py + 40, t("house.closed"), 15, { origin: 0.5, wrap: pw - 30, align: "center", color: "#a99bb5" });
+      else if (this.online) {
+        button(this, px + pw / 2, py + 30, pw - 40, 40, t("town.like"), () => void this.like(), 17);
+        this.drawBoard(px, py + 62, pw, ph - 62 - 56, false);
+        button(this, px + pw / 2, py + ph - 30, pw - 40, 40, t("house.leaveNote"), () => this.openNotePicker(), 17);
       }
+    } else {
+      if (this.online) {
+        button(this, px + pw / 2, py + 30, pw - 40, 40, t("house.edit"), () => { this.edit = true; this.draw(); }, 17);
+        button(this, px + pw / 2, py + 76, pw - 40, 40, t("menu.shop"), () => this.scene.start("Shop"), 17);
+        // who may come in (design doc §7.3 / §16.2)
+        button(this, px + pw / 2, py + 122, pw - 40, 40, t("house.visits", { who: t(`house.visits.${this.visits}` as I18nKey) }), () => void this.cycleVisits(), 14);
+        this.drawBoard(px, py + 150, pw, ph - 150, true);
+      } else text(this, px + 12, py + 12, t("room.soon"), 14, { wrap: pw - 24, color: "#a99bb5" });
     }
     if (this.toast) text(this, W / 2, H - 76, this.toast, 15, { origin: 0.5, color: "#e0703a" });
     button(this, W / 2, H - 36, 200, 44, this.edit ? t("house.done") : t("common.back"), () => {
@@ -185,6 +202,59 @@ export class HouseScene extends Phaser.Scene {
       if (this.selected?.uid === it.uid) b.setTint("selected");
       y += 36;
     });
+  }
+
+  /** The message board: newest notes first; the owner can delete them. */
+  private drawBoard(px: number, py: number, pw: number, ph: number, owner: boolean): void {
+    text(this, px + 14, py + 8, t("house.board", { n: this.notes.length }), 15, { color: "#f5b453", bold: true });
+    if (!this.notes.length) { text(this, px + 14, py + 34, t("house.boardEmpty"), 13, { color: "#a99bb5", wrap: pw - 28 }); return; }
+    const lineH = 30, max = Math.max(1, Math.floor((ph - 34) / lineH));
+    this.notes.slice(0, max).forEach((n, i) => {
+      const y = py + 34 + i * lineH;
+      const body = n.text ?? (n.emote ? EMOTE_GLYPHS[n.emote] : n.phrase ? t(`chat.preset.${n.phrase}` as I18nKey) : "");
+      const line = text(this, px + 14, y, `${n.fromName}：${body}`, 13, { wrap: pw - (owner ? 60 : 28) });
+      if (line.height > lineH - 4) line.setText(`${n.fromName}：${body.slice(0, 14)}…`);
+      if (owner) button(this, px + pw - 26, y + 8, 30, 24, "×", () => void this.removeNote(n.id), 14);
+    });
+  }
+
+  private async removeNote(id: string): Promise<void> {
+    const r = await noteApi.remove(id);
+    if (r.notes) this.notes = r.notes;
+    this.draw();
+  }
+
+  private async cycleVisits(): Promise<void> {
+    this.visits = HOUSE_VISITS[(HOUSE_VISITS.indexOf(this.visits) + 1) % HOUSE_VISITS.length];
+    await saveServerSettings({ houseVisits: this.visits });
+    this.draw();
+  }
+
+  /** Choose a note: a preset phrase or emote, or (friends only) a short text. */
+  private openNotePicker(): void {
+    this.picker?.destroy();
+    const W = this.scale.width, H = this.scale.height;
+    const pw = Math.min(520, W - 30), ph = 300, x0 = (W - pw) / 2, y0 = (H - ph) / 2;
+    const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0).setInteractive(), panel(this, x0, y0, pw, ph)];
+    items.push(text(this, W / 2, y0 + 22, t("house.leaveNote"), 18, { origin: 0.5, color: "#f5b453", bold: true }));
+    const send = (m: NoteSend) => { this.picker?.destroy(); this.picker = null; void this.sendNote(m); };
+    const cw = (pw - 40) / 4;
+    PRESET_PHRASES.forEach((p, i) => items.push(button(this, x0 + 20 + cw * (i % 4) + cw / 2, y0 + 64 + Math.floor(i / 4) * 44, cw - 8, 38, t(`chat.preset.${p}` as I18nKey), () => send({ kind: "phrase", phrase: p }), 13).container));
+    EMOTES.forEach((e, i) => items.push(button(this, x0 + 20 + cw * (i % 4) + cw / 2, y0 + 160 + Math.floor(i / 4) * 44, cw - 8, 38, EMOTE_GLYPHS[e], () => send({ kind: "emote", emote: e }), 18).container));
+    if (this.friend) items.push(button(this, W / 2 - 90, y0 + ph - 28, 160, 36, t("house.writeText"), () => {
+      const s = window.prompt(t("house.writeText"), "");
+      if (s && s.trim()) send({ kind: "text", text: s.trim().slice(0, 40) });
+    }, 14).container);
+    items.push(button(this, this.friend ? W / 2 + 90 : W / 2, y0 + ph - 28, 160, 36, t("common.back"), () => { this.picker?.destroy(); this.picker = null; }, 14).container);
+    this.picker = this.add.container(0, 0, items).setDepth(200);
+  }
+
+  private async sendNote(m: NoteSend): Promise<void> {
+    if (!this.visiting) return;
+    const r = await noteApi.send(this.visiting, m);
+    if (r.note) { this.notes = [r.note, ...this.notes]; this.toast = t("house.noteSent"); sound.play("chat"); }
+    else this.toast = t((({ "rate-limited": "house.noteLimit", "friends-only": "house.noteFriends", url: "town.chatUrl", "too-long": "town.chatLong", muted: "town.chatMuted" } as Record<string, string>)[r.error ?? ""] ?? "error.generic") as I18nKey);
+    this.draw();
   }
 
   private async like(): Promise<void> {

@@ -1,4 +1,4 @@
-import { newHouse, type Cefr, type DailyGoalsState, type HouseState, type LearningLang, type NativeLang } from "@lingo/shared";
+import { newHouse, type Cefr, type DailyGoalsState, type GuestNote, type HouseState, type HouseVisits, type LearningLang, type NativeLang } from "@lingo/shared";
 
 export interface DailyCounters {
   /** UTC day key YYYY-MM-DD */
@@ -59,10 +59,14 @@ export interface SocialState {
   likesReceived: number;
   /** UTC day + user ids this user has liked that day (one like per house per day). */
   likesGiven: { day: string; ids: string[] };
+  /** Notes visitors left in this user's house (newest first). */
+  guestbook?: GuestNote[];
 }
 
 export interface UserSettings {
   chatFreeText: boolean;
+  /** Who may visit the house (and write on its board); default everyone (teens: friends, design doc §16.2). */
+  houseVisits?: HouseVisits;
 }
 
 /** Fill fields added after a record was first written (forward-compatible storage). */

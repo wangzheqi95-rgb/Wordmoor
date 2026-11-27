@@ -17,7 +17,12 @@ async function req<T>(path: string, init: RequestInit = {}, timeoutMs = 5000): P
 }
 
 /** Get (or create) this device's guest account. */
+/** Thrown by ensureAccount for under-13s: they play offline until a parent agrees (design doc §16.1). */
+export const CHILD_OFFLINE = "child-offline";
+export const isChildOffline = (): boolean => state.ageGroup === "child";
+
 export async function ensureAccount(native: NativeLang): Promise<NonNullable<typeof state.account>> {
+  if (isChildOffline()) throw new Error(CHILD_OFFLINE);
   if (state.account) {
     try {
       await req<ProfileResponse>("/api/me");
@@ -27,7 +32,7 @@ export async function ensureAccount(native: NativeLang): Promise<NonNullable<typ
       state.account = null; // server forgot us (e.g. dev data wiped): make a new guest
     }
   }
-  const g = await req<GuestResponse>("/api/guest", { method: "POST", body: JSON.stringify({ native }) });
+  const g = await req<GuestResponse>("/api/guest", { method: "POST", body: JSON.stringify({ native, ...(state.ageGroup ? { ageGroup: state.ageGroup } : {}) }) });
   state.account = { userId: g.userId, token: g.token, name: g.name };
   save();
   return state.account;
@@ -52,11 +57,15 @@ export async function sendPlacement(learning: LearningLang, band: Cefr): Promise
 }
 
 // ---- shop & house -------------------------------------------------------
-import type { FurnitureItem, HouseState, HouseTier } from "@lingo/shared";
+import type { FurnitureItem, GuestNote, HouseState, HouseTier, HouseVisits, NoteSend } from "@lingo/shared";
 
 export interface ShopResponse { day: string; items: FurnitureItem[]; houses: HouseTier[]; sellBackRate: number }
 export interface HouseMutation { coins: number; house: HouseState; refund?: number; error?: string }
-export interface HouseView { userId: string; name: string; house: HouseState; likes: number; level: number }
+export interface HouseView {
+  userId: string; name: string; house: HouseState; likes: number; level: number;
+  /** Message board (newest first); whether the viewer is the owner's friend; the owner's visit setting (owner only). */
+  notes?: GuestNote[]; friend?: boolean; visits?: HouseVisits;
+}
 
 export async function fetchShop(): Promise<ShopResponse | null> {
   try { return await req<ShopResponse>("/api/shop", {}, 3000); } catch { return null; }
@@ -100,6 +109,23 @@ export async function fetchHouse(userId: string): Promise<HouseView | null> {
   try { return await req<HouseView>(`/api/house/${encodeURIComponent(userId)}`, {}, 3000); } catch { return null; }
 }
 
+/** Like fetchHouse, but tells a closed house ("private") apart from being offline (null). */
+export async function visitHouse(userId: string): Promise<HouseView | "private" | null> {
+  try {
+    const headers: Record<string, string> = {};
+    if (state.account) headers.authorization = `Bearer ${state.account.token}`;
+    const r = await fetch(`${serverHttpUrl()}/api/house/${encodeURIComponent(userId)}`, { headers });
+    if (r.status === 403) return "private";
+    return r.ok ? ((await r.json()) as HouseView) : null;
+  } catch { return null; }
+}
+
+/** House message board. */
+export const noteApi = {
+  send: (userId: string, m: NoteSend) => post<{ note?: GuestNote }>(`/api/house/${encodeURIComponent(userId)}/note`, m),
+  remove: (id: string) => post<{ notes?: GuestNote[] }>("/api/house/note/delete", { id }),
+};
+
 // ---- rankings & settings ------------------------------------------------
 export interface LeaderboardResponse { lang: string; season: number; daysLeft: number; rows: { userId: string; name: string; rating: number }[] }
 
@@ -107,7 +133,7 @@ export async function fetchLeaderboard(lang: LearningLang): Promise<LeaderboardR
   try { return await req<LeaderboardResponse>(`/api/leaderboard/${lang}`, {}, 3000); } catch { return null; }
 }
 
-export async function saveServerSettings(s: { chatFreeText: boolean }): Promise<void> {
+export async function saveServerSettings(s: { chatFreeText?: boolean; houseVisits?: HouseVisits }): Promise<void> {
   if (!state.account) return;
   await post("/api/settings", s);
 }

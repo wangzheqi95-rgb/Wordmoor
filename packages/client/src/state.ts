@@ -1,5 +1,5 @@
 import {
-  detectNativeLang, isCefr, isLearningLang, isNativeLang, RAMPS, type AvatarConfig, type Cefr, type ColorChannel, type LearningLang, type NativeLang, type ReviewItem,
+  detectNativeLang, isAgeGroup, isCefr, isLearningLang, isNativeLang, RAMPS, type AgeGroup, type AvatarConfig, type Cefr, type ColorChannel, type LearningLang, type NativeLang, type ReviewItem,
 } from "@lingo/shared";
 
 /** Locally persisted player state (settings + offline progress). */
@@ -14,6 +14,10 @@ export interface LocalState {
   settings: ClientSettings;
   /** The player's look (made on the avatar page); null until made. */
   avatar: AvatarConfig | null;
+  /** Age group from the age check on the title page (design doc §1.1); only the group is kept. */
+  ageGroup?: AgeGroup;
+  /** When it was answered (it cannot be re-answered on this device within a day). */
+  ageSetAt?: number;
 }
 
 export interface ClientSettings {
@@ -55,6 +59,7 @@ function load(): LocalState {
     if (s.learning !== null && !isLearningLang(s.learning)) s.learning = null;
     for (const [k, v] of Object.entries(s.bands)) if (!isCefr(v)) delete s.bands[k as LearningLang];
     if (!validAvatar(s.avatar)) s.avatar = null;
+    if (s.ageGroup !== undefined && !isAgeGroup(s.ageGroup)) delete s.ageGroup;
     return s;
   } catch {
     return defaults();

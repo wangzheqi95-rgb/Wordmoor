@@ -115,7 +115,8 @@ export async function clickText(page, label) {
 /** New opening: title page -> (character page if no look yet) -> next first-run step. */
 export async function enterGame(page, timeout = 60000) {
   await waitScene(page, "Title", timeout);
-  await page.evaluate(() => window.__game.scene.getScene("Title").start());
+  // the age check comes first (design doc §1.1): answer as an adult
+  await page.evaluate(() => { const s = window.__game.scene.getScene("Title"); s.setAge(1995, 6); s.start(); });
   await page.waitForTimeout(300);
   const onAvatar = await page.evaluate(() => window.__game.scene.getScenes(true).some((s) => s.scene.key === "Avatar"));
   if (onAvatar) await page.evaluate(() => window.__game.scene.getScene("Avatar").done());
