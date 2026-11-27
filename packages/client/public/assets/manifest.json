@@ -1023,5 +1023,39 @@
     ],
     "file": "avatarA/full.png",
     "scale": 5.5
+  },
+  "music": {
+    "title": {
+      "file": "music/title.ogg",
+      "provided": false
+    },
+    "menu": {
+      "file": "music/menu.ogg",
+      "provided": false
+    },
+    "town": {
+      "file": "music/town.ogg",
+      "provided": false
+    },
+    "house": {
+      "file": "music/house.ogg",
+      "provided": false
+    },
+    "battle": {
+      "file": "music/battle.ogg",
+      "provided": false
+    },
+    "boss": {
+      "file": "music/boss.ogg",
+      "provided": false
+    },
+    "victory": {
+      "file": "music/victory.ogg",
+      "provided": false
+    },
+    "defeat": {
+      "file": "music/defeat.ogg",
+      "provided": false
+    }
   }
 }

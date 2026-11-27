@@ -5,6 +5,7 @@
  * (accounts are a pending decision), so it explains that progress is kept on this device.
  */
 import Phaser from "phaser";
+import { music } from "../music";
 import { paintGround, type GroundKind } from "../art/ground";
 import { addShadow } from "../art/lighting";
 import { defaultAvatar } from "../avatar/defaults";
@@ -26,6 +27,7 @@ export class TitleScene extends Phaser.Scene {
   constructor() { super("Title"); }
 
   create(): void {
+    music.play("title");
     const W = this.scale.width, H = this.scale.height;
     const Z = 2, T = 16, cols = Math.ceil(W / (T * Z)) + 1, rows = Math.ceil(H / (T * Z)) + 1;
     const portrait = H > W;

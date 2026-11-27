@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { music } from "../music";
 import { dueCount, learningLangKey, type ProfileResponse } from "@lingo/shared";
 import { t } from "../i18n";
 import { fetchProfile } from "../net/api";
@@ -9,6 +10,7 @@ export class MenuScene extends Phaser.Scene {
   constructor() { super("Menu"); }
 
   create(): void {
+    music.play("menu");
     const W = this.scale.width, H = this.scale.height;
     const lang = state.learning!;
     this.drawBackdrop();

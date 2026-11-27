@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { music } from "../music";
 import {
   CHAT, EMOTES, findPath, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, townMap, validateChatText, isWalkable,
   type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer, type TownTile,
@@ -52,6 +53,7 @@ export class TownScene extends Phaser.Scene {
   constructor() { super("Town"); }
 
   create(): void {
+    music.play("town");
     this.others.clear();
     this.worldObjs = [];
     this.uiObjs = [];

@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { music } from "../music";
 import { recordCorrect, recordMiss, type BattleEndMsg, type PlayerCard } from "@lingo/shared";
 import { t } from "../i18n";
 import { speak } from "../speech";
@@ -10,6 +11,7 @@ export class ResultScene extends Phaser.Scene {
 
   create(data: { end: BattleEndMsg; mode: "ai" | "online" | "friendly"; opponent: PlayerCard | null }): void {
     const { end, mode } = data;
+    music.play(end.result === "loss" ? "defeat" : "victory");
     const W = this.scale.width, H = this.scale.height;
     const lang = state.learning!;
 

@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { music } from "../music";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { CARDS, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
@@ -113,6 +114,7 @@ export class BattleScene extends Phaser.Scene {
   private buddy?: AvatarSprite;
 
   create(): void {
+    music.play("battle");
     this.L = this.layout();
     this.drawField();
     this.drawHud();

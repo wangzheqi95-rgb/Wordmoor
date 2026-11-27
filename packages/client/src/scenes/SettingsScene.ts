@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { t } from "../i18n";
 import { saveServerSettings } from "../net/api";
+import { music } from "../music";
 import { sound } from "../sound";
 import { save, state } from "../state";
 import { button, panel, text } from "../ui";
@@ -18,7 +19,7 @@ export class SettingsScene extends Phaser.Scene {
     const s = state.settings;
     text(this, W / 2, 34, t("settings.title"), 30, { origin: 0.5, color: "#f5b453", bold: true });
     const pw = Math.min(560, W - 40), px = (W - pw) / 2;
-    panel(this, px, 70, pw, 330);
+    panel(this, px, 70, pw, 380);
     const onOff = (v: boolean) => (v ? t("settings.on") : t("settings.off"));
     const row = (y: number, label: string, value: string, onClick: () => void) => {
       text(this, px + 16, y, label, 17, { origin: [0, 0.5], wrap: pw - 160 });
@@ -29,17 +30,24 @@ export class SettingsScene extends Phaser.Scene {
       s.volume = s.volume >= 1 ? 0.2 : Math.round((s.volume + 0.2) * 10) / 10;
       save(); sound.play("coin"); this.draw();
     });
-    row(196, t("settings.reading"), onOff(s.showReading), () => { s.showReading = !s.showReading; save(); this.draw(); });
-    row(244, t("settings.chat"), onOff(s.chatFreeText), () => {
+    row(196, t("settings.music"), s.music ? `${Math.round(s.musicVolume * 100)}%` : t("settings.off"), () => {
+      // off -> 20% -> 40% ... -> 100% -> off
+      if (!s.music) { s.music = true; s.musicVolume = 0.2; }
+      else if (s.musicVolume >= 1) s.music = false;
+      else s.musicVolume = Math.round((s.musicVolume + 0.2) * 10) / 10;
+      save(); music.refresh(); this.draw();
+    });
+    row(244, t("settings.reading"), onOff(s.showReading), () => { s.showReading = !s.showReading; save(); this.draw(); });
+    row(292, t("settings.chat"), onOff(s.chatFreeText), () => {
       s.chatFreeText = !s.chatFreeText; save();
       void saveServerSettings({ chatFreeText: s.chatFreeText });
       this.draw();
     });
-    button(this, W / 2, 300, pw - 40, 40, t("settings.language"), () => this.scene.start("Language"), 17);
-    button(this, W / 2, 350, pw - 40, 40, t("settings.placement"), () => {
+    button(this, W / 2, 348, pw - 40, 40, t("settings.language"), () => this.scene.start("Language"), 17);
+    button(this, W / 2, 398, pw - 40, 40, t("settings.placement"), () => {
       delete state.bands[state.learning!]; save(); this.scene.start("Placement");
     }, 17);
-    text(this, W / 2, 425, state.account ? t("settings.account", { name: state.account.name }) : t("settings.noAccount"), 14, { origin: 0.5, color: "#a99bb5" });
+    text(this, W / 2, 470, state.account ? t("settings.account", { name: state.account.name }) : t("settings.noAccount"), 14, { origin: 0.5, color: "#a99bb5" });
     button(this, W / 2, H - 40, 200, 44, t("common.back"), () => this.scene.start("Menu"), 18);
   }
 }

@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { music } from "../music";
 import { itemById, tierOf, newHouse, sellBackPrice, type HouseState, type I18nKey, type OwnedItem } from "@lingo/shared";
 import { paintRoom } from "../art/interior";
 import { sunOverlay } from "../art/lighting";
@@ -34,6 +35,7 @@ export class HouseScene extends Phaser.Scene {
   }
 
   create(): void {
+    music.play("house");
     this.draw();
     void this.fetchData();
   }

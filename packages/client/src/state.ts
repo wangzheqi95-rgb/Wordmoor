@@ -23,9 +23,12 @@ export interface ClientSettings {
   chatFreeText: boolean;
   /** Show kana/pinyin readings under prompt words. */
   showReading: boolean;
+  /** Background music on/off and its own volume (separate from sound effects). */
+  music: boolean;
+  musicVolume: number;
 }
 
-const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true };
+const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5 };
 
 /**
  * `?profile=name` keeps a separate local profile (and guest account) per tab,

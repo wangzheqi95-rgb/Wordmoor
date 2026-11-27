@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { generatePlaceholder, type ManifestEntry } from "../art/placeholders";
 import { state } from "../state";
+import { music } from "../music";
 import { sound } from "../sound";
 import { t } from "../i18n";
 import { text } from "../ui";
@@ -24,6 +25,7 @@ export class BootScene extends Phaser.Scene {
           avatarParts2x?: { layer: string; id: string; file: string; provided: boolean }[];
           avatarC?: { frame: number; poses: string[]; parts: { layer: string; id: string; file: string }[] };
           avatarA?: { frame: number; poses: string[]; file: string };
+          music?: Record<string, { file: string; provided: boolean }>;
         }
       | undefined;
     // Double-resolution art (obj2x_, furn2x_, avatar 48x64) is only for the dev comparison page.
@@ -41,6 +43,7 @@ export class BootScene extends Phaser.Scene {
       for (const p of manifest.avatarC.parts) this.load.image(`avc_${p.layer}_${p.id}`, `assets/${p.file}`);
     }
     sound.register(manifest?.sounds);
+    music.register(manifest?.music);
     const failed = new Set<string>();
     for (const p of manifest?.avatarParts ?? []) {
       if (!p.provided) continue;

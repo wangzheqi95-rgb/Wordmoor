@@ -14,6 +14,7 @@ import { TownScene } from "./scenes/TownScene";
 import { ArtSampleScene } from "./scenes/ArtSampleScene";
 import { BackdropScene } from "./scenes/BackdropScene";
 import { TitleScene } from "./scenes/TitleScene";
+import { installMusicHooks } from "./music";
 import { AvatarScene } from "./scenes/AvatarScene";
 
 // Pick a landscape or portrait virtual resolution once, from the device shape. The short side is
@@ -53,3 +54,5 @@ window.addEventListener("resize", () => {
     if (active !== "Battle" && active !== "Town") location.reload();
   }
 });
+
+installMusicHooks();
