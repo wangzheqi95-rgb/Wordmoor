@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  BattleSession, BLANK, blankSentence, buildQuestion, buildSpellPuzzle, checkSpell, createRng, KIND_TIME_MS, MSG, planKinds,
+  BattleSession, BLANK, blankSentence, buildQuestion, misspellings, spellingOf, buildSpellPuzzle, checkSpell, createRng, KIND_TIME_MS, MSG, planKinds,
   spellTiles, toPlayerQuestion, type RoundStartMsg, type WordEntry,
 } from "../src/index.js";
 
@@ -105,3 +105,35 @@ describe("tile spelling", () => {
     expect(checkSpell(p, pick.slice(0, 4))).toBe(false);
   });
 });
+
+describe("spelling questions (boss seal, design doc §5.2.3 rule 6)", () => {
+  it("misspellings are 3 distinct non-words; the question has exactly one right spelling", () => {
+    const words = ["water", "breakfast", "library"].map((w, i) => en(i, w));
+    const bank = [...words, en(9, "waters"), en(10, "walter")];
+    const avoid = new Set(bank.map((e) => e.lemma));
+    for (let seed = 1; seed < 30; seed++) {
+      const m = misspellings("water", "en", createRng(seed), avoid);
+      expect(m).toHaveLength(3);
+      expect(new Set(m).size).toBe(3);
+      for (const x of m) { expect(x).not.toBe("water"); expect(avoid.has(x)).toBe(false); }
+    }
+    const q = buildQuestion(bank, words[1], ["zh-Hant"], createRng(3), "spell");
+    expect(q.kind).toBe("spell");
+    expect(q.optionTexts!.filter((x) => x === "breakfast")).toHaveLength(1);
+    expect(q.optionTexts![q.correctIndex]).toBe("breakfast");
+    const pq = toPlayerQuestion(q, new Map(bank.map((e) => [e.id, e])), "zh-Hant");
+    expect(pq.hint).toBe("字1");
+    expect(pq.options).toEqual(q.optionTexts);
+  });
+  it("Japanese spells the kana reading; Mandarin and short words fall back to a meaning question", () => {
+    const ja = { ...en(1, "勉強"), id: "ja:勉強:noun", lang: "ja", reading: "べんきょう" } as WordEntry;
+    expect(spellingOf(ja)).toBe("べんきょう");
+    const kana = misspellings("べんきょう", "ja", createRng(2), new Set());
+    expect(kana).toHaveLength(3);
+    const zh = { ...en(1, "学校"), lang: "zh", reading: "xuéxiào" } as WordEntry;
+    expect(spellingOf(zh)).toBeNull();
+    const short = en(2, "tea");
+    expect(buildQuestion([short, en(3, "milk"), en(4, "bread"), en(5, "rice")], short, ["en"], createRng(1), "spell").kind).toBe("meaning");
+  });
+});
+

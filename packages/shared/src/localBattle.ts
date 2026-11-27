@@ -10,7 +10,7 @@ import {
   type BattleConfig, type BattleState, type RoundAnswer, type RoundResult, type Side,
 } from "./battle.js";
 import { botAnswer, type BotProfile } from "./bot.js";
-import { bossKind, bossPhase, type BossInfo, type BossPhase, type BossSpec } from "./boss.js";
+import { bossKind, bossPhase, SEAL_BREAK_BONUS, type BossInfo, type BossPhase, type BossSpec } from "./boss.js";
 import type { BattleStats, CardUsedMsg, MatchStartMsg, MissedWord, PlayerCard, RoundResultMsg, RoundStartMsg } from "./protocol.js";
 import { MSG } from "./protocol.js";
 import { buildQuestion, KIND_TIME_MS, pickPrompt, planKinds, supportsKind, toPlayerQuestion, type Question, type QuestionKind } from "./quiz.js";
@@ -90,9 +90,10 @@ export class BattleSession {
   private kindPlan: QuestionKind[];
   /** Config for the open round: the time limit follows the question type. */
   private roundCfg: BattleConfig;
-  private boss: { spec: BossSpec; phase: BossPhase; shield: boolean; event?: BossInfo["event"] } | null = null;
+  private boss: { spec: BossSpec; phase: BossPhase; shield: boolean; seal: boolean; event?: BossInfo["event"] } | null = null;
   private foeHp: number | null = null;
   private only: ReadonlySet<string> | undefined;
+  private canSpell = false;
   private roundSentAt = 0;
   private answers: [PendingAnswer, PendingAnswer] = [this.empty(), this.empty()];
   private timers = new Set<unknown>();
@@ -115,7 +116,7 @@ export class BattleSession {
     this.state = createBattle(this.config);
     if (opts.boss) {
       this.state.players[1].hp = opts.boss.hp;
-      this.boss = { spec: opts.boss, phase: 1, shield: false };
+      this.boss = { spec: opts.boss, phase: 1, shield: false, seal: false };
     } else if (opts.foe) {
       this.config = { ...this.config, rounds: opts.foe.rounds ?? this.config.rounds, pursuitBonus: 0 };
       this.state = createBattle(this.config);
@@ -123,6 +124,8 @@ export class BattleSession {
       this.foeHp = opts.foe.hp;
     }
     this.only = opts.wordIds?.length ? new Set(opts.wordIds) : undefined;
+    // the phase-3 seal only makes sense when spelling questions can be asked (Mandarin has none)
+    this.canSpell = deps.bank.some((e) => e.lang === opts.learning && (!this.only || this.only.has(e.id)) && supportsKind(e, "spell"));
     this.byId = new Map(deps.bank.map((e) => [e.id, e]));
     const allowed = new Set(opts.kinds ?? ["meaning", "listen", "fill"]);
     this.kindPlan = planKinds(this.config.rounds, opts.levels, deps.rng).map((k) => (allowed.has(k) ? k : "meaning"));
@@ -226,7 +229,10 @@ export class BattleSession {
     const natives = Array.from(new Set([a.native, b.native]));
     const weights = new Map<string, number>();
     for (const p of [a, b]) for (const [id, w] of p.reviewWeights ?? []) weights.set(id, Math.max(weights.get(id) ?? 1, w));
-    const wanted = this.boss ? bossKind(this.boss.phase, this.state.round, this.deps.rng) : this.kindPlan[this.state.round] ?? "meaning";
+    // while the seal is up, spelling questions (its key) come often, so the seal can be broken in time
+    const wanted = this.boss
+      ? (this.boss.seal && this.deps.rng() < 0.6 ? "spell" : bossKind(this.boss.phase, this.state.round, this.deps.rng))
+      : this.kindPlan[this.state.round] ?? "meaning";
     const prompt = pickPrompt(this.deps.bank, this.opts.learning, natives, this.deps.rng, {
       levels: this.opts.levels, exclude: this.used, weights, ...(this.only ? { only: this.only } : {}),
       ...(wanted !== "meaning" ? { filter: (e: WordEntry) => supportsKind(e, wanted) } : {}),
@@ -244,7 +250,7 @@ export class BattleSession {
       const msg: RoundStartMsg = {
         round, totalRounds: this.config.rounds, timeLimitMs: this.roundCfg.roundTimeMs,
         question: toPlayerQuestion(q, this.byId, this.opts.participants[side].native),
-        ...(this.boss ? { boss: { phase: this.boss.phase, shield: this.boss.shield } } : {}),
+        ...(this.boss ? { boss: { phase: this.boss.phase, shield: this.boss.shield, seal: this.boss.seal } } : {}),
       };
       this.deps.send(side, MSG.roundStart, msg);
       const bot = this.opts.participants[side].bot;
@@ -298,7 +304,7 @@ export class BattleSession {
         round, correctIndex: q.correctIndex, yourChoice: answers[side].choice,
         you: results[side], opponent: results[other],
         hp: { you: state.players[side].hp, opponent: state.players[other].hp },
-        ...(this.boss ? { boss: { phase: this.boss.phase, shield: this.boss.shield, ...(this.boss.event ? { event: this.boss.event } : {}) } } : {}),
+        ...(this.boss ? { boss: { phase: this.boss.phase, shield: this.boss.shield, seal: this.boss.seal, ...(this.boss.event ? { event: this.boss.event } : {}) } } : {}),
       };
       this.deps.send(side, MSG.roundResult, msg);
     });
@@ -322,10 +328,17 @@ export class BattleSession {
     const b = this.boss!;
     b.event = undefined;
     const players = state.players.map((p) => ({ ...p })) as BattleState["players"];
-    if (b.shield && results[0].outcome === "correct") {
-      if (q.kind === "listen") { b.shield = false; b.event = "shieldBroken"; }
+    if (b.seal && results[0].outcome === "correct" && q.kind === "spell") {
+      // a correct spelling breaks the seal, with a burst of damage
+      b.seal = false; b.event = "sealBroken";
+      players[1].hp -= SEAL_BREAK_BONUS;
+      players[0].dealt += SEAL_BREAK_BONUS;
+      results[0] = { ...results[0], damageDealt: results[0].damageDealt + SEAL_BREAK_BONUS };
+    } else if ((b.shield || b.seal) && results[0].outcome === "correct") {
+      if (b.shield && q.kind === "listen") { b.shield = false; b.event = "shieldBroken"; }
       else {
-        const refund = results[0].damageDealt - Math.round(results[0].damageDealt * b.spec.shieldFactor);
+        const factor = b.shield ? b.spec.shieldFactor : b.spec.sealFactor ?? 0.8;
+        const refund = results[0].damageDealt - Math.round(results[0].damageDealt * factor);
         players[1].hp += refund;
         players[0].dealt -= refund;
         results[0] = { ...results[0], damageDealt: results[0].damageDealt - refund };
@@ -335,7 +348,7 @@ export class BattleSession {
     const phase = bossPhase(players[1].hp, b.spec.hp);
     if (phase > b.phase) {
       if (phase >= 2 && b.phase < 2) { b.shield = true; b.event = "phase2"; }
-      if (phase === 3) { b.shield = false; b.event = "phase3"; }
+      if (phase === 3) { b.shield = false; b.seal = this.canSpell; b.event = "phase3"; }
       b.phase = phase;
     }
     const dead0 = players[0].hp <= 0, dead1 = players[1].hp <= 0;

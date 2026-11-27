@@ -5,7 +5,9 @@
  *   phase 1 (boss HP above 2/3): recognise the word ("see the word, pick the meaning")
  *   phase 2 (2/3 .. 1/3): listening and sentence fill; a "mute shield" halves your damage until a listening
  *           question is answered correctly
- *   phase 3 (below 1/3): everything mixed; the boss answers faster
+ *   phase 3 (below 1/3): everything mixed, plus spelling questions; the boss answers faster and puts up a
+ *           "seal" that cuts your damage like the shield until a spelling question is answered correctly
+ *           (breaking it hits for SEAL_BREAK_BONUS)
  * You must knock the boss out within the round limit; if it is still standing at the end, it wins.
  */
 import type { BotProfile } from "./bot.js";
@@ -24,25 +26,30 @@ export interface BossSpec {
   frenzySpeed: number;
   /** Phase 2 shield: share of your damage that gets through until it breaks. */
   shieldFactor: number;
+  /** Phase 3 seal: share of your damage that gets through until a spelling answer breaks it (milder than the shield). */
+  sealFactor?: number;
 }
 
 export const BOSSES: Record<string, BossSpec> = {
   gatekeeper: {
     id: "gatekeeper", nameKey: "boss.gatekeeper", sprite: "gatekeeper",
-    hp: 140, rounds: 12, bot: { rating: 1100, accuracy: 0.55, meanMs: 4500 }, frenzySpeed: 0.75, shieldFactor: 0.6,
+    hp: 140, rounds: 12, bot: { rating: 1100, accuracy: 0.55, meanMs: 4500 }, frenzySpeed: 0.75, shieldFactor: 0.6, sealFactor: 0.8,
   },
   // chapter 2 boss: a little tougher (more HP, better answers); C art is requested (stone golem stands in)
   clockkeeper: {
     id: "clockkeeper", nameKey: "boss.clockkeeper", sprite: "clockkeeper",
-    hp: 150, rounds: 12, bot: { rating: 1150, accuracy: 0.58, meanMs: 4300 }, frenzySpeed: 0.75, shieldFactor: 0.6,
+    hp: 150, rounds: 12, bot: { rating: 1150, accuracy: 0.58, meanMs: 4300 }, frenzySpeed: 0.75, shieldFactor: 0.6, sealFactor: 0.8,
   },
 };
 
 export type BossPhase = 1 | 2 | 3;
-export type BossEvent = "phase2" | "phase3" | "shieldBroken";
+export type BossEvent = "phase2" | "phase3" | "shieldBroken" | "sealBroken";
 
 /** Boss state the client is told about each round. */
-export interface BossInfo { phase: BossPhase; shield: boolean; event?: BossEvent }
+export interface BossInfo { phase: BossPhase; shield: boolean; seal?: boolean; event?: BossEvent }
+
+/** Extra damage when a correct spelling answer breaks the phase-3 seal. */
+export const SEAL_BREAK_BONUS = 8;
 
 export function bossPhase(hp: number, maxHp: number): BossPhase {
   const f = hp / maxHp;
@@ -53,6 +60,6 @@ export function bossPhase(hp: number, maxHp: number): BossPhase {
 export function bossKind(phase: BossPhase, round: number, rng: () => number): QuestionKind {
   if (phase === 1) return "meaning";
   if (phase === 2) return round % 2 === 0 ? "listen" : "fill";
-  const all: QuestionKind[] = ["meaning", "listen", "fill"];
+  const all: QuestionKind[] = ["meaning", "listen", "fill", "spell"];
   return all[Math.floor(rng() * all.length)];
 }

@@ -403,7 +403,7 @@ export class BattleScene extends Phaser.Scene {
     this.answered = false;
     this.chosen = null;
     this.roundText.setText(t("battle.round", { n: m.round, total: m.totalRounds }));
-    if (m.boss && this.bossText) this.bossText.setText(`${t("boss.phase", { n: m.boss.phase })}${m.boss.shield ? `  ·  ${t("boss.shield")}` : ""}`);
+    if (m.boss && this.bossText) this.bossText.setText(`${t("boss.phase", { n: m.boss.phase })}${m.boss.shield ? `  ·  ${t("boss.shield")}` : ""}${m.boss.seal ? `  ·  ${t("boss.seal")}` : ""}`);
     const q = m.question;
     const lang = state.learning!;
     // listening: hide the word and say it (falls back to showing it when listening is off or no voice exists)
@@ -420,6 +420,13 @@ export class BattleScene extends Phaser.Scene {
     if (listen) {
       this.lemma.setText(`🔊  ${t("battle.listen")}`);
       this.reading.setText(t("battle.listenAgain")).setColor(UI.textDim);
+      speakAlways(q.lemma, lang);
+    } else if (q.kind === "spell") {
+      // spelling (boss seal): the meaning is shown, the word is spoken; pick the right spelling
+      const written = lang === "ja" && q.reading && q.reading !== q.lemma ? `${q.lemma}　` : "";
+      this.lemma.setFontSize(28).setText(`${written}${q.hint ?? ""}`);
+      this.reading.setText(t("battle.spellHint")).setColor(UI.textDim);
+      this.listening = true; // tap the prompt to hear it again
       speakAlways(q.lemma, lang);
     } else if (q.kind === "fill") {
       this.lemma.setText(q.sentence ?? q.lemma);
@@ -518,6 +525,10 @@ export class BattleScene extends Phaser.Scene {
         this.lemma.setText(full);
         this.reading.setText(`${q.lemma}${q.reading ? ` (${q.reading})` : ""} ＝ ${q.hint ?? ""}`).setColor(UI.goodText);
         speak(full, state.learning!);
+      } else if (q.kind === "spell") {
+        this.lemma.setFontSize(34).setText(q.lemma);
+        this.reading.setText(`${q.options[m.correctIndex]}  ＝ ${q.hint ?? ""}`).setColor(UI.goodText);
+        speak(q.lemma, state.learning!);
       } else {
         this.lemma.setFontSize(34).setText(q.lemma);
         this.reading.setText(`${q.reading ? `${q.reading}  ` : ""}＝ ${q.options[m.correctIndex]}`).setColor(UI.goodText);

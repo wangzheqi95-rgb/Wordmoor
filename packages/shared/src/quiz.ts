@@ -10,10 +10,10 @@ export const OPTIONS_PER_QUESTION = 4;
  * word (options in the learning language; the word's meaning is shown as a hint so exactly one option fits).
  * Tile spelling is untimed and stays out of battles (spell.ts).
  */
-export const QUESTION_KINDS = ["meaning", "listen", "fill"] as const;
+export const QUESTION_KINDS = ["meaning", "listen", "fill", "spell"] as const;
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 /** Time limit per type (design doc §4.7). */
-export const KIND_TIME_MS: Record<QuestionKind, number> = { meaning: 7000, listen: 8000, fill: 10000 };
+export const KIND_TIME_MS: Record<QuestionKind, number> = { meaning: 7000, listen: 8000, fill: 10000, spell: 10000 };
 export const BLANK = "＿＿＿";
 
 /** A question as known by the authority (server or offline engine). */
@@ -21,6 +21,8 @@ export interface Question {
   kind: QuestionKind;
   /** fill: the example sentence with the word replaced by BLANK. */
   sentence?: string;
+  /** spell: the four spellings shown (the right one and three misspellings); optionIds then all name the prompt. */
+  optionTexts?: string[];
   promptId: string;
   lemma: string;
   reading?: string;
@@ -160,9 +162,42 @@ export function blankSentence(e: WordEntry): string | null {
   return ex.slice(0, at) + BLANK + ex.slice(at + e.lemma.length);
 }
 
-/** Whether `kind` can be asked about this word (fill needs a usable example sentence). */
+/**
+ * The spelling a "spell" question asks for: the word itself (English, Spanish: letters only, 4+), or the kana
+ * reading (Japanese, 3+ kana). Mandarin has no spelling question (pinyin-and-tone questions instead).
+ */
+export function spellingOf(e: WordEntry): string | null {
+  if (e.lang === "en" || e.lang === "es") return /^\p{L}{4,}$/u.test(e.lemma) ? e.lemma : null;
+  if (e.lang === "ja") { const r = e.reading || e.lemma; return /^[ぁ-ゖァ-ヺー]{3,}$/.test(r) ? r : null; }
+  return null;
+}
+
+const VOWELS = "aeiou";
+/** Kana that are easy to mix up (with / without dakuten, small / large). */
+const KANA_SWAP: Record<string, string> = {
+  か: "が", が: "か", き: "ぎ", ぎ: "き", く: "ぐ", ぐ: "く", け: "げ", げ: "け", こ: "ご", ご: "こ", さ: "ざ", ざ: "さ", し: "じ", じ: "し",
+  す: "ず", ず: "す", せ: "ぜ", ぜ: "せ", そ: "ぞ", ぞ: "そ", た: "だ", だ: "た", て: "で", で: "て", と: "ど", ど: "と", は: "ば", ば: "は",
+  ひ: "び", び: "ひ", ふ: "ぶ", ぶ: "ふ", へ: "べ", べ: "へ", ほ: "ぼ", ぼ: "ほ", つ: "っ", っ: "つ", や: "ゃ", ゃ: "や", ゆ: "ゅ", ゅ: "ゆ",
+  よ: "ょ", ょ: "よ", う: "お", お: "う", ち: "し", ぬ: "め", め: "ぬ", る: "ろ", ろ: "る",
+};
+
+/** Three believable misspellings (swapped / dropped / doubled / changed letters or kana), none of them a real word in `avoid`. */
+export function misspellings(word: string, lang: LearningLang, rng: Rng, avoid: ReadonlySet<string>): string[] {
+  const ch = [...word], n = ch.length, cands = new Set<string>();
+  for (let i = 0; i + 1 < n; i++) if (ch[i] !== ch[i + 1]) { const c = [...ch]; [c[i], c[i + 1]] = [c[i + 1], c[i]]; cands.add(c.join("")); }
+  for (let i = 1; i < n; i++) cands.add([...ch.slice(0, i), ...ch.slice(i + 1)].join(""));
+  for (let i = 1; i < n; i++) if (ch[i] !== ch[i - 1]) cands.add([...ch.slice(0, i + 1), ch[i], ...ch.slice(i + 1)].join(""));
+  if (lang === "ja") for (let i = 0; i < n; i++) { const s = KANA_SWAP[ch[i]]; if (s) cands.add([...ch.slice(0, i), s, ...ch.slice(i + 1)].join("")); }
+  else for (let i = 0; i < n; i++) if (VOWELS.includes(ch[i])) for (const v of VOWELS) if (v !== ch[i]) cands.add([...ch.slice(0, i), v, ...ch.slice(i + 1)].join(""));
+  const ok = [...cands].filter((c) => c !== word && c.length >= 2 && !avoid.has(c));
+  return shuffle(rng, ok).slice(0, 3);
+}
+
+/** Whether `kind` can be asked about this word (fill needs a usable example sentence, spell a spellable word). */
 export function supportsKind(e: WordEntry, kind: QuestionKind): boolean {
-  return kind !== "fill" || blankSentence(e) !== null;
+  if (kind === "fill") return blankSentence(e) !== null;
+  if (kind === "spell") return spellingOf(e) !== null;
+  return true;
 }
 
 /**
@@ -191,6 +226,16 @@ export function buildQuestion(
 ): Question {
   const sentence = kind === "fill" ? blankSentence(prompt) : null;
   if (kind === "fill" && !sentence) kind = "meaning";
+  if (kind === "spell") {
+    const right = spellingOf(prompt);
+    const avoid = new Set(bank.filter((e) => e.lang === prompt.lang).flatMap((e) => [e.lemma, e.reading ?? ""]));
+    const wrong = right ? misspellings(right, prompt.lang, rng, avoid) : [];
+    if (right && wrong.length === 3) {
+      const texts = shuffle(rng, [right, ...wrong]);
+      return { kind, promptId: prompt.id, lemma: prompt.lemma, reading: prompt.reading, optionIds: texts.map(() => prompt.id), optionTexts: texts, correctIndex: texts.indexOf(right) };
+    }
+    kind = "meaning"; // not spellable: ask the meaning instead
+  }
   const distractors = pickDistractors(bank, prompt, natives, rng);
   const ordered = shuffle(rng, [prompt, ...distractors]);
   return {
@@ -209,6 +254,11 @@ export function toPlayerQuestion(
   byId: ReadonlyMap<string, WordEntry>,
   native: NativeLang,
 ): PlayerQuestion {
+  if (q.kind === "spell") {
+    // pick the right spelling; the meaning is the prompt (the word is spoken, not shown)
+    const e = byId.get(q.promptId)!;
+    return { kind: "spell", lemma: q.lemma, reading: q.reading, hint: e.translations[native] ?? "", options: q.optionTexts ?? [] };
+  }
   if (q.kind === "fill") {
     // the options are words in the learning language (same for both players); the hint is the meaning
     const e = byId.get(q.promptId)!;
