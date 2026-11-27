@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
-import { DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
+import { CARDS, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { BANK } from "../bank";
 import type { BattleDriver, DriverStatus } from "../battle/driver";
@@ -85,6 +85,10 @@ export class BattleScene extends Phaser.Scene {
   private timerTween: Phaser.Tweens.Tween | null = null;
   private buttons: Button[] = [];
   private idkButton?: Button;
+  /** Card buttons (shield / strike / remove), each usable once per match. */
+  private cardButtons = new Map<Card, Button>();
+  private usedCards = new Set<Card>();
+  private cardThisRound = false;
   /** The open round's question (for the reveal line and pronunciation). */
   private question: RoundStartMsg["question"] | null = null;
   private round = 0;
@@ -117,6 +121,7 @@ export class BattleScene extends Phaser.Scene {
       const n = Number(e.key);
       if (n >= 1 && n <= 4) this.choose(n - 1);
       else if (e.key === "0" || e.key === "?") this.choose(IDK_CHOICE);
+      else { const k = "qwe".indexOf(e.key.toLowerCase()); if (k >= 0) this.playCard(CARDS[k]); }
     });
 
     const lang = state.learning!;
@@ -131,6 +136,7 @@ export class BattleScene extends Phaser.Scene {
       roundResult: (m) => this.onRoundResult(m),
       battleEnd: (m) => this.onBattleEnd(m),
       opponentStatus: (m) => this.say(t(m.connected ? "battle.oppBack" : "battle.oppLeft"), UI.textDim),
+      cardUsed: (m) => this.onCardUsed(m),
     });
   }
 
@@ -212,8 +218,10 @@ export class BattleScene extends Phaser.Scene {
     panel(this, 20, L.promptY, W - 40, L.promptH);
     // style A when loaded (whole-number scale so it stays sharp), else the layered set
     const styleA = AvatarRenderer.styleA(this);
-    const bs = styleA ? Math.max(2, Math.floor((L.promptH - 8) / 30)) : Math.max(2, Math.floor((L.promptH - 8) / 32));
-    this.buddy = new AvatarSprite(this, new AvatarRenderer(this, styleA ? "a" : 1), state.avatar ?? defaultAvatar(), styleA ? 165 : 34 + 12 * bs, L.promptY + L.promptH - 4, bs, "battle"); // clear of the round label
+    // portrait: x2 at the left edge (long words need the centre); landscape: x2/x3 clear of the round label
+    const bs = styleA ? (isPortrait(this) ? 2 : Math.max(2, Math.floor((L.promptH - 8) / 30))) : Math.max(2, Math.floor((L.promptH - 8) / 32));
+    const bx = styleA ? (isPortrait(this) ? 62 : 165) : 34 + 12 * bs;
+    this.buddy = new AvatarSprite(this, new AvatarRenderer(this, styleA ? "a" : 1), state.avatar ?? defaultAvatar(), bx, L.promptY + L.promptH - 4, bs, "battle");
     this.roundText = text(this, 32, L.promptY + 6, "", 14, { color: UI.textDim });
     this.lemma = text(this, W / 2, L.promptY + L.promptH * 0.42, "", 34, { origin: 0.5, bold: true });
     this.reading = text(this, W / 2, L.promptY + L.promptH * 0.78, "", 16, { origin: 0.5, color: UI.textDim });
@@ -224,6 +232,15 @@ export class BattleScene extends Phaser.Scene {
     const portrait = isPortrait(this);
     this.idkButton = button(this, W - 24 - (portrait ? 64 : 78), L.promptY + L.promptH * 0.56, portrait ? 112 : 136, 34, t("battle.idk"), () => this.choose(IDK_CHOICE), 15);
     this.idkButton.setEnabled(false);
+    // cards: a small row at the bottom right of the field (Q / W / E), each once per match
+    CARDS.forEach((card, i) => {
+      const cw = portrait ? 104 : 96;
+      // landscape: centred under the field (clear of the HP panels); portrait: right-aligned
+      const x = portrait ? W - 24 - cw / 2 - (CARDS.length - 1 - i) * (cw + 8) : W / 2 + (i - 1) * (cw + 8);
+      const b = button(this, x, L.promptY - 24, cw, 32, `${t(`card.${card}` as never)} ${"QWE"[i]}`, () => this.playCard(card), 14);
+      b.setEnabled(false);
+      this.cardButtons.set(card, b);
+    });
     L.options.forEach((o, i) => {
       const b = button(this, o.x, o.y, o.w, o.h, "", () => this.choose(i), 20);
       b.setEnabled(false);
@@ -296,6 +313,8 @@ export class BattleScene extends Phaser.Scene {
     });
     this.idkButton?.setTint("normal");
     this.idkButton?.setEnabled(true);
+    this.cardThisRound = false;
+    for (const [card, b] of this.cardButtons) { b.setTint("normal"); b.setEnabled(!this.usedCards.has(card)); }
     this.startTimer(m.timeLimitMs);
   }
 
@@ -316,6 +335,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.answered || !this.match) return;
     this.answered = true;
     this.chosen = i;
+    for (const b of this.cardButtons.values()) b.setEnabled(false); // cards only before answering
     this.buttons.forEach((b, j) => { if (j !== i) b.setEnabled(false); });
     if (i === IDK_CHOICE) {
       this.idkButton?.setTint("selected");
@@ -327,12 +347,29 @@ export class BattleScene extends Phaser.Scene {
     this.driver?.answer(this.round, i);
   }
 
+  /** Play a card in the open round (once per match, one per round, before answering; the timer keeps running). */
+  private playCard(card: Card): void {
+    if (this.answered || !this.match || this.cardThisRound || this.usedCards.has(card)) return;
+    this.cardThisRound = true;
+    this.usedCards.add(card);
+    for (const [c, b] of this.cardButtons) b.setEnabled(false);
+    this.cardButtons.get(card)?.setTint("selected");
+    this.buddy?.play("card");
+    this.driver?.useCard(this.round, card);
+  }
+
+  private onCardUsed(m: CardUsedMsg): void {
+    if (m.by === "opponent") { this.say(t("card.oppUsed", { card: t(`card.${m.card}` as never) }), UI.textDim); return; }
+    if (m.card === "remove" && m.removed !== undefined) { this.buttons[m.removed].setTint("bad"); this.buttons[m.removed].setEnabled(false); }
+  }
+
   private onRoundResult(m: RoundResultMsg): void {
     this.answered = true;
     this.timerTween?.stop();
     this.timerBar.clear();
     this.buttons.forEach((b) => b.setEnabled(false));
     this.idkButton?.setEnabled(false);
+    for (const b of this.cardButtons.values()) b.setEnabled(false);
     this.buttons[m.correctIndex].setTint("good");
     this.buttons[m.correctIndex].setEnabled(true);
     if (m.yourChoice !== null && m.yourChoice >= 0 && m.yourChoice !== m.correctIndex) {
@@ -344,7 +381,7 @@ export class BattleScene extends Phaser.Scene {
     if (m.you.outcome !== "idk") this.buddy?.play(react[m.you.outcome]);
     if (m.you.outcome !== "correct" && m.opponent.damageDealt > 0) this.time.delayedCall(800, () => this.buddy?.play("hit"));
     const line = this.outcomeLine(m.you);
-    const hit = m.opponent.damageDealt > 0 ? `  ·  ${t("battle.oppHit", { n: m.opponent.damageDealt })}` : "";
+    const hit = (m.opponent.damageDealt > 0 ? `  ·  ${t("battle.oppHit", { n: m.opponent.damageDealt })}` : "") + (m.you.blocked ? `  ·  ${t("battle.blocked", { n: m.you.blocked })}` : "");
     this.say(line.text + hit, line.color);
     // reveal: the word, its reading and the right meaning stay on screen, and the word is spoken
     const q = this.question;
@@ -362,10 +399,10 @@ export class BattleScene extends Phaser.Scene {
   private outcomeLine(r: RoundResult): { text: string; color: string } {
     if (r.outcome === "correct") {
       const combo = r.combo > 1 ? `  ${t("battle.combo", { n: r.combo })}` : "";
-      const comeback = r.pursuitBonus ? `  ${t("battle.comeback", { n: r.pursuitBonus })}` : "";
+      const comeback = (r.pursuitBonus ? `  ${t("battle.comeback", { n: r.pursuitBonus })}` : "") + (r.strike > 0 ? `  ${t("battle.strikeHit", { n: r.strike })}` : "");
       return { text: `${t("battle.correct")} ${t("battle.damage", { n: r.damageDealt })}${combo}${comeback}`, color: UI.goodText };
     }
-    const cost = t("battle.selfDamage", { n: r.selfDamage });
+    const cost = t("battle.selfDamage", { n: r.selfDamage }) + (r.strike < 0 ? `  ${t("battle.strikeMiss", { n: -r.strike })}` : "");
     if (r.outcome === "idk") return { text: `${t("battle.idkResult")} ${cost}`, color: UI.textDim };
     const head = r.reason === "fast-wrong" ? t("battle.fastWrong") : t(r.outcome === "wrong" ? "battle.wrong" : "battle.timeout");
     return { text: `${head} ${cost}`, color: UI.badText };

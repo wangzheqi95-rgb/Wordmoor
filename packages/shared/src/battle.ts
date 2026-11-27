@@ -39,6 +39,10 @@ export interface BattleConfig {
   pursuitDeficit: number;
   pursuitBonus: number;
   pursuitMinAnswered: number;
+  /** Cards (v3.6): shield multiplies the next damage taken; strike adds flat damage to the next correct answer, or costs extra on a wrong one. */
+  shieldFactor: number;
+  strikeBonus: number;
+  strikePenalty: number;
   /** Max latency (one-way) the server forgives when timing an answer. */
   latencyAllowanceMaxMs: number;
   /** Pause between rounds for result animations. */
@@ -63,12 +67,19 @@ export const DEFAULT_BATTLE_CONFIG: BattleConfig = {
   pursuitDeficit: 20,
   pursuitBonus: 6,
   pursuitMinAnswered: 5,
+  shieldFactor: 0.6,
+  strikeBonus: 4,
+  strikePenalty: 3,
   latencyAllowanceMaxMs: 250,
   interRoundMs: 2200,
 };
 
 /** Answer choice meaning "I don't know" (sent instead of an option index). */
 export const IDK_CHOICE = -1;
+
+/** The three cards every player brings to a match (each usable once, at most one per round, before answering). */
+export const CARDS = ["shield", "strike", "remove"] as const;
+export type Card = (typeof CARDS)[number];
 
 export type AnswerOutcome = "correct" | "wrong" | "idk" | "timeout";
 export type Side = 0 | 1;
@@ -89,6 +100,11 @@ export interface PlayerBattleState {
   pursuit: boolean;
   /** Total damage dealt to the opponent (tie-break after HP). */
   dealt: number;
+  /** Cards already used this match. */
+  usedCards: Card[];
+  /** Shield waiting for the next damage taken; strike waiting for the next real answer. */
+  shieldReady: boolean;
+  strikeReady: boolean;
 }
 
 export interface BattleState {
@@ -119,10 +135,30 @@ export interface RoundResult {
   combo: number;
   /** The comeback bonus added to this round's damage (0 if none). */
   pursuitBonus: number;
+  /** Strike card: +bonus added to damage, or extra self damage on a wrong answer (0 if not used). */
+  strike: number;
+  /** Damage this player's shield blocked this round (0 if none). */
+  blocked: number;
+}
+
+/** Whether `side` may play `card` now (once per match; the caller also enforces one per round, before answering). */
+export function canUseCard(state: BattleState, side: Side, card: Card): boolean {
+  return !state.finished && (CARDS as readonly string[]).includes(card) && !state.players[side].usedCards.includes(card);
+}
+
+/** Play a card (shield/strike arm for later; remove has no rule effect - the engine hides an option). */
+export function useCard(state: BattleState, side: Side, card: Card): BattleState {
+  if (!canUseCard(state, side, card)) throw new Error("card not available");
+  const players = state.players.map((p) => ({ ...p, usedCards: [...p.usedCards] })) as [PlayerBattleState, PlayerBattleState];
+  const p = players[side];
+  p.usedCards.push(card);
+  if (card === "shield") p.shieldReady = true;
+  if (card === "strike") p.strikeReady = true;
+  return { ...state, players };
 }
 
 export function createBattle(config: BattleConfig = DEFAULT_BATTLE_CONFIG): BattleState {
-  const p = (): PlayerBattleState => ({ hp: config.maxHp, combo: 0, correct: 0, wrong: 0, idks: 0, timeouts: 0, correctTimeMs: 0, answered: 0, pursuit: false, dealt: 0 });
+  const p = (): PlayerBattleState => ({ hp: config.maxHp, combo: 0, correct: 0, wrong: 0, idks: 0, timeouts: 0, correctTimeMs: 0, answered: 0, pursuit: false, dealt: 0, usedCards: [], shieldReady: false, strikeReady: false });
   return { config, round: 0, players: [p(), p()], finished: false, winner: null };
 }
 
@@ -191,22 +227,27 @@ export function resolveRound(
   if (state.finished) throw new Error("Battle already finished");
   const cfg = state.config;
   const before = state.players;
-  const players = state.players.map((p) => ({ ...p })) as [PlayerBattleState, PlayerBattleState];
+  const players = state.players.map((p) => ({ ...p, usedCards: [...p.usedCards] })) as [PlayerBattleState, PlayerBattleState];
   const results = answers.map((ans, i) => {
     const p = players[i];
     const comboBefore = before[i].combo;
     const outcome = classifyAnswer(ans, correctIndex, cfg);
     if (outcome === "correct") {
       const bonus = before[i].pursuit ? cfg.pursuitBonus : 0;
-      const damageDealt = damageFor(ans.elapsedMs, comboBefore, cfg) + bonus;
+      const strike = before[i].strikeReady ? cfg.strikeBonus : 0; // flat, not multiplied by combo
+      p.strikeReady = false;
+      const damageDealt = damageFor(ans.elapsedMs, comboBefore, cfg) + bonus + strike;
       p.combo += 1;
       p.correct += 1;
       p.answered += 1;
       p.correctTimeMs += Math.round(ans.elapsedMs);
-      return { outcome, damageDealt, selfDamage: 0, reason: "correct", combo: p.combo, pursuitBonus: bonus };
+      return { outcome, damageDealt, selfDamage: 0, reason: "correct", combo: p.combo, pursuitBonus: bonus, strike, blocked: 0 };
     }
     p.combo = 0;
-    const selfDamage = penaltyFor(outcome, ans.elapsedMs, comboBefore, cfg);
+    // a strike is spent by the next real answer: a wrong one costs extra; "I don't know" and timeouts keep it armed
+    const strike = outcome === "wrong" && before[i].strikeReady ? cfg.strikePenalty : 0;
+    if (outcome === "wrong") p.strikeReady = false;
+    const selfDamage = penaltyFor(outcome, ans.elapsedMs, comboBefore, cfg) + strike;
     let reason: RoundResult["reason"] = outcome;
     if (outcome === "wrong") {
       p.wrong += 1;
@@ -214,9 +255,19 @@ export function resolveRound(
       if (ans.elapsedMs < cfg.fastWrongMs) reason = "fast-wrong";
     } else if (outcome === "idk") p.idks += 1;
     else p.timeouts += 1;
-    return { outcome, damageDealt: 0, selfDamage, reason, combo: 0, pursuitBonus: 0 };
+    return { outcome, damageDealt: 0, selfDamage, reason, combo: 0, pursuitBonus: 0, strike: -strike, blocked: 0 };
   }) as [RoundResult, RoundResult];
 
+  // shields: the next damage taken from the opponent is x0.6 (does not stack, spent when it blocks)
+  for (const i of [0, 1] as const) {
+    const incoming = results[1 - i].damageDealt;
+    if (incoming > 0 && players[i].shieldReady) {
+      const reduced = roundHalfUp(incoming * cfg.shieldFactor);
+      results[i].blocked = incoming - reduced;
+      results[1 - i].damageDealt = reduced;
+      players[i].shieldReady = false;
+    }
+  }
   players[0].hp = Math.max(0, players[0].hp - results[1].damageDealt - results[0].selfDamage);
   players[1].hp = Math.max(0, players[1].hp - results[0].damageDealt - results[1].selfDamage);
   players[0].dealt += results[0].damageDealt;

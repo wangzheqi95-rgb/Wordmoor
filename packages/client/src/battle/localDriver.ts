@@ -1,7 +1,6 @@
 import {
   BattleSession, botProfileFor, createRng, MSG, reviewWeights, type BattleEndMsg, type Cefr, type LearningLang,
-  type NativeLang, type WordEntry,
-} from "@lingo/shared";
+  type NativeLang, type WordEntry, type Card } from "@lingo/shared";
 import { MONSTERS } from "../art/sprites";
 import { t } from "../i18n";
 import type { BattleDriver, BattleHandlers } from "./driver";
@@ -41,6 +40,7 @@ export class LocalDriver implements BattleDriver {
           if (type === MSG.matchStart) h.matchStart(payload as never);
           else if (type === MSG.roundStart) h.roundStart(payload as never);
           else if (type === MSG.roundResult) h.roundResult(payload as never);
+          else if (type === MSG.cardUsed) h.cardUsed(payload as never);
         },
       },
       {
@@ -72,6 +72,10 @@ export class LocalDriver implements BattleDriver {
     const w = reviewWeights(reviewList(this.learning), Date.now());
     if (this.focusReview) for (const [k, v] of w) w.set(k, v * 25);
     return w;
+  }
+
+  useCard(round: number, card: Card): void {
+    this.session?.useCard(0, round, card);
   }
 
   answer(round: number, choice: number): void {

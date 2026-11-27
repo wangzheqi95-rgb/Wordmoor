@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  createBattle, damageFor, decideWinner, DEFAULT_BATTLE_CONFIG as C, effectiveElapsed, forfeit, IDK_CHOICE, newV3State,
+  canUseCard, createBattle, damageFor, decideWinner, useCard, DEFAULT_BATTLE_CONFIG as C, effectiveElapsed, forfeit, IDK_CHOICE, newV3State,
   penaltyFor, resolveRound, resolveV3, V3, type RoundAnswer, type V3Action,
 } from "../src/index.js";
 import { createRng } from "../src/rng.js";
@@ -136,3 +136,37 @@ describe("effectiveElapsed", () => {
     expect(effectiveElapsed(1000, 1000, 100, C)).toBe(0);
   });
 });
+
+describe("cards (v3.6)", () => {
+  it("shield: the next damage taken is x0.6 (rounded), spent once, does not stack", () => {
+    let s = useCard(createBattle(), 1, "shield");
+    let r = resolveRound(s, 0, [ans(0, 0), ans(1)]); // 13 damage -> 8
+    expect(r.results[0].damageDealt).toBe(8);
+    expect(r.results[1].blocked).toBe(5);
+    s = r.state;
+    expect(s.players[1].shieldReady).toBe(false);
+    r = resolveRound(s, 0, [ans(0, 0), ans(1)]);
+    expect(r.results[0].damageDealt).toBe(14); // combo 1 -> x1.1, no shield left
+    expect(canUseCard(s, 1, "shield")).toBe(false);
+  });
+  it("strike: +4 flat on the next correct answer; a wrong answer costs 3 more; I don't know keeps it armed", () => {
+    let s = useCard(createBattle(), 0, "strike");
+    let r = resolveRound(s, 0, [ans(IDK_CHOICE), ans(1)]);
+    expect(r.results[0].selfDamage).toBe(1);
+    expect(r.state.players[0].strikeReady).toBe(true);
+    r = resolveRound(r.state, 0, [ans(0, 0), ans(1)]);
+    expect(r.results[0].damageDealt).toBe(13 + 4);
+    expect(r.results[0].strike).toBe(4);
+    s = useCard(createBattle(), 0, "strike");
+    r = resolveRound(s, 0, [ans(1, 3000), ans(1)]);
+    expect(r.results[0].selfDamage).toBe(6 + 3);
+    expect(r.results[0].strike).toBe(-3);
+  });
+  it("each card once per match", () => {
+    const s = useCard(createBattle(), 0, "remove");
+    expect(canUseCard(s, 0, "remove")).toBe(false);
+    expect(() => useCard(s, 0, "remove")).toThrow();
+    expect(canUseCard(s, 1, "remove")).toBe(true);
+  });
+});
+

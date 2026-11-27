@@ -56,3 +56,27 @@ describe("battle session: recent words are avoided (v3.6)", () => {
     expect(asked.some((l) => Number(l.replace("palabra", "")) < 25)).toBe(true);
   });
 });
+
+describe("battle session: cards (v3.6)", () => {
+  it("one card per round, before answering; remove hides a wrong option and answering it is refused", () => {
+    const bank = Array.from({ length: 40 }, (_, i) => mk(i));
+    const sent: { side: number; type: string; payload: unknown }[] = [];
+    const timers: (() => void)[] = [];
+    const s = new BattleSession({
+      bank, rng: createRng(5), now: () => 0, setTimer: (fn) => { timers.push(fn); return fn; }, clearTimer: () => {},
+      send: (side, type, payload) => sent.push({ side, type, payload }),
+    }, { learning: "es", levels: ["A1"], participants: [{ native: "en", card: { name: "a", rating: 1000, isBot: false, sprite: "hero" } }, { native: "en", card: { name: "b", rating: 1000, isBot: false, sprite: "hero" } }] } as never);
+    s.start();
+    timers.shift()!(); // intro -> round 1
+    expect(s.currentRound).toBe(1);
+    expect(s.useCard(0, 1, "remove")).toBe(true);
+    expect(s.useCard(0, 1, "shield")).toBe(false); // one per round
+    const mine = sent.find((m) => m.type === MSG.cardUsed && m.side === 0)!.payload as { removed: number };
+    const theirs = sent.find((m) => m.type === MSG.cardUsed && m.side === 1)!.payload as { removed?: number; by: string };
+    expect(theirs.by).toBe("opponent");
+    expect(theirs.removed).toBeUndefined(); // the rival does not learn which option
+    expect(s.answer(0, 1, mine.removed)).toBe(false);
+    expect(s.answer(1, 1, 0)).toBe(true);
+    expect(s.useCard(1, 1, "strike")).toBe(false); // already answered
+  });
+});

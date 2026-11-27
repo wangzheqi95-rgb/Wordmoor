@@ -1,5 +1,5 @@
 import { Client, CloseCode, type Room } from "@colyseus/sdk";
-import { MSG, type Cefr, type LearningLang, type NativeLang } from "@lingo/shared";
+import { MSG, type Cefr, type LearningLang, type NativeLang, type Card } from "@lingo/shared";
 import type { BattleDriver, BattleHandlers } from "../battle/driver";
 import { t } from "../i18n";
 import { ensureAccount } from "./api";
@@ -66,6 +66,7 @@ export class OnlineDriver implements BattleDriver {
     room.onMessage(MSG.roundResult, (m) => h.roundResult(m));
     room.onMessage(MSG.battleEnd, (m) => { this.ended = true; h.battleEnd(m); });
     room.onMessage(MSG.opponentStatus, (m) => h.opponentStatus(m));
+    room.onMessage(MSG.cardUsed, (m) => h.cardUsed(m));
     room.onMessage(MSG.ping, (m: { t: number }) => room.send(MSG.pong, m));
     // The SDK reconnects automatically after a network drop; the server keeps the seat for a
     // grace period and re-sends the match state (matchStart.resume + the open round) on return.
@@ -74,6 +75,10 @@ export class OnlineDriver implements BattleDriver {
       if (this.disposed || this.ended || code === CloseCode.CONSENTED || code === CloseCode.NORMAL_CLOSURE) return;
       h.status({ kind: "error", message: t("battle.connectFail") });
     });
+  }
+
+  useCard(round: number, card: Card): void {
+    this.battle?.send(MSG.card, { round, card });
   }
 
   answer(round: number, choice: number): void {

@@ -1,6 +1,6 @@
 import { Room, type Client } from "colyseus";
 import {
-  BattleSession, createRng, IDK_CHOICE, MSG, type AnswerMsg, type BotProfile, type Cefr, type LearningLang, type MatchStartMsg,
+  BattleSession, createRng, IDK_CHOICE, MSG, type AnswerMsg, type Card, type CardMsg, type BotProfile, type Cefr, type LearningLang, type MatchStartMsg,
   type NativeLang, type RoundStartMsg, type Side,
 } from "@lingo/shared";
 import { randomInt } from "node:crypto";
@@ -79,6 +79,11 @@ export class BattleRoom extends Room {
     );
     this.session.onFinish = (summary) => void this.settle(summary);
 
+    this.onMessage(MSG.card, (client, msg: CardMsg) => {
+      const side = this.sideOf(client);
+      if (side === null) return;
+      this.session.useCard(side, Number(msg?.round), String(msg?.card) as Card);
+    });
     this.onMessage(MSG.answer, (client, msg: AnswerMsg) => {
       const side = this.sideOf(client);
       if (side === null || !msg || typeof msg !== "object") return;

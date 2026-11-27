@@ -73,6 +73,19 @@ export interface OpponentStatusMsg {
   connected: boolean;
 }
 
+/** Client -> server: play a card in the open round (before answering). */
+export interface CardMsg {
+  round: number;
+  card: "shield" | "strike" | "remove";
+}
+
+/** Server -> client: a card was played. `removed` (only to its player) is the option index hidden by "remove". */
+export interface CardUsedMsg {
+  by: "you" | "opponent";
+  card: "shield" | "strike" | "remove";
+  removed?: number;
+}
+
 /** Client -> server */
 export interface AnswerMsg {
   round: number;
@@ -113,6 +126,8 @@ export const MSG = {
   battleEnd: "battleEnd",
   opponentStatus: "opponentStatus",
   answer: "answer",
+  card: "card",
+  cardUsed: "cardUsed",
   ping: "ping",
   pong: "pong",
   queued: "queued",

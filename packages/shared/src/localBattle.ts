@@ -5,11 +5,12 @@
  * browser, and under a fake clock in tests.
  */
 import {
-  createBattle, DEFAULT_BATTLE_CONFIG, effectiveElapsed, forfeit, IDK_CHOICE, resolveRound, serverRoundDeadlineMs,
+  canUseCard, createBattle, DEFAULT_BATTLE_CONFIG, effectiveElapsed, forfeit, IDK_CHOICE, resolveRound, serverRoundDeadlineMs, useCard,
+  type Card,
   type BattleConfig, type BattleState, type RoundAnswer, type RoundResult, type Side,
 } from "./battle.js";
 import { botAnswer, type BotProfile } from "./bot.js";
-import type { BattleStats, MatchStartMsg, MissedWord, PlayerCard, RoundResultMsg, RoundStartMsg } from "./protocol.js";
+import type { BattleStats, CardUsedMsg, MatchStartMsg, MissedWord, PlayerCard, RoundResultMsg, RoundStartMsg } from "./protocol.js";
 import { MSG } from "./protocol.js";
 import { buildQuestion, pickPrompt, toPlayerQuestion, type Question } from "./quiz.js";
 import type { Rng } from "./rng.js";
@@ -81,6 +82,8 @@ export class BattleSession {
   private timers = new Set<unknown>();
   private deadline: unknown = null;
   private used = new Set<string>();
+  private cardThisRound: [boolean, boolean] = [false, false];
+  private removed: [number | null, number | null] = [null, null];
   private byId: Map<string, WordEntry>;
   private history: { question: Question; results: [RoundResult, RoundResult]; elapsed: [number, number] }[] = [];
   private endReason: BattleSummary["reason"] = "rounds";
@@ -113,12 +116,34 @@ export class BattleSession {
     this.schedule(() => this.startRound(), this.opts.introMs ?? 1500);
   }
 
+  /**
+   * Play a card in the open round. Rejected (false) when: no open round / wrong round, the player already
+   * answered, a card was already played this round, or that card was used earlier in the match.
+   * "remove" hides one wrong option from that player (and an answer on a hidden option is refused).
+   */
+  useCard(side: Side, round: number, card: Card): boolean {
+    if (this.ended || !this.question || round !== this.currentRound) return false;
+    if (this.answers[side].received || this.cardThisRound[side] || !canUseCard(this.state, side, card)) return false;
+    this.state = useCard(this.state, side, card);
+    this.cardThisRound[side] = true;
+    let removed: number | undefined;
+    if (card === "remove") {
+      const wrong = this.question.optionIds.map((_, i) => i).filter((i) => i !== this.question!.correctIndex);
+      removed = wrong[Math.floor(this.deps.rng() * wrong.length)];
+      this.removed[side] = removed;
+    }
+    this.deps.send(side, MSG.cardUsed, { by: "you", card, ...(removed !== undefined ? { removed } : {}) } satisfies CardUsedMsg);
+    this.deps.send((1 - side) as Side, MSG.cardUsed, { by: "opponent", card } satisfies CardUsedMsg);
+    return true;
+  }
+
   /** Record an answer. Returns false if it was rejected (wrong round, duplicate, late, finished). */
   answer(side: Side, round: number, choice: number, oneWayLatencyMs = 0): boolean {
     if (this.ended || !this.question || round !== this.currentRound) return false;
     const slot = this.answers[side];
     if (slot.received) return false;
     const idk = choice === IDK_CHOICE;
+    if (!idk && choice === this.removed[side]) return false; // that option was removed by the player's card
     if (!Number.isInteger(choice) || (!idk && (choice < 0 || choice >= this.question.optionIds.length))) return false;
     const elapsed = effectiveElapsed(this.deps.now(), this.roundSentAt, oneWayLatencyMs, this.config);
     if (elapsed > this.config.roundTimeMs) return false;
@@ -176,6 +201,8 @@ export class BattleSession {
     const q = buildQuestion(this.deps.bank, prompt, natives, this.deps.rng);
     this.question = q;
     this.answers = [this.empty(), this.empty()];
+    this.cardThisRound = [false, false];
+    this.removed = [null, null];
     this.roundSentAt = this.deps.now();
     const round = this.state.round + 1;
     ([0, 1] as Side[]).forEach((side) => {
@@ -189,6 +216,11 @@ export class BattleSession {
         const plan = botAnswer(bot, q.correctIndex, q.optionIds.length, this.config, this.deps.rng);
         if (plan.choice !== null) {
           const choice = plan.choice;
+          // simple bot card use: shield when low on HP, strike late in the match on a word it knows
+          const me = this.state.players[side];
+          const card: Card | null = me.hp < 50 && !me.usedCards.includes("shield") ? "shield"
+            : round >= 6 && choice === q.correctIndex && !me.usedCards.includes("strike") ? "strike" : null;
+          if (card) this.schedule(() => this.useCard(side, round, card), Math.max(200, plan.elapsedMs - 400));
           this.schedule(() => this.answer(side, round, choice), plan.elapsedMs);
         }
       }
