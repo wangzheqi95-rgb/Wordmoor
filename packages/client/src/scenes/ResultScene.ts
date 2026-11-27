@@ -10,7 +10,7 @@ import { button, panel, text } from "../ui";
 export class ResultScene extends Phaser.Scene {
   constructor() { super("Result"); }
 
-  create(data: { end: BattleEndMsg; mode: "ai" | "online" | "friendly"; opponent: PlayerCard | null }): void {
+  create(data: { end: BattleEndMsg; mode: "ai" | "online" | "friendly" | "boss"; opponent: PlayerCard | null }): void {
     const { end, mode } = data;
     music.play(end.result === "loss" ? "defeat" : "victory");
     const W = this.scale.width, H = this.scale.height;

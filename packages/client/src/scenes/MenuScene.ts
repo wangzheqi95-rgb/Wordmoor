@@ -38,6 +38,8 @@ export class MenuScene extends Phaser.Scene {
     this.overlay = null;
     const secondary: [string, () => void][] = [
       [t("goals.button", { done: "–", total: 3 }), () => this.openGoals()],
+      // chapter boss (three phases); the chapter map (M10) will lead here later
+      [t("menu.boss"), () => this.scene.start("Battle", { mode: "boss" })],
       [t("menu.town"), () => this.scene.start("Town")],
       [`${t("menu.review")}${due ? ` (${due})` : ""}`, () => this.scene.start("Review")],
       [t("menu.room"), () => this.scene.start("House")],

@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { music } from "../music";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
-import { BLANK, CARDS, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
+import { BLANK, BOSSES, CARDS, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { BANK } from "../bank";
 import type { BattleDriver, DriverStatus } from "../battle/driver";
@@ -74,7 +74,7 @@ class HpBar {
 
 export class BattleScene extends Phaser.Scene {
   private driver: BattleDriver | null = null;
-  private mode: "ai" | "online" | "friendly" = "ai";
+  private mode: "ai" | "online" | "friendly" | "boss" = "ai";
   private reservation: unknown = null;
   private focusReview = false;
   private L!: Layout;
@@ -89,6 +89,8 @@ export class BattleScene extends Phaser.Scene {
   private roundText!: Phaser.GameObjects.Text;
   private lemma!: Phaser.GameObjects.Text;
   private reading!: Phaser.GameObjects.Text;
+  /** Boss battles: phase and shield, under the boss's name plate. */
+  private bossText: Phaser.GameObjects.Text | null = null;
   /** A listening question is open (tap the prompt to hear it again). */
   private listening = false;
   private message!: Phaser.GameObjects.Text;
@@ -108,7 +110,7 @@ export class BattleScene extends Phaser.Scene {
 
   constructor() { super("Battle"); }
 
-  init(data: { mode?: "ai" | "online" | "friendly"; reservation?: unknown; focusReview?: boolean }): void {
+  init(data: { mode?: "ai" | "online" | "friendly" | "boss"; reservation?: unknown; focusReview?: boolean }): void {
     this.mode = data.mode ?? "ai";
     this.focusReview = !!data.focusReview;
     this.reservation = data.reservation ?? null;
@@ -124,7 +126,7 @@ export class BattleScene extends Phaser.Scene {
   private buddy?: AvatarSprite;
 
   create(): void {
-    music.play("battle");
+    music.play(this.mode === "boss" ? "boss" : "battle");
     this.L = this.layout();
     this.drawField();
     this.drawHud();
@@ -138,8 +140,8 @@ export class BattleScene extends Phaser.Scene {
 
     const lang = state.learning!;
     const band = state.bands[lang] ?? "A1";
-    this.driver = this.mode === "ai"
-      ? new LocalDriver(BANK, lang, state.native, band, this.focusReview)
+    this.driver = this.mode === "ai" || this.mode === "boss"
+      ? new LocalDriver(BANK, lang, state.native, band, this.focusReview, this.mode === "boss" ? BOSSES.gatekeeper : undefined)
       : new OnlineDriver(lang, state.native, band, this.mode === "friendly" ? this.reservation : undefined);
     this.driver.start({
       status: (s) => this.onStatus(s),
@@ -251,6 +253,7 @@ export class BattleScene extends Phaser.Scene {
     panel(this, L.oppInfo[0], L.oppInfo[1], L.infoW, 58);
     this.oppName = text(this, L.oppInfo[0] + 12, L.oppInfo[1] + 8, "", 18, { bold: true });
     this.oppHp = new HpBar(this, L.oppInfo[0] + 12, L.oppInfo[1] + 36, L.infoW - 118, DEFAULT_BATTLE_CONFIG.maxHp);
+    this.bossText = this.mode === "boss" ? text(this, L.oppInfo[0] + 4, L.oppInfo[1] + 64, "", 14, { color: "#f29bb8", bold: true }).setStroke("#1a1423", 4) : null;
 
     panel(this, L.youInfo[0], L.youInfo[1], L.infoW, 58);
     this.youName = text(this, L.youInfo[0] + 12, L.youInfo[1] + 8, "", 18, { bold: true });
@@ -332,10 +335,10 @@ export class BattleScene extends Phaser.Scene {
     // Human opponents share the hero art: mirror it so they face the player.
     this.oppSprite.setFlipX(!m.opponent.isBot);
     this.oppName.setText(`${this.displayName(m.opponent)}${m.opponent.isBot ? "" : `  · ${m.opponent.rating}`}`);
-    this.youName.setText(`${m.you.name}${this.mode !== "ai" ? ` · ${m.you.rating}` : ""}`);
+    this.youName.setText(`${m.you.name}${this.mode !== "ai" && this.mode !== "boss" ? ` · ${m.you.rating}` : ""}`);
     this.oppHp?.destroy();
     this.youHp?.destroy();
-    this.oppHp = new HpBar(this, this.L.oppInfo[0] + 12, this.L.oppInfo[1] + 36, this.L.infoW - 118, m.maxHp);
+    this.oppHp = new HpBar(this, this.L.oppInfo[0] + 12, this.L.oppInfo[1] + 36, this.L.infoW - 118, m.opponentMaxHp ?? m.maxHp);
     this.youHp = new HpBar(this, this.L.youInfo[0] + 12, this.L.youInfo[1] + 36, this.L.infoW - 118, m.maxHp);
     if (m.resume) {
       this.oppHp.set(m.resume.hp.opponent);
@@ -355,6 +358,7 @@ export class BattleScene extends Phaser.Scene {
     this.answered = false;
     this.chosen = null;
     this.roundText.setText(t("battle.round", { n: m.round, total: m.totalRounds }));
+    if (m.boss && this.bossText) this.bossText.setText(`${t("boss.phase", { n: m.boss.phase })}${m.boss.shield ? `  ·  ${t("boss.shield")}` : ""}`);
     const q = m.question;
     const lang = state.learning!;
     // listening: hide the word and say it (falls back to showing it when listening is off or no voice exists)
@@ -458,6 +462,8 @@ export class BattleScene extends Phaser.Scene {
     const line = this.outcomeLine(m.you);
     const hit = (m.opponent.damageDealt > 0 ? `  ·  ${t("battle.oppHit", { n: m.opponent.damageDealt })}` : "") + (m.you.blocked ? `  ·  ${t("battle.blocked", { n: m.you.blocked })}` : "");
     this.say(line.text + hit, line.color);
+    const ev = m.boss?.event;
+    if (ev) this.time.delayedCall(1000, () => { if (this.scene.isActive()) { this.say(t(`boss.${ev}` as never), "#f29bb8"); this.cameras.main.shake(180, 0.006); } });
     // reveal: the word, its reading and the right meaning stay on screen, and the word is spoken
     const q = this.question;
     if (q) {

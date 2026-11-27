@@ -1,3 +1,4 @@
+import type { BossInfo } from "./boss.js";
 import type { DailyGoalsState } from "./daily.js";
 import type { RoundResult } from "./battle.js";
 import type { PlayerQuestion } from "./quiz.js";
@@ -18,6 +19,8 @@ export interface MatchStartMsg {
   opponent: PlayerCard;
   rounds: number;
   maxHp: number;
+  /** The opponent's starting HP when it differs (bosses). */
+  opponentMaxHp?: number;
   roundTimeMs: number;
   learning: LearningLang;
   /** Present when re-sent after a reconnect. */
@@ -29,6 +32,8 @@ export interface RoundStartMsg {
   totalRounds: number;
   question: PlayerQuestion;
   timeLimitMs: number;
+  /** Boss battles: current phase and shield. */
+  boss?: BossInfo;
 }
 
 export interface RoundResultMsg {
@@ -38,6 +43,8 @@ export interface RoundResultMsg {
   you: RoundResult;
   opponent: RoundResult;
   hp: { you: number; opponent: number };
+  /** Boss battles: phase / shield after this round, and what just happened. */
+  boss?: BossInfo;
 }
 
 export interface MissedWord {

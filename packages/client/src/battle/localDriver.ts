@@ -1,5 +1,5 @@
 import {
-  BattleSession, botProfileFor, createRng, MSG, reviewWeights, type BattleEndMsg, type Cefr, type LearningLang,
+  BattleSession, botProfileFor, createRng, MSG, reviewWeights, type BattleEndMsg, type BossSpec, type Cefr, type LearningLang,
   type NativeLang, type WordEntry, type Card } from "@lingo/shared";
 import { MONSTERS } from "../art/sprites";
 import { t } from "../i18n";
@@ -19,13 +19,16 @@ export class LocalDriver implements BattleDriver {
     private band: Cefr,
     /** Review drill: strongly prefer words from the review list. */
     private focusReview = false,
+    /** Chapter boss instead of a random monster. */
+    private boss?: BossSpec,
   ) {}
 
   start(h: BattleHandlers): void {
     const rng = createRng((Date.now() ^ (Math.random() * 0xffffffff)) >>> 0);
-    const monster = MONSTERS[Math.floor(rng() * MONSTERS.length)];
+    const boss = this.boss;
+    const monster = boss ? { nameKey: boss.nameKey, sprite: boss.sprite } : MONSTERS[Math.floor(rng() * MONSTERS.length)];
     const rating = BAND_RATING[this.band];
-    const bot = botProfileFor(rating);
+    const bot = boss ? boss.bot : botProfileFor(rating);
     const timers = new Map<unknown, ReturnType<typeof setTimeout>>();
     let id = 0;
     const session = new BattleSession(
@@ -46,6 +49,7 @@ export class LocalDriver implements BattleDriver {
       {
         learning: this.learning,
         levels: [this.band],
+        ...(boss ? { boss } : {}),
         participants: [
           { native: this.native, card: { name: t("hero.you"), rating, isBot: false, sprite: "hero" }, reviewWeights: this.weights() },
           { native: this.native, card: { name: monster.nameKey, rating: bot.rating, isBot: true, sprite: monster.sprite }, bot },

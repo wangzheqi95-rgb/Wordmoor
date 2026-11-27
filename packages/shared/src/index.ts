@@ -25,3 +25,4 @@ export * from "./avatarSpec.js";
 export * from "./spell.js";
 export * from "./townGrid.js";
 export * from "./daily.js";
+export * from "./boss.js";

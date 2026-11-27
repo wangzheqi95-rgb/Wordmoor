@@ -10,6 +10,7 @@ import {
   type BattleConfig, type BattleState, type RoundAnswer, type RoundResult, type Side,
 } from "./battle.js";
 import { botAnswer, type BotProfile } from "./bot.js";
+import { bossKind, bossPhase, type BossInfo, type BossPhase, type BossSpec } from "./boss.js";
 import type { BattleStats, CardUsedMsg, MatchStartMsg, MissedWord, PlayerCard, RoundResultMsg, RoundStartMsg } from "./protocol.js";
 import { MSG } from "./protocol.js";
 import { buildQuestion, KIND_TIME_MS, pickPrompt, planKinds, supportsKind, toPlayerQuestion, type Question, type QuestionKind } from "./quiz.js";
@@ -46,6 +47,8 @@ export interface SessionOptions {
   avoid?: readonly string[];
   /** Question types to mix in (default: meaning + listen + fill as the levels allow; ["meaning"] = classic). */
   kinds?: readonly QuestionKind[];
+  /** Chapter boss on side 1 (boss.ts): its own HP, phases, shield; must be knocked out to win. */
+  boss?: BossSpec;
 }
 
 export interface SideSummary {
@@ -82,6 +85,7 @@ export class BattleSession {
   private kindPlan: QuestionKind[];
   /** Config for the open round: the time limit follows the question type. */
   private roundCfg: BattleConfig;
+  private boss: { spec: BossSpec; phase: BossPhase; shield: boolean; event?: BossInfo["event"] } | null = null;
   private roundSentAt = 0;
   private answers: [PendingAnswer, PendingAnswer] = [this.empty(), this.empty()];
   private timers = new Set<unknown>();
@@ -99,7 +103,13 @@ export class BattleSession {
 
   constructor(private deps: SessionDeps, private opts: SessionOptions) {
     this.config = opts.config ?? DEFAULT_BATTLE_CONFIG;
+    // bosses: more rounds, no comeback bonus (the boss's bigger HP would trigger it at once)
+    if (opts.boss) this.config = { ...this.config, rounds: opts.boss.rounds, pursuitBonus: 0 };
     this.state = createBattle(this.config);
+    if (opts.boss) {
+      this.state.players[1].hp = opts.boss.hp;
+      this.boss = { spec: opts.boss, phase: 1, shield: false };
+    }
     this.byId = new Map(deps.bank.map((e) => [e.id, e]));
     const allowed = new Set(opts.kinds ?? ["meaning", "listen", "fill"]);
     this.kindPlan = planKinds(this.config.rounds, opts.levels, deps.rng).map((k) => (allowed.has(k) ? k : "meaning"));
@@ -119,7 +129,7 @@ export class BattleSession {
   start(): void {
     const [a, b] = this.opts.participants;
     const base = { rounds: this.config.rounds, maxHp: this.config.maxHp, roundTimeMs: this.config.roundTimeMs, learning: this.opts.learning };
-    this.deps.send(0, MSG.matchStart, { ...base, you: a.card, opponent: b.card } satisfies MatchStartMsg);
+    this.deps.send(0, MSG.matchStart, { ...base, you: a.card, opponent: b.card, ...(this.boss ? { opponentMaxHp: this.boss.spec.hp } : {}) } satisfies MatchStartMsg);
     this.deps.send(1, MSG.matchStart, { ...base, you: b.card, opponent: a.card } satisfies MatchStartMsg);
     this.schedule(() => this.startRound(), this.opts.introMs ?? 1500);
   }
@@ -202,7 +212,7 @@ export class BattleSession {
     const natives = Array.from(new Set([a.native, b.native]));
     const weights = new Map<string, number>();
     for (const p of [a, b]) for (const [id, w] of p.reviewWeights ?? []) weights.set(id, Math.max(weights.get(id) ?? 1, w));
-    const wanted = this.kindPlan[this.state.round] ?? "meaning";
+    const wanted = this.boss ? bossKind(this.boss.phase, this.state.round, this.deps.rng) : this.kindPlan[this.state.round] ?? "meaning";
     const prompt = pickPrompt(this.deps.bank, this.opts.learning, natives, this.deps.rng, {
       levels: this.opts.levels, exclude: this.used, weights, ...(wanted !== "meaning" ? { filter: (e: WordEntry) => supportsKind(e, wanted) } : {}),
     });
@@ -219,11 +229,14 @@ export class BattleSession {
       const msg: RoundStartMsg = {
         round, totalRounds: this.config.rounds, timeLimitMs: this.roundCfg.roundTimeMs,
         question: toPlayerQuestion(q, this.byId, this.opts.participants[side].native),
+        ...(this.boss ? { boss: { phase: this.boss.phase, shield: this.boss.shield } } : {}),
       };
       this.deps.send(side, MSG.roundStart, msg);
       const bot = this.opts.participants[side].bot;
       if (bot) {
-        const plan = botAnswer(bot, q.correctIndex, q.optionIds.length, this.roundCfg, this.deps.rng);
+        // a boss in its last phase answers faster
+        const prof = this.boss?.phase === 3 && side === 1 ? { ...bot, meanMs: bot.meanMs * this.boss.spec.frenzySpeed } : bot;
+        const plan = botAnswer(prof, q.correctIndex, q.optionIds.length, this.roundCfg, this.deps.rng);
         if (plan.choice !== null) {
           const choice = plan.choice;
           // simple bot card use: shield when low on HP, strike late in the match on a word it knows
@@ -253,7 +266,9 @@ export class BattleSession {
     ];
     // speed and timeouts are judged against this question type's limit
     const r = resolveRound({ ...this.state, config: this.roundCfg }, q.correctIndex, answers);
-    const state = { ...r.state, config: this.config }, results = r.results;
+    let state = { ...r.state, config: this.config };
+    const results = r.results;
+    if (this.boss) state = this.applyBoss(state, results, q);
     this.state = state;
     this.history.push({ question: q, results, elapsed: [answers[0].elapsedMs, answers[1].elapsedMs] });
     this.question = null;
@@ -263,6 +278,7 @@ export class BattleSession {
         round, correctIndex: q.correctIndex, yourChoice: answers[side].choice,
         you: results[side], opponent: results[other],
         hp: { you: state.players[side].hp, opponent: state.players[other].hp },
+        ...(this.boss ? { boss: { phase: this.boss.phase, shield: this.boss.shield, ...(this.boss.event ? { event: this.boss.event } : {}) } } : {}),
       };
       this.deps.send(side, MSG.roundResult, msg);
     });
@@ -276,6 +292,37 @@ export class BattleSession {
       const missed = results.some((r) => r.outcome !== "correct");
       this.schedule(() => this.startRound(), Math.max(this.config.interRoundMs - 1000, missed ? REVEAL_MISS_MS : REVEAL_CORRECT_MS));
     }
+  }
+
+  /**
+   * Boss rules after a round: the mute shield lets only part of your damage through (a correct listening
+   * answer breaks it, at full damage); phases follow the boss's HP; the boss must be knocked out to win.
+   */
+  private applyBoss(state: BattleState, results: [RoundResult, RoundResult], q: Question): BattleState {
+    const b = this.boss!;
+    b.event = undefined;
+    const players = state.players.map((p) => ({ ...p })) as BattleState["players"];
+    if (b.shield && results[0].outcome === "correct") {
+      if (q.kind === "listen") { b.shield = false; b.event = "shieldBroken"; }
+      else {
+        const refund = results[0].damageDealt - Math.round(results[0].damageDealt * b.spec.shieldFactor);
+        players[1].hp += refund;
+        players[0].dealt -= refund;
+        results[0] = { ...results[0], damageDealt: results[0].damageDealt - refund };
+        results[1] = { ...results[1], blocked: results[1].blocked + refund };
+      }
+    }
+    const phase = bossPhase(players[1].hp, b.spec.hp);
+    if (phase > b.phase) {
+      if (phase >= 2 && b.phase < 2) { b.shield = true; b.event = "phase2"; }
+      if (phase === 3) { b.shield = false; b.event = "phase3"; }
+      b.phase = phase;
+    }
+    const dead0 = players[0].hp <= 0, dead1 = players[1].hp <= 0;
+    const finished = dead0 || dead1 || state.round >= this.config.rounds;
+    // boss rules: knock it out to win; a boss still standing at the end wins
+    const winner = !finished ? null : dead0 && dead1 ? "draw" : dead1 ? 0 : 1;
+    return { ...state, players, finished, winner };
   }
 
   private finish(): void {

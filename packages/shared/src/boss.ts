@@ -1,0 +1,53 @@
+/**
+ * Chapter bosses (design doc §5.2.1, §5.2.3 rule 6): three phases, and different question types break
+ * different defences. Played offline on the normal battle engine (BattleSession `boss` option); the chapter
+ * map (M10) will start them later.
+ *   phase 1 (boss HP above 2/3): recognise the word ("see the word, pick the meaning")
+ *   phase 2 (2/3 .. 1/3): listening and sentence fill; a "mute shield" halves your damage until a listening
+ *           question is answered correctly
+ *   phase 3 (below 1/3): everything mixed; the boss answers faster
+ * You must knock the boss out within the round limit; if it is still standing at the end, it wins.
+ */
+import type { BotProfile } from "./bot.js";
+import type { QuestionKind } from "./quiz.js";
+
+export interface BossSpec {
+  id: string;
+  /** i18n key of the boss name. */
+  nameKey: string;
+  sprite: string;
+  hp: number;
+  /** Round limit (design doc: bosses get 2 more than a normal match). */
+  rounds: number;
+  bot: BotProfile;
+  /** Phase 3: the boss answers this much faster. */
+  frenzySpeed: number;
+  /** Phase 2 shield: share of your damage that gets through until it breaks. */
+  shieldFactor: number;
+}
+
+export const BOSSES: Record<string, BossSpec> = {
+  gatekeeper: {
+    id: "gatekeeper", nameKey: "boss.gatekeeper", sprite: "stoneGolem",
+    hp: 140, rounds: 12, bot: { rating: 1100, accuracy: 0.55, meanMs: 4500 }, frenzySpeed: 0.75, shieldFactor: 0.6,
+  },
+};
+
+export type BossPhase = 1 | 2 | 3;
+export type BossEvent = "phase2" | "phase3" | "shieldBroken";
+
+/** Boss state the client is told about each round. */
+export interface BossInfo { phase: BossPhase; shield: boolean; event?: BossEvent }
+
+export function bossPhase(hp: number, maxHp: number): BossPhase {
+  const f = hp / maxHp;
+  return f > 2 / 3 ? 1 : f > 1 / 3 ? 2 : 3;
+}
+
+/** Question type for a boss round: phase 1 recognition, phase 2 listening / fill alternating, phase 3 mixed. */
+export function bossKind(phase: BossPhase, round: number, rng: () => number): QuestionKind {
+  if (phase === 1) return "meaning";
+  if (phase === 2) return round % 2 === 0 ? "listen" : "fill";
+  const all: QuestionKind[] = ["meaning", "listen", "fill"];
+  return all[Math.floor(rng() * all.length)];
+}
