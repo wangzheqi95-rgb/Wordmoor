@@ -96,7 +96,7 @@ M1–M5 完成並以瀏覽器 E2E 驗證；M3 的 Postgres/Supabase 儲存庫已
 - **美術解析度**：要不要整體改成 32px 格、角色 48×64（較接近 Gemini 原圖，約 4–5 個工作天）。比較：http://localhost:5273/?scene=artsample&res=16 與 &res=32
 - **企劃書 §18 還沒決定的**：C 上線免費或季票、D 冒險第一區主題、G 目標客群（因為有兒童版，建議改寫）。已決定：A 美術、B 兒童版、E 四語言同時封測、F 自由打字只限好友、H 部件自由組合
 - **母語審核人力與預算**：四語言同時封測約需 76 人日的審核（企劃書 §13.1.1），沒有母語審核人的語言不能開放
-- **背景音樂（已決定用 Google Flow）**：照 docs/music-requests.md 的提示詞在 Flow 產 8 首，下載後放進 art-source/music/（檔名 title、town…），跟我說，我跑 `npm run art:music` 接進遊戲；上線前確認 Flow 產出的商用條款
+- **背景音樂來源（待定）**：自己作曲、委託、可商用音樂庫或 Google Flow 等。決定後照 docs/music-requests.md 交 8 首到 art-source/music/，我跑 `npm run art:music` 接進遊戲；上線前確認商用授權
 - **樣板畫面的圖**：照 docs/art-requests-sample.md 用 Gemini 產圖
 - **Supabase**（要上線時）：建立 Supabase 專案，把資料庫連線字串給伺服器（`REPO=postgres DATABASE_URL=... RUN_MIGRATIONS=1`）；帳號由訪客升級為正式登入（Email/Google 等）需要你決定登入方式
 - **部署／網域／商店帳號**：都還沒做，需要你決定平台與帳號
