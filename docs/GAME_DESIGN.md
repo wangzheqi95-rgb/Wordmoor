@@ -9,7 +9,7 @@ All numbers are constants in `packages/shared/src` (tunable in one place) and co
 | rounds | 10 (or until HP 0) |
 | answer window | 7 s per round (+ up to 250 ms latency forgiveness) |
 | correct | damage `round((10 + 3 × speed) × mult)` to the opponent; speed = 1 − t/7000 |
-| combo multiplier | `mult = 1 + 0.1 × consecutive correct before this one`, bonus max +0.4, cap ×1.5 |
+| combo multiplier | `mult = 1 + 0.1 × consecutive correct before this one`, bonus max +0.4, so the highest multiplier is ×1.4 (the ×1.5 cap is a safety limit never reached) |
 | wrong answer | **you** lose `round(6 × mult)` HP (`round(10 × mult)` if answered under 1.2 s), combo reset |
 | "I don't know" | you lose 1 HP, combo reset, the word goes to the review list |
 | timeout | you lose `round(6 × mult)` HP, combo reset |
