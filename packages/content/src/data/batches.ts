@@ -6,6 +6,12 @@ import enB1 from "./en-b1.js";
 import jaA1 from "./ja-a1.js";
 import jaA2 from "./ja-a2.js";
 import jaB1 from "./ja-b1.js";
+import esA1 from "./es-a1.js";
+import esA2 from "./es-a2.js";
+import esB1 from "./es-b1.js";
+import zhA1 from "./zh-a1.js";
+import zhA2 from "./zh-a2.js";
+import zhB1 from "./zh-b1.js";
 
 export const BATCHES: { lang: LearningLang; name: string; text: string }[] = [
   { lang: "en", name: "en-a1", text: enA1 },
@@ -14,4 +20,10 @@ export const BATCHES: { lang: LearningLang; name: string; text: string }[] = [
   { lang: "ja", name: "ja-a1", text: jaA1 },
   { lang: "ja", name: "ja-a2", text: jaA2 },
   { lang: "ja", name: "ja-b1", text: jaB1 },
+  { lang: "es", name: "es-a1", text: esA1 },
+  { lang: "es", name: "es-a2", text: esA2 },
+  { lang: "es", name: "es-b1", text: esB1 },
+  { lang: "zh", name: "zh-a1", text: zhA1 },
+  { lang: "zh", name: "zh-a2", text: zhA2 },
+  { lang: "zh", name: "zh-b1", text: zhB1 },
 ];

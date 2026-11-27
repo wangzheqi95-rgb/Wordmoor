@@ -11,7 +11,8 @@ describe("seed word bank", () => {
     const count = (l: string) => bank.filter((e) => e.lang === l).length;
     expect(count("en")).toBeGreaterThanOrEqual(800); // docs/wordbank-plan.md: 800+ per language
     expect(count("ja")).toBeGreaterThanOrEqual(800);
-    for (const l of ["es", "zh"]) expect(count(l)).toBeGreaterThanOrEqual(40);
+    expect(count("zh")).toBeGreaterThanOrEqual(800);
+    expect(count("es")).toBeGreaterThanOrEqual(800);
   });
   it("passes validation with no errors", () => {
     expect(validateBank(bank).errors).toEqual([]);
