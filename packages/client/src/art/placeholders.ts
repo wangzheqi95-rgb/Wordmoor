@@ -4,7 +4,7 @@ import { PIXEL_ART } from "./sprites";
 
 export interface ManifestEntry {
   key: string;
-  kind: "battle" | "town" | "tile" | "furniture";
+  kind: "battle" | "town" | "tile" | "furniture" | "background";
   file: string;
   provided: boolean;
   frameWidth: number;
@@ -88,7 +88,10 @@ const PAINTERS: Record<string, Painter> = {
 
 export function generatePlaceholder(scene: Phaser.Scene, e: ManifestEntry): void {
   if (scene.textures.exists(e.key)) scene.textures.remove(e.key);
-  const art = PIXEL_ART[e.key];
+  // Backgrounds have no placeholder: scenes draw their own scenery when the texture is missing.
+  if (e.kind === "background") return;
+  // Battle characters without a pixel map (e.g. new monsters before their PNG exists) borrow one.
+  const art = PIXEL_ART[e.key] ?? (e.kind === "battle" ? PIXEL_ART.mossling : undefined);
   const tex = scene.textures.createCanvas(e.key, e.frameWidth, e.frameHeight);
   if (!tex) return;
   const ctx = tex.getContext();

@@ -9,7 +9,7 @@ import { processSprite } from "./sprite.js";
 import { upsertManifestEntry, type ManifestEntry } from "./manifest.js";
 
 const FOLDERS: Record<ManifestEntry["kind"], string> = {
-  battle: "sprites/battle", town: "sprites/town", tile: "tiles", furniture: "furniture",
+  battle: "sprites/battle", town: "sprites/town", tile: "tiles", furniture: "furniture", background: "backgrounds",
 };
 
 const { values, positionals } = parseArgs({
@@ -31,7 +31,7 @@ if (!src || !values.key || !(kind in FOLDERS)) {
   console.error("usage: npm run art -- <source.png> --key <manifestKey> --kind battle|town|tile|furniture --size <px> [--height <px>] [--align bottom|center] [--dry]");
   process.exit(2);
 }
-const defaultSize = { battle: 64, town: 32, tile: 16, furniture: 16 }[kind];
+const defaultSize = { battle: 64, town: 32, tile: 16, furniture: 16, background: 344 }[kind];
 const frameW = Number(values.size ?? defaultSize);
 const frameH = Number(values.height ?? values.size ?? defaultSize);
 const align = (values.align ?? (kind === "battle" || kind === "town" ? "bottom" : "center")) as "bottom" | "center";

@@ -11,6 +11,18 @@ import { sound } from "../sound";
 import { button, drawFrame, fitSprite, isPortrait, panel, text, type Button } from "../ui";
 
 const SPRITE_BOX = 128;
+/** The player is "closer to the camera": drawn bigger than the opponent. */
+const YOU_BOX = 192;
+const BG_KEY = "bg_battle_moor";
+/** Frame index per pose in battle character strips (see packages/tools/src/importStyleA.ts). */
+const POSE = { idle: 0, attack: 1, hurt: 2, victory: 3 } as const;
+type Pose = keyof typeof POSE;
+
+/** Switch pose if the texture is a multi-frame strip; single-frame art (placeholders, monsters) is unchanged. */
+function setPose(img: Phaser.GameObjects.Image, pose: Pose): void {
+  const tex = img.texture;
+  if (tex.frameTotal > POSE[pose] + 1) img.setFrame(POSE[pose]);
+}
 
 interface Layout {
   oppInfo: [number, number]; youInfo: [number, number]; infoW: number;
@@ -124,9 +136,13 @@ export class BattleScene extends Phaser.Scene {
       };
     }
     const ow = 440, oh = 52;
+    const field = 292;
+    const bg = this.textures.exists(BG_KEY);
     return {
       oppInfo: [24, 20], youInfo: [W - 324, 200], infoW: 300,
-      oppSprite: [W * 0.72, 118], youSprite: [W * 0.24, 236],
+      // With the moor background: opponent on the upper-right plateau, player on the lower-left ledge.
+      oppSprite: bg ? [W * 0.8, Math.round(field * 0.45) - SPRITE_BOX / 2] : [W * 0.72, 118],
+      youSprite: bg ? [W * 0.2, Math.round(field * 0.94) - YOU_BOX / 2] : [W * 0.24, 236],
       promptY: 302, promptH: 82,
       options: [0, 1, 2, 3].map((i) => ({
         x: W / 2 + (i % 2 === 0 ? -(ow / 2 + 10) : ow / 2 + 10), y: 432 + Math.floor(i / 2) * (oh + 16), w: ow, h: oh,
@@ -137,6 +153,19 @@ export class BattleScene extends Phaser.Scene {
   private drawField(): void {
     const W = this.scale.width;
     const groundY = this.L.promptY - 10;
+    if (this.textures.exists(BG_KEY)) {
+      // Cover the field area with the background (integer-ish nearest scaling, anchored to the bottom).
+      const img = this.add.image(W / 2, groundY, BG_KEY).setOrigin(0.5, 1);
+      img.setScale(Math.max(W / img.width, groundY / img.height));
+      if (isPortrait(this)) {
+        // Portrait crops most of the scene horizontally: keep small ground patches under the fighters.
+        const g = this.add.graphics();
+        const [ox, oy] = this.L.oppSprite, [yx, yy] = this.L.youSprite;
+        g.fillStyle(0x4f7a3a, 0.9).fillEllipse(ox, oy + 58, 190, 34);
+        g.fillStyle(0x4f7a3a, 0.9).fillEllipse(yx, yy + 58, 210, 38);
+      }
+      return;
+    }
     const g = this.add.graphics();
     const bands = [0xa6dcef, 0x9ccfe6, 0x8fc2dd];
     bands.forEach((c, i) => g.fillStyle(c, 1).fillRect(0, (groundY * i) / 3, W, groundY / 3 + 1));
@@ -208,7 +237,11 @@ export class BattleScene extends Phaser.Scene {
     this.overlay?.destroy();
     this.overlay = null;
     fitSprite(this.oppSprite.setTexture(m.opponent.sprite), SPRITE_BOX).setVisible(true);
-    fitSprite(this.youSprite.setTexture(m.you.sprite), SPRITE_BOX).setVisible(true);
+    fitSprite(this.youSprite.setTexture(m.you.sprite), this.textures.exists(BG_KEY) ? YOU_BOX : SPRITE_BOX).setVisible(true);
+    setPose(this.oppSprite, "idle");
+    setPose(this.youSprite, "idle");
+    // Human opponents share the hero art: mirror it so they face the player.
+    this.oppSprite.setFlipX(!m.opponent.isBot);
     this.oppName.setText(`${this.displayName(m.opponent)}${m.opponent.isBot ? "" : `  · ${m.opponent.rating}`}`);
     this.youName.setText(`${m.you.name}${this.mode !== "ai" ? ` · ${m.you.rating}` : ""}`);
     this.oppHp = new HpBar(this, this.L.oppInfo[0] + 12, this.L.oppInfo[1] + 36, this.L.infoW - 118, m.maxHp);
@@ -296,11 +329,15 @@ export class BattleScene extends Phaser.Scene {
   private attack(from: Phaser.GameObjects.Image, to: Phaser.GameObjects.Image, dmg: number, after: () => void, delay: number): void {
     if (dmg <= 0) return;
     const dx = (to.x - from.x) * 0.25, dy = (to.y - from.y) * 0.25;
+    this.time.delayedCall(delay, () => setPose(from, "attack"));
     this.tweens.add({
       targets: from, x: from.x + dx, y: from.y + dy, duration: 140, yoyo: true, delay, ease: "Quad.easeOut",
+      onComplete: () => setPose(from, "idle"),
       onYoyo: () => {
         after();
         sound.play("hit");
+        setPose(to, "hurt");
+        this.time.delayedCall(420, () => setPose(to, "idle"));
         this.tweens.add({ targets: to, alpha: 0.2, duration: 70, yoyo: true, repeat: 2 });
         const n = text(this, to.x, to.y - 60, `-${dmg}`, 26, { origin: 0.5, color: "#e0703a", bold: true }).setDepth(50);
         this.tweens.add({ targets: n, y: n.y - 40, alpha: 0, duration: 900, onComplete: () => n.destroy() });
@@ -316,6 +353,8 @@ export class BattleScene extends Phaser.Scene {
     this.timerTween?.stop();
     if (m.result === "win") sound.play("fanfare");
     const loser = m.result === "win" ? this.oppSprite : m.result === "loss" ? this.youSprite : null;
+    const winner = m.result === "win" ? this.youSprite : m.result === "loss" ? this.oppSprite : null;
+    if (winner) this.time.delayedCall(250, () => setPose(winner, "victory"));
     if (loser) this.tweens.add({ targets: loser, alpha: 0, y: loser.y + 20, duration: 600 });
     this.time.delayedCall(1100, () =>
       this.scene.start("Result", { end: m, mode: this.mode, opponent: this.match?.opponent ?? null }),

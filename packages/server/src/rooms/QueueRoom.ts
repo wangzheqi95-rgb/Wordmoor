@@ -1,7 +1,7 @@
 import { Room, type Client } from "colyseus";
 import { createBattle } from "../battleFactory.js";
 import {
-  botProfileFor, isCefr, isLearningLang, isNativeLang, isSameLanguage, MSG, questionLevels, cefrForRating,
+  botProfileFor, MONSTER_KEYS, isCefr, isLearningLang, isNativeLang, isSameLanguage, MSG, questionLevels, cefrForRating,
   type Cefr, type LearningLang, type NativeLang,
 } from "@lingo/shared";
 import { randomInt } from "node:crypto";
@@ -11,7 +11,6 @@ import { MatchQueue, type Ticket } from "../matchmaking.js";
 import type { UserRecord } from "../repo/types.js";
 import type { BattleRoomOptions, BattleSeat } from "./BattleRoom.js";
 
-const MONSTERS = ["mossling", "lanternWisp", "thornBoar"];
 
 interface Waiting {
   ticket: Ticket;
@@ -110,7 +109,7 @@ export class QueueRoom extends Room {
     } else {
       const [a] = players;
       const bot = botProfileFor(a.ticket.rating);
-      const monster = MONSTERS[randomInt(MONSTERS.length)];
+      const monster = MONSTER_KEYS[randomInt(MONSTER_KEYS.length)];
       seats = [this.seat(a), { userId: null, name: `monster.${monster}`, native: a.native, rating: bot.rating, sprite: monster, bot }];
       levels = [a.ticket.band];
     }

@@ -77,7 +77,7 @@ try {
   const mc = await c.evaluate(() => window.__game.scene.getScene("Battle").match);
   assert(mc.opponent.isBot, "lone player falls back to a bot");
   const oppName = await c.evaluate(() => window.__game.scene.getScene("Battle").oppName.text);
-  assert(["コケダマ", "ランタンビ", "トゲセイノシシ"].includes(oppName.trim()), `bot name localised for viewer (${oppName})`);
+  assert(["カミコウモリ", "マドウショ", "ロウソクオバケ", "イシゴーレム", "ハネペンフクロウ", "フウロウガニ"].includes(oppName.trim()), `bot name localised for viewer (${oppName})`);
   await c.screenshot({ path: `${outDir}/online-bot-battle.png` });
 } catch (e) {
   failed = true;

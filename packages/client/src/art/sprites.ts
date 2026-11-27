@@ -1,3 +1,5 @@
+import { MONSTER_KEYS, type I18nKey } from "@lingo/shared";
+
 /**
  * Placeholder pixel art, drawn in code from tiny pixel maps using PALETTE.
  * Each map is scaled up by an integer factor so the result matches the size
@@ -110,9 +112,5 @@ export const PIXEL_ART: Record<string, PixelArt> = {
   hero_town: { rows: heroTown, scale: 2 },
 };
 
-/** Monster roster for AI battles (sprite key + i18n name key). */
-export const MONSTERS = [
-  { sprite: "mossling", nameKey: "monster.mossling" },
-  { sprite: "lanternWisp", nameKey: "monster.lanternWisp" },
-  { sprite: "thornBoar", nameKey: "monster.thornBoar" },
-] as const;
+/** Monster roster for AI battles (sprite key + i18n name key), shared with the server. */
+export const MONSTERS = MONSTER_KEYS.map((k) => ({ sprite: k, nameKey: `monster.${k}` as I18nKey }));

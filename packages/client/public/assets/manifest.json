@@ -6,7 +6,7 @@
       "key": "hero",
       "kind": "battle",
       "file": "sprites/battle/hero.png",
-      "provided": false,
+      "provided": true,
       "frameWidth": 64,
       "frameHeight": 64
     },
@@ -14,7 +14,7 @@
       "key": "rival",
       "kind": "battle",
       "file": "sprites/battle/rival.png",
-      "provided": false,
+      "provided": true,
       "frameWidth": 64,
       "frameHeight": 64
     },
@@ -241,6 +241,62 @@
       "provided": false,
       "frameWidth": 16,
       "frameHeight": 16
+    },
+    {
+      "key": "paperBat",
+      "kind": "battle",
+      "file": "sprites/battle/paperBat.png",
+      "provided": true,
+      "frameWidth": 64,
+      "frameHeight": 64
+    },
+    {
+      "key": "grimoire",
+      "kind": "battle",
+      "file": "sprites/battle/grimoire.png",
+      "provided": true,
+      "frameWidth": 64,
+      "frameHeight": 64
+    },
+    {
+      "key": "candleGhost",
+      "kind": "battle",
+      "file": "sprites/battle/candleGhost.png",
+      "provided": true,
+      "frameWidth": 64,
+      "frameHeight": 64
+    },
+    {
+      "key": "stoneGolem",
+      "kind": "battle",
+      "file": "sprites/battle/stoneGolem.png",
+      "provided": true,
+      "frameWidth": 64,
+      "frameHeight": 64
+    },
+    {
+      "key": "quillOwl",
+      "kind": "battle",
+      "file": "sprites/battle/quillOwl.png",
+      "provided": true,
+      "frameWidth": 64,
+      "frameHeight": 64
+    },
+    {
+      "key": "waxCrab",
+      "kind": "battle",
+      "file": "sprites/battle/waxCrab.png",
+      "provided": true,
+      "frameWidth": 64,
+      "frameHeight": 64
+    },
+    {
+      "key": "bg_battle_moor",
+      "kind": "background",
+      "file": "backgrounds/battle-moor.png",
+      "provided": true,
+      "frameWidth": 344,
+      "frameHeight": 145
     }
   ],
   "sounds": {

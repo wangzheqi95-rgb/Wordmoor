@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 export interface ManifestEntry {
   key: string;
-  kind: "battle" | "town" | "tile" | "furniture";
+  kind: "battle" | "town" | "tile" | "furniture" | "background";
   file: string;
   provided: boolean;
   frameWidth: number;

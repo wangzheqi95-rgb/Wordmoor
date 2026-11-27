@@ -49,5 +49,24 @@ into a target box with integer scaling (`fitSprite`), so a different final size 
    `packages/client/public/assets/...` and sets `"provided": true` in `manifest.json`.
 3. Reload the game. No code changes.
 
-Manifest keys in use: `hero`, `rival`, `mossling`, `lanternWisp`, `thornBoar`, `hero_town`,
+## Style-A import (first real art, 2026-11-27)
+Sources in `art-source/` (AI-generated, flat light-grey background):
+`A-monsters-sheet-01.png` (1264×848, 3×2 monsters), `A-hero-poses-01.png` (1024×1024, 2×2 poses),
+`A-battle-bg-moor-01.png` (1376×768, bottom UI band is cut off). Re-run with `npm run art:import`
+(`packages/tools/src/importStyleA.ts`), which writes the game assets and marks them `provided` in the manifest.
+
+- Monsters (64×64): `paperBat`, `grimoire`, `candleGhost`, `stoneGolem`, `quillOwl`, `waxCrab` — this is now the AI-battle
+  roster (`MONSTER_KEYS` in shared).
+- Hero (`hero`, 4-frame strip 256×64): frame 0 idle, 1 attack, 2 hurt, 3 victory. All four frames use one shared
+  scale so the hero keeps the same size. `rival` = same strip with the cloak ramp recoloured to plum; the battle
+  scene mirrors it for human opponents.
+- Background (`bg_battle_moor`, 344×145): uses its **own 32-colour palette** (median cut). The shared sprite palette
+  has no warm sky tones and flattened the sky; sprites still use the shared palette.
+
+AI "pixel art" is not a clean integer upscale, so grid detection finds no grid; the pipeline then trims and
+downsamples by majority vote (no blur, hard edges) to fit the frame. Expect slightly irregular pixel clusters
+compared with hand-made pixel art.
+
+Manifest keys in use: `hero`, `rival`, the six monsters above, `bg_battle_moor`, `hero_town`,
+(`mossling`, `lanternWisp`, `thornBoar` remain as placeholder fallbacks)
 `tile_grass`, `tile_floor`, `tile_wall`, `furn_straw_bed`, `furn_plank_table`, `furn_stool`, `furn_potted_fern`.

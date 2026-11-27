@@ -186,11 +186,62 @@ export function trimAndPlace(img: Image, frameW: number, frameH: number, align: 
   return out;
 }
 
+/** Copy a sub-rectangle of an image. */
+export function crop(img: Image, x: number, y: number, w: number, h: number): Image {
+  const out = createImage(w, h);
+  for (let yy = 0; yy < h; yy++) {
+    const sy = y + yy;
+    if (sy < 0 || sy >= img.height) continue;
+    for (let xx = 0; xx < w; xx++) {
+      const sx = x + xx;
+      if (sx < 0 || sx >= img.width) continue;
+      const s = idx(img, sx, sy), d = idx(out, xx, yy);
+      out.data.set(img.data.subarray(s, s + 4), d);
+    }
+  }
+  return out;
+}
+
+/**
+ * Fallback for art whose pixel grid is not a clean integer upscale (typical of AI-generated
+ * "pixel art"): trim to content, then downsample with a majority vote per output pixel so the
+ * result fits inside maxW x maxH. Keeps hard pixel edges (no averaging/blur).
+ */
+export function fitDownsample(img: Image, maxW: number, maxH: number, forcedScale?: number): Image {
+  const b = bounds(img);
+  if (!b) return createImage(1, 1);
+  const s = forcedScale ?? Math.max(b.w / maxW, b.h / maxH, 1);
+  const w = Math.max(1, Math.round(b.w / s)), h = Math.max(1, Math.round(b.h / s));
+  const out = createImage(w, h);
+  for (let oy = 0; oy < h; oy++) for (let ox = 0; ox < w; ox++) {
+    const x0 = b.x + Math.floor(ox * s), x1 = Math.max(x0 + 1, b.x + Math.floor((ox + 1) * s));
+    const y0 = b.y + Math.floor(oy * s), y1 = Math.max(y0 + 1, b.y + Math.floor((oy + 1) * s));
+    const votes = new Map<string, { n: number; rgba: number[] }>();
+    let transparent = 0, total = 0;
+    // sample the centre of the region to avoid edge bleed between source pixels
+    const ix = Math.max(0, Math.floor((x1 - x0) / 4)), iy = Math.max(0, Math.floor((y1 - y0) / 4));
+    for (let y = y0 + iy; y < y1 - iy; y++) for (let x = x0 + ix; x < x1 - ix; x++) {
+      const i = idx(img, x, y);
+      total++;
+      if (img.data[i + 3] < 128) { transparent++; continue; }
+      const key = `${img.data[i] >> 4},${img.data[i + 1] >> 4},${img.data[i + 2] >> 4}`;
+      const v = votes.get(key) ?? { n: 0, rgba: [img.data[i], img.data[i + 1], img.data[i + 2], 255] };
+      v.n++;
+      votes.set(key, v);
+    }
+    if (total === 0 || transparent * 2 > total || votes.size === 0) continue;
+    out.data.set([...votes.values()].sort((p, q) => q.n - p.n)[0].rgba, idx(out, ox, oy));
+  }
+  return out;
+}
+
 export interface ProcessOptions {
   frameW: number;
   frameH: number;
   align: "center" | "bottom";
   tolerance?: number;
+  /** Source pixels per output pixel; use the same value for every frame of one character. */
+  scale?: number;
 }
 
 export interface ProcessResult {
@@ -202,7 +253,51 @@ export interface ProcessResult {
 export function processSprite(src: Image, o: ProcessOptions): ProcessResult {
   const noBg = removeBackground(src, o.tolerance);
   const grid = detectGrid(noBg);
-  const small = downsample(noBg, grid);
+  let small = downsample(noBg, grid);
+  const b = bounds(small);
+  // Irregular grid (no clean upscale found) or content still too big: majority-vote fit instead.
+  const margin = o.align === "bottom" ? 1 : 0;
+  if (o.scale || grid.size < 3 || !b || b.w > o.frameW || b.h > o.frameH - margin) {
+    small = fitDownsample(noBg, o.frameW, o.frameH - margin, o.scale);
+  }
   const { image, maxError } = quantise(small);
   return { image: trimAndPlace(image, o.frameW, o.frameH, o.align), grid, maxPaletteError: maxError };
+}
+
+/**
+ * Median-cut quantisation to at most `n` colours chosen from the image itself. Used for
+ * backgrounds, whose warm skies have no good match in the shared 32-colour sprite palette.
+ */
+export function quantiseAdaptive(img: Image, n = 32): { image: Image; colours: number } {
+  const px: number[][] = [];
+  for (let i = 0; i < img.data.length; i += 4) if (img.data[i + 3] >= 128) px.push([img.data[i], img.data[i + 1], img.data[i + 2]]);
+  let boxes: number[][][] = [px];
+  while (boxes.length < n) {
+    // split the box with the widest channel range
+    let bi = -1, bc = 0, br = -1;
+    boxes.forEach((b, i) => {
+      if (b.length < 2) return;
+      for (let c = 0; c < 3; c++) {
+        let lo = 255, hi = 0;
+        for (const p of b) { if (p[c] < lo) lo = p[c]; if (p[c] > hi) hi = p[c]; }
+        if (hi - lo > br) { br = hi - lo; bi = i; bc = c; }
+      }
+    });
+    if (bi < 0 || br <= 0) break;
+    const b = boxes[bi].sort((p, q) => p[bc] - q[bc]);
+    const mid = b.length >> 1;
+    boxes = [...boxes.slice(0, bi), b.slice(0, mid), b.slice(mid), ...boxes.slice(bi + 1)];
+  }
+  const palette = boxes.filter((b) => b.length).map((b) => [0, 1, 2].map((c) => Math.round(b.reduce((s, p) => s + p[c], 0) / b.length)));
+  const out: Image = { ...img, data: img.data.slice() };
+  for (let i = 0; i < out.data.length; i += 4) {
+    if (out.data[i + 3] < 128) { out.data[i + 3] = 0; continue; }
+    let best = palette[0], bd = Infinity;
+    for (const c of palette) {
+      const d = (out.data[i] - c[0]) ** 2 + (out.data[i + 1] - c[1]) ** 2 + (out.data[i + 2] - c[2]) ** 2;
+      if (d < bd) { bd = d; best = c; }
+    }
+    out.data.set([...best, 255], i);
+  }
+  return { image: out, colours: palette.length };
 }

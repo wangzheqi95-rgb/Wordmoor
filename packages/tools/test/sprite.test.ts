@@ -78,8 +78,15 @@ describe("art post-processing", () => {
     expect(res.maxPaletteError).toBeLessThan(10);
   });
 
-  it("refuses content that does not fit the frame", () => {
-    expect(() => processSprite(synth(4), { frameW: 8, frameH: 8, align: "center" })).toThrow(/does not fit/);
+  it("content larger than the frame is majority-downsampled to fit (no blur, palette colours only)", () => {
+    const res = processSprite(synth(4), { frameW: 8, frameH: 8, align: "center" });
+    expect([res.image.width, res.image.height]).toEqual([8, 8]);
+    const pal = new Set(Object.keys(PALETTE).map((k) => rgb(k).join(",")));
+    for (let i = 0; i < res.image.data.length; i += 4) {
+      if (res.image.data[i + 3] === 0) continue;
+      expect(res.image.data[i + 3]).toBe(255);
+      expect(pal.has(`${res.image.data[i]},${res.image.data[i + 1]},${res.image.data[i + 2]}`)).toBe(true);
+    }
   });
 
   it("writes a valid transparent PNG", () => {

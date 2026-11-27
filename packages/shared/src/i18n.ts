@@ -185,6 +185,12 @@ const en = {
   "town.close": "Close",
   "town.hint": "Tap the ground to walk · tap a player for options",
   "review.practice": "Practice these words",
+  "monster.paperBat": "Paper Bat",
+  "monster.grimoire": "Grimoire",
+  "monster.candleGhost": "Candle Ghost",
+  "monster.stoneGolem": "Stone Golem",
+  "monster.quillOwl": "Quill Owl",
+  "monster.waxCrab": "Wax-Seal Crab",
   "error.generic": "Something went wrong.",
 };
 
@@ -372,6 +378,12 @@ const zhHant: Dictionary = {
   "town.close": "關閉",
   "town.hint": "點地面走路 · 點玩家看選項",
   "review.practice": "練習這些單字",
+  "monster.paperBat": "紙蝙蝠",
+  "monster.grimoire": "魔法書",
+  "monster.candleGhost": "蠟燭幽靈",
+  "monster.stoneGolem": "石巨人",
+  "monster.quillOwl": "羽毛筆貓頭鷹",
+  "monster.waxCrab": "封蠟螃蟹",
   "error.generic": "發生錯誤。",
 };
 
@@ -556,6 +568,12 @@ const zhHans: Dictionary = {
   "town.close": "关闭",
   "town.hint": "点地面走路 · 点玩家看选项",
   "review.practice": "练习这些单词",
+  "monster.paperBat": "纸蝙蝠",
+  "monster.grimoire": "魔法书",
+  "monster.candleGhost": "蜡烛幽灵",
+  "monster.stoneGolem": "石巨人",
+  "monster.quillOwl": "羽毛笔猫头鹰",
+  "monster.waxCrab": "封蜡螃蟹",
   "error.generic": "发生错误。",
 };
 
@@ -740,6 +758,12 @@ const ja: Dictionary = {
   "town.close": "閉じる",
   "town.hint": "地面をタップで移動 · プレイヤーをタップでメニュー",
   "review.practice": "この単語を練習する",
+  "monster.paperBat": "カミコウモリ",
+  "monster.grimoire": "マドウショ",
+  "monster.candleGhost": "ロウソクオバケ",
+  "monster.stoneGolem": "イシゴーレム",
+  "monster.quillOwl": "ハネペンフクロウ",
+  "monster.waxCrab": "フウロウガニ",
   "error.generic": "エラーが発生しました。",
 };
 
@@ -924,6 +948,12 @@ const es: Dictionary = {
   "town.close": "Cerrar",
   "town.hint": "Toca el suelo para caminar · toca a un jugador para ver opciones",
   "review.practice": "Practicar estas palabras",
+  "monster.paperBat": "Murciélago de Papel",
+  "monster.grimoire": "Grimorio",
+  "monster.candleGhost": "Fantasma de Vela",
+  "monster.stoneGolem": "Gólem de Piedra",
+  "monster.quillOwl": "Búho Pluma",
+  "monster.waxCrab": "Cangrejo de Lacre",
   "error.generic": "Algo salió mal.",
 };
 
