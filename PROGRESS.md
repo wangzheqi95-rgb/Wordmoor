@@ -16,6 +16,7 @@ M1–M5 完成並以瀏覽器 E2E 驗證；M3 的 Postgres/Supabase 儲存庫已
 - [x] M6 設定、音效掛點、字庫擴充、完整 E2E、PWA（圖示、離線快取：斷網後仍可開遊戲打怪）（2026-11-27）
 - [x] 美術樣板準備：分層角色規格 docs/avatar-spec.md、開發用樣板畫面 /?scene=artsample（小鎮一角、分層角色＋部件切換、對戰、小屋一角）、部件匯入工具 npm run art:avatar、產圖清單 docs/art-requests-sample.md（2026-11-27）
 - [x] 完整企劃書 docs/企劃書.md v3.5（小黑決定 A、B、E、F、H；之前 v3.4：3 輪內部檢視 117 項修正＋與協調端合併＋ChatGPT 兩輪意見；對戰數值以共用結算程式 battleV3.ts 跑 2 萬場模擬定案，docs/simulation-v3.4.md）（2026-11-27）
+- [x] 角色基底（Gemini）匯入：26 格全部可用，去灰底、去臉、每格量頭位；截圖 docs/screenshots/avatar-base-import.png、avatar-base-frames.png（2026-11-27）
 - [ ] M7 登入主頁、快速外觀、新扣分＋揭曉＋結束畫面、小人反應與待機／打瞌睡、斷線規則（預估 2 週）
 - [ ] M8 小鎮主頁化、小屋 32px 格＋走動＋互動（預估 3 週）
 - [ ] M9 新字卡、文字入門、題型、技能、間隔重複改版、複習館、設定、進度頁（預估 3 週）
@@ -58,6 +59,8 @@ M1–M5 完成並以瀏覽器 E2E 驗證；M3 的 Postgres/Supabase 儲存庫已
 1. 客戶端的 Supabase 登入畫面（等你決定登入方式：Email、Google…）
 2. 小黑確認後：接上真的 Supabase、部署測試環境
 3. 其餘美術（小鎮角色、地圖圖塊、家具、房屋內裝）用 `npm run art` 轉檔替換；這批來源圖可用 `npm run art:import` 重做
+   - 角色部件（髮、上衣、下身、鞋、配件、臉）：等 Gemini 圖，`npm run art:avatar` 匯入
+   - 小鎮圖塊 A-town-tiles-01.png 已收到但不採用：縮到 16px 細節全失（草地變平、花變灰點）；泥土路、水是跨格形狀。要真 16px 像素格重產，或小鎮改 32px 格／地面改程式產生
 4. 字庫請母語者審核（docs/CONTENT_REVIEW.md）
 
 ## 怎麼跑
