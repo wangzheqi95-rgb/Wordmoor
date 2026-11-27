@@ -23,12 +23,18 @@ export class BootScene extends Phaser.Scene {
           avatarParts?: { layer: string; id: string; file: string; provided: boolean; heads?: { x: number; y: number }[] }[];
           avatarParts2x?: { layer: string; id: string; file: string; provided: boolean }[];
           avatarC?: { frame: number; poses: string[]; parts: { layer: string; id: string; file: string }[] };
+          avatarA?: { frame: number; poses: string[]; file: string };
         }
       | undefined;
     // Double-resolution art (obj2x_, furn2x_, avatar 48x64) is only for the dev comparison page.
     const artSample = ["artsample", "backdrop"].includes(new URLSearchParams(location.search).get("scene") ?? "");
     this.entries = (manifest?.entries ?? []).filter((e) => artSample || !/^(obj|furn)2x_/.test(e.key));
     if (artSample) for (const p of manifest?.avatarParts2x ?? []) if (p.provided) this.load.image(`av2_${p.layer}_${p.id}`, `assets/${p.file}`);
+    // Style A character (chosen 2026-11-28): used by battles and the scene pages
+    if (manifest?.avatarA) {
+      this.registry.set("avatarA", { frame: manifest.avatarA.frame, poses: manifest.avatarA.poses });
+      this.load.image("ava_full", `assets/${manifest.avatarA.file}`);
+    }
     // C-style characters (art direction C): loaded on the dev pages until they replace the old set in game
     if (artSample && manifest?.avatarC) {
       this.registry.set("avatarC", { frame: manifest.avatarC.frame, poses: manifest.avatarC.poses });

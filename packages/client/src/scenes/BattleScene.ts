@@ -210,8 +210,10 @@ export class BattleScene extends Phaser.Scene {
     this.youHp = new HpBar(this, L.youInfo[0] + 12, L.youInfo[1] + 36, L.infoW - 118, DEFAULT_BATTLE_CONFIG.maxHp);
 
     panel(this, 20, L.promptY, W - 40, L.promptH);
-    const bs = Math.max(2, Math.floor((L.promptH - 8) / 32));
-    this.buddy = new AvatarSprite(this, new AvatarRenderer(this), state.avatar ?? defaultAvatar(), 34 + 12 * bs, L.promptY + L.promptH - 4, bs, "battle");
+    // style A when loaded (whole-number scale so it stays sharp), else the layered set
+    const styleA = AvatarRenderer.styleA(this);
+    const bs = styleA ? Math.max(2, Math.floor((L.promptH - 8) / 30)) : Math.max(2, Math.floor((L.promptH - 8) / 32));
+    this.buddy = new AvatarSprite(this, new AvatarRenderer(this, styleA ? "a" : 1), state.avatar ?? defaultAvatar(), styleA ? 165 : 34 + 12 * bs, L.promptY + L.promptH - 4, bs, "battle"); // clear of the round label
     this.roundText = text(this, 32, L.promptY + 6, "", 14, { color: UI.textDim });
     this.lemma = text(this, W / 2, L.promptY + L.promptH * 0.42, "", 34, { origin: 0.5, bold: true });
     this.reading = text(this, W / 2, L.promptY + L.promptH * 0.78, "", 16, { origin: 0.5, color: UI.textDim });

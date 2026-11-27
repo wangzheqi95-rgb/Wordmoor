@@ -989,5 +989,39 @@
       "h": 157,
       "item": null
     }
-  ]
+  ],
+  "avatarA": {
+    "frame": 44,
+    "poses": [
+      "frontStand",
+      "frontWalkA",
+      "frontWalkB",
+      "backStand",
+      "backWalkA",
+      "backWalkB",
+      "sideStand",
+      "sideWalkA",
+      "sideWalkB",
+      "sideWalkC",
+      "sit",
+      "sitDoze",
+      "stretch",
+      "wave",
+      "cheer",
+      "cheer2",
+      "happyJump",
+      "sad",
+      "scratch",
+      "hit",
+      "bow",
+      "think",
+      "think2",
+      "point",
+      "sitChair",
+      "lieSleep",
+      "surprised"
+    ],
+    "file": "avatarA/full.png",
+    "scale": 5.5
+  }
 }

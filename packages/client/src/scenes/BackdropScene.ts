@@ -32,6 +32,8 @@ export class BackdropScene extends Phaser.Scene {
   private route: { x: number; y: number }[] = [];
   private stepAt = 0;
   private moving = false;
+  /** The two still characters (exposed for screenshots). */
+  npcs: AvatarSprite[] = [];
   private lastWalk = "";
   private editing = false;
   /** Which grid the editor paints: walkable area, or occlusion (half-size cells). */
@@ -82,18 +84,19 @@ export class BackdropScene extends Phaser.Scene {
     this.add.image(0, 0, `scene_${e.name}`).setOrigin(0).setDepth(-1);
     if (e.fg) this.add.image(0, 0, `scene_${e.name}_fg`).setOrigin(0).setDepth(1e6);
     // C-style characters when imported (64x64 frames, figure ~58 px tall); ?avatar=old for the 48x64 set
-    const useC = qp.get("avatar") !== "old" && !!this.registry.get("avatarC");
-    const renderer = new AvatarRenderer(this, useC ? "c" : 2);
+    const style = qp.get("avatar") ?? (AvatarRenderer.styleA(this) ? "a" : this.registry.get("avatarC") ? "c" : "old");
+    const renderer = new AvatarRenderer(this, style === "a" ? "a" : style === "c" ? "c" : 2);
     // the 48x64 character at 1 screen pixel per art pixel (pass &h=<image pixels> to try other sizes)
     // interiors are close-ups: there a character is about 1/6 of the image height
     const charH = Number(qp.get("h")) || (e.name.startsWith("house") ? e.height / 6 : 0);
-    const scale = charH ? charH / 64 : 1 / zoom;
+    // style A: whole-number screen scale (x3 by default, ?px=2|3|4) so the art stays sharp
+    const scale = style === "a" ? (Number(qp.get("px")) || 3) / zoom : charH ? charH / 64 : 1 / zoom;
     const start = this.firstWalkable();
     this.cell = start;
     const p = this.cellCentre(start.x, start.y);
     this.me = new AvatarSprite(this, renderer, CFG, p.x, p.y, scale, "soft");
     this.me.image.setDepth(p.y);
-    this.meShadow = addShadow(this, p.x, p.y, 16, scale * 2).setDepth(p.y - 0.5);
+    this.meShadow = addShadow(this, p.x, p.y, 16, scale * 2, this.shadowColor()).setDepth(p.y - 0.5);
     // two still characters to check depth sorting against each other and the foreground
     for (const [dx, dy] of [[3, 0], [-2, 2]]) {
       const c = this.nearestWalkable(start.x + dx, start.y + dy);
@@ -101,7 +104,8 @@ export class BackdropScene extends Phaser.Scene {
       const q = this.cellCentre(c.x, c.y);
       const npc = new AvatarSprite(this, renderer, { ...CFG, colors: { ...CFG.colors, top: 3 + dx, hair: 4 } }, q.x, q.y, scale, "soft");
       npc.play("idleDown"); npc.image.setDepth(q.y);
-      addShadow(this, q.x, q.y, 16, scale * 2).setDepth(q.y - 0.5);
+      this.npcs.push(npc);
+      addShadow(this, q.x, q.y, 16, scale * 2, this.shadowColor()).setDepth(q.y - 0.5);
     }
     this.overlay = this.add.graphics().setDepth(2e6).setVisible(false);
 
@@ -226,6 +230,9 @@ export class BackdropScene extends Phaser.Scene {
     else this.walk = this.walk.map((r) => r.map(() => v));
     this.drawOverlay();
   }
+
+  /** Brown shadows on wooden floors, green ones outdoors. */
+  private shadowColor(): string | undefined { return this.entry.name.startsWith("house") ? "#8a5530" : undefined; }
 
   /** A sample furniture layout on the room grid (bottom-centred on each footprint, y-sorted with characters). */
   private furnishSample(): void {

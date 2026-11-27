@@ -36,12 +36,16 @@ export class AvatarRenderer {
    * res 1 = 24x32 layered parts; 2 = the 48x64 comparison set; "c" = the C-style characters (64x64 full-figure
    * frames with their own faces, 26 poses; art direction C, 2026-11-28).
    */
-  constructor(private scene: Phaser.Scene, readonly res: 1 | 2 | "c" = 1) {}
+  constructor(private scene: Phaser.Scene, readonly res: 1 | 2 | "c" | "a" = 1) {}
+
+  /** The chosen style-A character, when its art is loaded (whole character, fixed colours for now). */
+  static styleA(scene: Phaser.Scene): boolean { return scene.textures.exists("ava_full"); }
 
   /** Texture key for one composed, recoloured frame (cached). */
   frame(cfg: AvatarConfig, action: string, index: number, mode: OutlineMode): string {
     if (this.res === 2) return this.frameHi(cfg, action, index, mode);
     if (this.res === "c") return this.frameC(cfg, action, index, mode);
+    if (this.res === "a") return this.frameA(action, index, mode);
     const key = `avf_${JSON.stringify(cfg)}_${action}_${index}_${mode}`;
     if (this.scene.textures.exists(key)) return key;
     const pose = AVATAR_ACTIONS[action].frames[index];
@@ -67,6 +71,25 @@ export class AvatarRenderer {
       this.drawLayer(ctx, px, layer, partFor(cfg, layer), headLayer ? headPose : pose, cfg);
     }
     this.recolor(ctx, cfg, mode);
+    this.scene.textures.addCanvas(key, canvas);
+    return key;
+  }
+
+  /** Style A: one finished character sheet (no layers yet); poses chosen like the C set. */
+  private frameA(action: string, index: number, mode: OutlineMode): string {
+    const poses = (A_ACTION_POSES[action] ?? C_ACTION_POSES[action] ?? ["frontStand"]);
+    const n = AVATAR_ACTIONS[action]?.frames.length ?? 1;
+    const pose = poses[Math.min(poses.length - 1, Math.floor((index * poses.length) / n))];
+    const key = `avfa_${pose}_${mode}`;
+    if (this.scene.textures.exists(key)) return key;
+    const info = this.scene.registry.get("avatarA") as { frame: number; poses: string[] } | undefined;
+    const F = info?.frame ?? 44, cell = Math.max(0, info?.poses.indexOf(pose) ?? 0);
+    const canvas = document.createElement("canvas");
+    canvas.width = F; canvas.height = F;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.scene.textures.get("ava_full").getSourceImage() as HTMLImageElement, cell * F, 0, F, F, 0, 0, F, F);
+    if (mode === "battle") this.recolor(ctx, { colors: { skin: 0, hair: 0, top: 0, bottom: 0, shoes: 0, accessory: 0 } } as AvatarConfig, mode);
     this.scene.textures.addCanvas(key, canvas);
     return key;
   }
@@ -263,4 +286,10 @@ export const C_ACTION_POSES: Record<string, string[]> = {
   walkUp: ["backWalkA", "backStand", "backWalkB", "backStand"],
   stretch: ["stretch", "stretch", "wave", "frontStand"],
   doze: ["sitDoze"],
+};
+
+/** Style A differences from the C pose names (no spin pose: a second cheer instead). */
+export const A_ACTION_POSES: Record<string, string[]> = {
+  win: ["cheer", "cheer2", "happyJump", "cheer2", "happyJump", "cheer", "wave", "wave"],
+  idk: ["think", "think2"],
 };
