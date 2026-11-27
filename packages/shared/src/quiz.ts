@@ -4,8 +4,23 @@ import type { Cefr, LearningLang, NativeLang, WordEntry } from "./types.js";
 
 export const OPTIONS_PER_QUESTION = 4;
 
+/**
+ * Question types (design doc §4.7, v3.6 order): meaning = see the word, pick its meaning; listen = hear the word
+ * (the client hides the text until the reveal), pick its meaning; fill = a sentence with the word blanked, pick the
+ * word (options in the learning language; the word's meaning is shown as a hint so exactly one option fits).
+ * Tile spelling is untimed and stays out of battles (spell.ts).
+ */
+export const QUESTION_KINDS = ["meaning", "listen", "fill"] as const;
+export type QuestionKind = (typeof QUESTION_KINDS)[number];
+/** Time limit per type (design doc §4.7). */
+export const KIND_TIME_MS: Record<QuestionKind, number> = { meaning: 7000, listen: 8000, fill: 10000 };
+export const BLANK = "＿＿＿";
+
 /** A question as known by the authority (server or offline engine). */
 export interface Question {
+  kind: QuestionKind;
+  /** fill: the example sentence with the word replaced by BLANK. */
+  sentence?: string;
   promptId: string;
   lemma: string;
   reading?: string;
@@ -16,7 +31,11 @@ export interface Question {
 
 /** What one player sees: prompt + options in that player's native language. */
 export interface PlayerQuestion {
+  kind: QuestionKind;
   lemma: string;
+  /** fill: sentence with a blank, and the word's meaning in this player's language as the hint. */
+  sentence?: string;
+  hint?: string;
   reading?: string;
   options: string[];
 }
@@ -88,6 +107,8 @@ export interface PromptPickOptions {
   exclude?: ReadonlySet<string>;
   /** Extra weight per entry id (e.g. spaced-repetition review items). Default weight 1. */
   weights?: ReadonlyMap<string, number>;
+  /** Only entries passing this (e.g. words with a usable example for a fill question). Ignored if nothing passes. */
+  filter?: (e: WordEntry) => boolean;
 }
 
 export function pickPrompt(
@@ -97,7 +118,11 @@ export function pickPrompt(
   rng: Rng,
   opts: PromptPickOptions,
 ): WordEntry {
-  const usable = bank.filter((e) => e.lang === lang && hasTranslations(e, natives) && !opts.exclude?.has(e.id));
+  const base = bank.filter((e) => e.lang === lang && hasTranslations(e, natives) && !opts.exclude?.has(e.id));
+  const filtered = opts.filter ? base.filter(opts.filter) : base;
+  const allowedLevels = new Set(opts.levels);
+  // a filter that leaves nothing at the match's levels is dropped (the caller falls back to a plain question)
+  const usable = opts.filter && filtered.some((e) => allowedLevels.has(e.cefr)) ? filtered : base;
   if (usable.length === 0) throw new Error(`No usable entries for ${lang}`);
   const allowed = new Set(opts.levels);
   let nearPool = usable.filter((e) => allowed.has(e.cefr));
@@ -110,15 +135,64 @@ export function pickPrompt(
   return weightedPick(rng, pool, (e) => opts.weights?.get(e.id) ?? 1);
 }
 
+/**
+ * The example sentence with the word blanked, or null when the example does not contain the word as written
+ * (inflected forms such as "cries" for "cry" are skipped rather than guessed). en/es match whole words, any case.
+ * ja/zh have no word boundaries: words of 2+ characters only; reviewers can add the tag "fill:no" to opt a word out.
+ */
+export function blankSentence(e: WordEntry): string | null {
+  const ex = e.example;
+  if (!ex || e.tags?.includes("fill:no")) return null;
+  if (e.lang === "ja" || e.lang === "zh") {
+    // no spaces between words: a one-character word is too likely to sit inside a longer one (学 in 学校)
+    if ([...e.lemma].length < 2) return null;
+    const i = ex.indexOf(e.lemma);
+    return i < 0 || ex.indexOf(e.lemma, i + 1) >= 0 ? null : ex.slice(0, i) + BLANK + ex.slice(i + e.lemma.length);
+  }
+  const esc = e.lemma.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(^|[^\\p{L}])${esc}(?=$|[^\\p{L}])`, "giu");
+  const hits = [...ex.matchAll(re)];
+  if (hits.length !== 1) return null;
+  const at = hits[0].index! + hits[0][1].length;
+  return ex.slice(0, at) + BLANK + ex.slice(at + e.lemma.length);
+}
+
+/** Whether `kind` can be asked about this word (fill needs a usable example sentence). */
+export function supportsKind(e: WordEntry, kind: QuestionKind): boolean {
+  return kind !== "fill" || blankSentence(e) !== null;
+}
+
+/**
+ * Which type each round of a match uses: the first 3 rounds are always "meaning" (warm-up), then a mix of
+ * 2–3 types (design doc §4.7: one match mixes 2–3 types). fill only when the match reaches A2.
+ */
+export function planKinds(rounds: number, levels: readonly Cefr[], rng: Rng): QuestionKind[] {
+  const fillOk = levels.some((l) => l !== "A1");
+  const extra: QuestionKind[] = fillOk ? (rng() < 0.5 ? ["listen", "fill"] : rng() < 0.5 ? ["listen"] : ["fill"]) : ["listen"];
+  const plan: QuestionKind[] = [];
+  for (let r = 0; r < rounds; r++) {
+    if (r < 3) { plan.push("meaning"); continue; }
+    plan.push(rng() < 0.5 ? "meaning" : extra[Math.floor(rng() * extra.length)]);
+  }
+  // make sure the mix actually shows up when the match is long enough
+  if (rounds > 4 && !plan.some((k) => k !== "meaning")) plan[3 + Math.floor(rng() * (rounds - 3))] = extra[0];
+  return plan;
+}
+
 export function buildQuestion(
   bank: readonly WordEntry[],
   prompt: WordEntry,
   natives: readonly NativeLang[],
   rng: Rng,
+  kind: QuestionKind = "meaning",
 ): Question {
+  const sentence = kind === "fill" ? blankSentence(prompt) : null;
+  if (kind === "fill" && !sentence) kind = "meaning";
   const distractors = pickDistractors(bank, prompt, natives, rng);
   const ordered = shuffle(rng, [prompt, ...distractors]);
   return {
+    kind,
+    ...(sentence ? { sentence } : {}),
     promptId: prompt.id,
     lemma: prompt.lemma,
     reading: prompt.reading,
@@ -132,7 +206,13 @@ export function toPlayerQuestion(
   byId: ReadonlyMap<string, WordEntry>,
   native: NativeLang,
 ): PlayerQuestion {
+  if (q.kind === "fill") {
+    // the options are words in the learning language (same for both players); the hint is the meaning
+    const e = byId.get(q.promptId)!;
+    return { kind: "fill", lemma: q.lemma, reading: q.reading, sentence: q.sentence, hint: e.translations[native] ?? "", options: q.optionIds.map((id) => byId.get(id)!.lemma) };
+  }
   return {
+    kind: q.kind,
     lemma: q.lemma,
     reading: q.reading,
     options: q.optionIds.map((id) => byId.get(id)!.translations[native]!),

@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { music } from "../music";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
-import { CARDS, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
+import { BLANK, CARDS, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { BANK } from "../bank";
 import type { BattleDriver, DriverStatus } from "../battle/driver";
@@ -11,7 +11,7 @@ import { t } from "../i18n";
 import { OnlineDriver } from "../net/onlineDriver";
 import { state } from "../state";
 import { sound } from "../sound";
-import { speak } from "../speech";
+import { canSpeak, speak, speakAlways } from "../speech";
 import { button, drawFrame, fitSprite, isPortrait, panel, text, type Button } from "../ui";
 
 const SPRITE_BOX = 128;
@@ -81,6 +81,8 @@ export class BattleScene extends Phaser.Scene {
   private roundText!: Phaser.GameObjects.Text;
   private lemma!: Phaser.GameObjects.Text;
   private reading!: Phaser.GameObjects.Text;
+  /** A listening question is open (tap the prompt to hear it again). */
+  private listening = false;
   private message!: Phaser.GameObjects.Text;
   private timerBar!: Phaser.GameObjects.Graphics;
   private timerTween: Phaser.Tweens.Tween | null = null;
@@ -227,7 +229,10 @@ export class BattleScene extends Phaser.Scene {
     const bx = styleA ? (isPortrait(this) ? 62 : 165) : 34 + 12 * bs;
     this.buddy = new AvatarSprite(this, new AvatarRenderer(this, styleA ? "a" : 1), state.avatar ?? defaultAvatar(), bx, L.promptY + L.promptH - 4, bs, "battle");
     this.roundText = text(this, 32, L.promptY + 6, "", 14, { color: UI.textDim });
-    this.lemma = text(this, W / 2, L.promptY + L.promptH * 0.42, "", 34, { origin: 0.5, bold: true });
+    this.lemma = text(this, W / 2, L.promptY + L.promptH * 0.42, "", 34, { origin: 0.5, bold: true, align: "center" });
+    this.lemma.setInteractive({ useHandCursor: true }).on("pointerdown", () => {
+      if (this.listening && !this.answered && this.question) speakAlways(this.question.lemma, state.learning!);
+    });
     this.reading = text(this, W / 2, L.promptY + L.promptH * 0.78, "", 16, { origin: 0.5, color: UI.textDim });
     this.message = text(this, W - 32, L.promptY + 6, "", 16, { origin: [1, 0], color: UI.accentText });
     this.timerBar = this.add.graphics();
@@ -306,8 +311,30 @@ export class BattleScene extends Phaser.Scene {
     this.answered = false;
     this.chosen = null;
     this.roundText.setText(t("battle.round", { n: m.round, total: m.totalRounds }));
-    this.lemma.setText(m.question.lemma);
-    this.reading.setText(m.question.reading && state.settings.showReading ? m.question.reading : t("battle.prompt")).setColor(UI.textDim);
+    const q = m.question;
+    const lang = state.learning!;
+    // listening: hide the word and say it (falls back to showing it when listening is off or no voice exists)
+    const listen = q.kind === "listen" && state.settings.listening && canSpeak(lang);
+    this.listening = listen;
+    // the prompt stays clear of the "I don't know" button on the right (centred text, so twice the gap)
+    // portrait: centre the prompt in the free space left of the button; landscape: centred, kept clear of it
+    const W = this.scale.width, idkLeft = W - 24 - (isPortrait(this) ? 64 + 56 : 78 + 68);
+    const leftFree = 108; // right of the buddy
+    const cx = isPortrait(this) ? Math.round((leftFree + idkLeft) / 2) : W / 2;
+    const wrap = isPortrait(this) ? idkLeft - leftFree - 8 : Math.min(W - 220, 2 * (idkLeft - W / 2) - 20);
+    this.lemma.setX(cx).setFontSize(q.kind === "fill" ? (isPortrait(this) ? 20 : 22) : 34).setWordWrapWidth(wrap, true);
+    this.reading.setX(cx);
+    if (listen) {
+      this.lemma.setText(`🔊  ${t("battle.listen")}`);
+      this.reading.setText(t("battle.listenAgain")).setColor(UI.textDim);
+      speakAlways(q.lemma, lang);
+    } else if (q.kind === "fill") {
+      this.lemma.setText(q.sentence ?? q.lemma);
+      this.reading.setText(t("battle.fillHint", { meaning: q.hint ?? "" })).setColor(UI.textDim);
+    } else {
+      this.lemma.setText(q.lemma);
+      this.reading.setText(q.reading && state.settings.showReading ? q.reading : t("battle.prompt")).setColor(UI.textDim);
+    }
     this.message.setText("");
     m.question.options.forEach((o, i) => {
       const b = this.buttons[i];
@@ -390,8 +417,17 @@ export class BattleScene extends Phaser.Scene {
     // reveal: the word, its reading and the right meaning stay on screen, and the word is spoken
     const q = this.question;
     if (q) {
-      this.reading.setText(`${q.reading ? `${q.reading}  ` : ""}＝ ${q.options[m.correctIndex]}`).setColor(UI.goodText);
-      speak(q.lemma, state.learning!);
+      this.listening = false;
+      if (q.kind === "fill") {
+        const full = (q.sentence ?? "").replace(BLANK, q.lemma);
+        this.lemma.setText(full);
+        this.reading.setText(`${q.lemma}${q.reading ? ` (${q.reading})` : ""} ＝ ${q.hint ?? ""}`).setColor(UI.goodText);
+        speak(full, state.learning!);
+      } else {
+        this.lemma.setFontSize(34).setText(q.lemma);
+        this.reading.setText(`${q.reading ? `${q.reading}  ` : ""}＝ ${q.options[m.correctIndex]}`).setColor(UI.goodText);
+        speak(q.lemma, state.learning!);
+      }
     }
     // You attack first, then the opponent.
     this.attack(this.youSprite, this.oppSprite, m.you.damageDealt, () => this.oppHp.set(m.hp.opponent), 0);

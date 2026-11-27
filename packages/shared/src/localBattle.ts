@@ -12,7 +12,7 @@ import {
 import { botAnswer, type BotProfile } from "./bot.js";
 import type { BattleStats, CardUsedMsg, MatchStartMsg, MissedWord, PlayerCard, RoundResultMsg, RoundStartMsg } from "./protocol.js";
 import { MSG } from "./protocol.js";
-import { buildQuestion, pickPrompt, toPlayerQuestion, type Question } from "./quiz.js";
+import { buildQuestion, KIND_TIME_MS, pickPrompt, planKinds, supportsKind, toPlayerQuestion, type Question, type QuestionKind } from "./quiz.js";
 import type { Rng } from "./rng.js";
 import type { Cefr, LearningLang, NativeLang, WordEntry } from "./types.js";
 
@@ -44,6 +44,8 @@ export interface SessionOptions {
   introMs?: number;
   /** Words to avoid (recent ranked matches); ignored when the bank would get too thin. */
   avoid?: readonly string[];
+  /** Question types to mix in (default: meaning + listen + fill as the levels allow; ["meaning"] = classic). */
+  kinds?: readonly QuestionKind[];
 }
 
 export interface SideSummary {
@@ -77,6 +79,9 @@ export class BattleSession {
   state: BattleState;
   readonly config: BattleConfig;
   private question: Question | null = null;
+  private kindPlan: QuestionKind[];
+  /** Config for the open round: the time limit follows the question type. */
+  private roundCfg: BattleConfig;
   private roundSentAt = 0;
   private answers: [PendingAnswer, PendingAnswer] = [this.empty(), this.empty()];
   private timers = new Set<unknown>();
@@ -96,6 +101,9 @@ export class BattleSession {
     this.config = opts.config ?? DEFAULT_BATTLE_CONFIG;
     this.state = createBattle(this.config);
     this.byId = new Map(deps.bank.map((e) => [e.id, e]));
+    const allowed = new Set(opts.kinds ?? ["meaning", "listen", "fill"]);
+    this.kindPlan = planKinds(this.config.rounds, opts.levels, deps.rng).map((k) => (allowed.has(k) ? k : "meaning"));
+    this.roundCfg = this.config;
     // Avoid recently asked words when enough others remain at the match's levels (3x the rounds).
     if (opts.avoid?.length) {
       const avoid = new Set(opts.avoid), levels = new Set(opts.levels);
@@ -145,8 +153,8 @@ export class BattleSession {
     const idk = choice === IDK_CHOICE;
     if (!idk && choice === this.removed[side]) return false; // that option was removed by the player's card
     if (!Number.isInteger(choice) || (!idk && (choice < 0 || choice >= this.question.optionIds.length))) return false;
-    const elapsed = effectiveElapsed(this.deps.now(), this.roundSentAt, oneWayLatencyMs, this.config);
-    if (elapsed > this.config.roundTimeMs) return false;
+    const elapsed = effectiveElapsed(this.deps.now(), this.roundSentAt, oneWayLatencyMs, this.roundCfg);
+    if (elapsed > this.roundCfg.roundTimeMs) return false;
     this.answers[side] = { choice, elapsedMs: elapsed, received: true };
     if (this.answers[0].received && this.answers[1].received) this.resolve();
     return true;
@@ -194,12 +202,14 @@ export class BattleSession {
     const natives = Array.from(new Set([a.native, b.native]));
     const weights = new Map<string, number>();
     for (const p of [a, b]) for (const [id, w] of p.reviewWeights ?? []) weights.set(id, Math.max(weights.get(id) ?? 1, w));
+    const wanted = this.kindPlan[this.state.round] ?? "meaning";
     const prompt = pickPrompt(this.deps.bank, this.opts.learning, natives, this.deps.rng, {
-      levels: this.opts.levels, exclude: this.used, weights,
+      levels: this.opts.levels, exclude: this.used, weights, ...(wanted !== "meaning" ? { filter: (e: WordEntry) => supportsKind(e, wanted) } : {}),
     });
     this.used.add(prompt.id);
-    const q = buildQuestion(this.deps.bank, prompt, natives, this.deps.rng);
+    const q = buildQuestion(this.deps.bank, prompt, natives, this.deps.rng, wanted);
     this.question = q;
+    this.roundCfg = { ...this.config, roundTimeMs: KIND_TIME_MS[q.kind] };
     this.answers = [this.empty(), this.empty()];
     this.cardThisRound = [false, false];
     this.removed = [null, null];
@@ -207,13 +217,13 @@ export class BattleSession {
     const round = this.state.round + 1;
     ([0, 1] as Side[]).forEach((side) => {
       const msg: RoundStartMsg = {
-        round, totalRounds: this.config.rounds, timeLimitMs: this.config.roundTimeMs,
+        round, totalRounds: this.config.rounds, timeLimitMs: this.roundCfg.roundTimeMs,
         question: toPlayerQuestion(q, this.byId, this.opts.participants[side].native),
       };
       this.deps.send(side, MSG.roundStart, msg);
       const bot = this.opts.participants[side].bot;
       if (bot) {
-        const plan = botAnswer(bot, q.correctIndex, q.optionIds.length, this.config, this.deps.rng);
+        const plan = botAnswer(bot, q.correctIndex, q.optionIds.length, this.roundCfg, this.deps.rng);
         if (plan.choice !== null) {
           const choice = plan.choice;
           // simple bot card use: shield when low on HP, strike late in the match on a word it knows
@@ -225,7 +235,7 @@ export class BattleSession {
         }
       }
     });
-    this.deadline = this.schedule(() => this.resolve(), serverRoundDeadlineMs(this.config));
+    this.deadline = this.schedule(() => this.resolve(), serverRoundDeadlineMs(this.roundCfg));
   }
 
   private resolve(): void {
@@ -241,7 +251,9 @@ export class BattleSession {
       { choice: this.answers[0].choice, elapsedMs: this.answers[0].elapsedMs },
       { choice: this.answers[1].choice, elapsedMs: this.answers[1].elapsedMs },
     ];
-    const { state, results } = resolveRound(this.state, q.correctIndex, answers);
+    // speed and timeouts are judged against this question type's limit
+    const r = resolveRound({ ...this.state, config: this.roundCfg }, q.correctIndex, answers);
+    const state = { ...r.state, config: this.config }, results = r.results;
     this.state = state;
     this.history.push({ question: q, results, elapsed: [answers[0].elapsedMs, answers[1].elapsedMs] });
     this.question = null;

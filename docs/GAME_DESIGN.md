@@ -13,6 +13,7 @@ All numbers are constants in `packages/shared/src` (tunable in one place) and co
 | wrong answer | **you** lose `round(6 × mult)` HP (`round(10 × mult)` if answered under 1.2 s), combo reset |
 | "I don't know" | you lose 1 HP, combo reset, the word goes to the review list |
 | timeout | you lose `round(6 × mult)` HP, combo reset |
+| question types | rounds 1-3 "see the word, pick the meaning" (7 s); then a mix of 2-3 types: listening (8 s, word hidden and spoken) and sentence fill (10 s, A2+, the word's meaning shown as a hint so only one option fits). Speed and timeouts use the type's limit |
 | comeback (逆境追擊) | decided after round 8: 20+ HP behind, 4+ correct and accuracy no more than 15 points below the rival (v3.6) → +6 damage on later correct answers |
 
 Both answers in a round resolve simultaneously. Winner: the side above 0 HP; else higher HP; then

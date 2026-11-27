@@ -26,9 +26,11 @@ export interface ClientSettings {
   /** Background music on/off and its own volume (separate from sound effects). */
   music: boolean;
   musicVolume: number;
+  /** Listening questions (off = they are shown as normal "see the word" questions). */
+  listening: boolean;
 }
 
-const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5 };
+const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5, listening: true };
 
 /**
  * `?profile=name` keeps a separate local profile (and guest account) per tab,
