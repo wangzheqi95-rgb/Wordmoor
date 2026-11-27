@@ -25,9 +25,11 @@ const MEADOW_KEY = "bg_battle_meadow";
 const FIELD_BY_STAGE: Record<string, string> = {
   "1-1": "bg_battle_market", "1-5": "bg_battle_market",
   "2-1": "bg_battle_schoolyard", "2-2": "bg_battle_schoolyard", "2-3": "bg_battle_library", "2-4": "bg_battle_library", "2-5": "bg_battle_schoolyard", "2-6": "bg_battle_schoolyard",
+  // chapter 3 (art requested: docs/art-requests-chapter3.md); the meadow stands in until the pictures arrive
+  "3-1": "bg_battle_station", "3-2": "bg_battle_street", "3-3": "bg_battle_street", "3-4": "bg_battle_street", "3-5": "bg_battle_station", "3-6": "bg_battle_street",
 };
 /** Boss field per chapter (the gate for chapter 1 and the menu's boss button). */
-const BOSS_FIELD_BY_CHAPTER: Record<string, string> = { ch1: "bg_battle_gate", ch2: "bg_battle_clocktower" };
+const BOSS_FIELD_BY_CHAPTER: Record<string, string> = { ch1: "bg_battle_gate", ch2: "bg_battle_clocktower", ch3: "bg_battle_station" };
 const BOSS_FIELD = "bg_battle_gate";
 /** Where each field picture is cut (1:1): landscape band top, portrait band bottom; feet land on its road. */
 const FIELD_CROP: Record<string, { top: number; bottom: number }> = {
@@ -37,6 +39,8 @@ const FIELD_CROP: Record<string, { top: number; bottom: number }> = {
   bg_battle_schoolyard: { top: 420, bottom: 860 },
   bg_battle_library: { top: 420, bottom: 880 },
   bg_battle_clocktower: { top: 420, bottom: 880 },
+  bg_battle_station: { top: 420, bottom: 880 },
+  bg_battle_street: { top: 420, bottom: 880 },
 };
 /** Style A hero: pose per battle state (the sheet's side poses face right, towards the monster). */
 const A_POSE = { idle: "sideStand", attack: "point", hurt: "hit", victory: "cheer" } as const;

@@ -53,6 +53,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
   // chapter rewards (design doc §5.2.2: a themed piece of furniture at the end of each chapter)
   { id: "harvest_basket", price: 0, rarity: "limited", size: { w: 1, h: 1 }, permanent: false, minLevel: 1, rewardOnly: true },
   { id: "school_bell", price: 0, rarity: "limited", size: { w: 1, h: 1 }, permanent: false, minLevel: 1, rewardOnly: true },
+  { id: "travel_trunk", price: 0, rarity: "limited", size: { w: 1, h: 1 }, permanent: false, minLevel: 1, rewardOnly: true },
 ];
 
 export const SHOP = {

@@ -80,6 +80,29 @@ export const CHAPTERS: ChapterSpec[] = [
     levels: ["A1", "A2"],
     requires: "ch1",
   },
+  {
+    id: "ch3",
+    titleKey: "adv.ch3",
+    // getting around town (transport, places, money); A1-A2. C art is requested (docs/art-requests-chapter3.md).
+    words: {
+      en: ["train", "bus", "ticket", "map", "street", "bridge", "park", "hospital", "shop", "money", "city", "airport"],
+      ja: ["電車", "バス", "切符", "地図", "道", "橋", "公園", "病院", "店", "お金", "町", "空港"],
+      es: ["tren", "autobús", "billete", "mapa", "calle", "puente", "parque", "hospital", "tienda", "dinero", "ciudad", "aeropuerto"],
+      zh: ["火车", "公共汽车", "票", "地图", "路", "桥", "公园", "医院", "商店", "钱", "城市", "机场"],
+    },
+    stages: [
+      { id: "3-1", monster: "ticketMoth", hp: 80, bot: { rating: 1000, accuracy: 0.48, meanMs: 4500 }, newWords: [0, 1, 2] },
+      { id: "3-2", monster: "mapScroll", hp: 90, bot: { rating: 1030, accuracy: 0.5, meanMs: 4400 }, newWords: [3, 4, 5] },
+      { id: "3-3", monster: "busSnail", hp: 100, bot: { rating: 1060, accuracy: 0.52, meanMs: 4300 }, newWords: [6, 7, 8] },
+      { id: "3-4", monster: "coinPurse", hp: 110, bot: { rating: 1090, accuracy: 0.54, meanMs: 4200 }, newWords: [9, 10, 11] },
+      { id: "3-5", monster: "lampSprite", hp: 120, bot: { rating: 1120, accuracy: 0.56, meanMs: 4100 }, newWords: [] },
+      { id: "3-6", monster: "bridgeTurtle", hp: 130, bot: { rating: 1150, accuracy: 0.58, meanMs: 4000 }, newWords: [] },
+    ],
+    boss: "stationmaster",
+    rewardItem: "travel_trunk",
+    levels: ["A1", "A2"],
+    requires: "ch2",
+  },
 ];
 
 /** A chapter is open when it needs nothing, or the chapter it needs has its boss beaten. */
