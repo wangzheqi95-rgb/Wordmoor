@@ -10,7 +10,7 @@ describe("seed word bank", () => {
   it("meets the size targets", () => {
     const count = (l: string) => bank.filter((e) => e.lang === l).length;
     expect(count("en")).toBeGreaterThanOrEqual(1500); // docs/wordbank-plan.md: round 2, ~1,500 per language
-    expect(count("ja")).toBeGreaterThanOrEqual(800);
+    expect(count("ja")).toBeGreaterThanOrEqual(1500);
     expect(count("zh")).toBeGreaterThanOrEqual(800);
     expect(count("es")).toBeGreaterThanOrEqual(800);
   });

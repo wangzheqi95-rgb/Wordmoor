@@ -9,6 +9,9 @@ import enB2b from "./en-b2b.js";
 import jaA1 from "./ja-a1.js";
 import jaA2 from "./ja-a2.js";
 import jaB1 from "./ja-b1.js";
+import jaB1b from "./ja-b1b.js";
+import jaB2a from "./ja-b2a.js";
+import jaB2b from "./ja-b2b.js";
 import esA1 from "./es-a1.js";
 import esA2 from "./es-a2.js";
 import esB1 from "./es-b1.js";
@@ -26,6 +29,9 @@ export const BATCHES: { lang: LearningLang; name: string; text: string }[] = [
   { lang: "ja", name: "ja-a1", text: jaA1 },
   { lang: "ja", name: "ja-a2", text: jaA2 },
   { lang: "ja", name: "ja-b1", text: jaB1 },
+  { lang: "ja", name: "ja-b1b", text: jaB1b },
+  { lang: "ja", name: "ja-b2a", text: jaB2a },
+  { lang: "ja", name: "ja-b2b", text: jaB2b },
   { lang: "es", name: "es-a1", text: esA1 },
   { lang: "es", name: "es-a2", text: esA2 },
   { lang: "es", name: "es-b1", text: esB1 },
