@@ -553,6 +553,38 @@
       "provided": false,
       "frameWidth": 13,
       "frameHeight": 32
+    },
+    {
+      "key": "bg_battle_schoolyard",
+      "kind": "background",
+      "file": "backgrounds/battle-schoolyard.png",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_library",
+      "kind": "background",
+      "file": "backgrounds/battle-library.png",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_clocktower",
+      "kind": "background",
+      "file": "backgrounds/battle-clocktower.png",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_chapter2_map",
+      "kind": "background",
+      "file": "backgrounds/chapter2-map.png",
+      "provided": true,
+      "frameWidth": 1376,
+      "frameHeight": 768
     }
   ],
   "sounds": {
@@ -1108,16 +1140,46 @@
   },
   "monstersC": [
     {
+      "id": "abacusCrab",
+      "file": "monstersC/abacusCrab.png",
+      "frameWidth": 134,
+      "frameHeight": 112
+    },
+    {
+      "id": "bellGolem",
+      "file": "monstersC/bellGolem.png",
+      "frameWidth": 158,
+      "frameHeight": 152
+    },
+    {
       "id": "candleGhost",
       "file": "monstersC/candleGhost.png",
       "frameWidth": 145,
       "frameHeight": 175
     },
     {
+      "id": "chalkSprite",
+      "file": "monstersC/chalkSprite.png",
+      "frameWidth": 130,
+      "frameHeight": 125
+    },
+    {
+      "id": "clockkeeper",
+      "file": "monstersC/clockkeeper.png",
+      "frameWidth": 167,
+      "frameHeight": 166
+    },
+    {
+      "id": "eraserSlime",
+      "file": "monstersC/eraserSlime.png",
+      "frameWidth": 151,
+      "frameHeight": 77
+    },
+    {
       "id": "gatekeeper",
       "file": "monstersC/gatekeeper.png",
-      "frameWidth": 158,
-      "frameHeight": 164
+      "frameWidth": 174,
+      "frameHeight": 144
     },
     {
       "id": "grimoire",
@@ -1132,10 +1194,22 @@
       "frameHeight": 149
     },
     {
+      "id": "pencilBird",
+      "file": "monstersC/pencilBird.png",
+      "frameWidth": 143,
+      "frameHeight": 112
+    },
+    {
       "id": "quillOwl",
       "file": "monstersC/quillOwl.png",
       "frameWidth": 164,
       "frameHeight": 122
+    },
+    {
+      "id": "schoolbagMimic",
+      "file": "monstersC/schoolbagMimic.png",
+      "frameWidth": 153,
+      "frameHeight": 129
     },
     {
       "id": "stoneGolem",

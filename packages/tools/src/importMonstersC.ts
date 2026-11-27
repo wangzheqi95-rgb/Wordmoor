@@ -23,7 +23,7 @@ const DOWN_DEFAULT = 3;
 const DOWN_BY_ID: Record<string, number> = { waxCrab: 2, paperBat: 2 };
 const MIN_PIECE = 40;
 /** Sheets whose art faces right (checked by eye) are mirrored so every monster faces the player. */
-const FACES_RIGHT = new Set(["gatekeeper", "candleGhost", "stoneGolem"]);
+const FACES_RIGHT = new Set(["candleGhost", "stoneGolem", "clockkeeper"]);
 
 interface Piece { pixels: number[]; cx: number }
 

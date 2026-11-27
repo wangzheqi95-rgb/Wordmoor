@@ -316,6 +316,12 @@ const en = {
   "monster.stoneGolem": "Stone Golem",
   "monster.quillOwl": "Quill Owl",
   "monster.waxCrab": "Wax-Seal Crab",
+  "monster.chalkSprite": "Chalk Sprite",
+  "monster.eraserSlime": "Eraser Slime",
+  "monster.pencilBird": "Pencil Bird",
+  "monster.schoolbagMimic": "Schoolbag Mimic",
+  "monster.abacusCrab": "Abacus Crab",
+  "monster.bellGolem": "Bell Golem",
   "error.generic": "Something went wrong.",
 };
 
@@ -634,6 +640,12 @@ const zhHant: Dictionary = {
   "monster.stoneGolem": "石巨人",
   "monster.quillOwl": "羽毛筆貓頭鷹",
   "monster.waxCrab": "封蠟螃蟹",
+  "monster.chalkSprite": "粉筆精靈",
+  "monster.eraserSlime": "橡皮擦史萊姆",
+  "monster.pencilBird": "鉛筆鳥",
+  "monster.schoolbagMimic": "書包怪",
+  "monster.abacusCrab": "算盤蟹",
+  "monster.bellGolem": "銅鐘石像",
   "error.generic": "發生錯誤。",
 };
 
@@ -949,6 +961,12 @@ const zhHans: Dictionary = {
   "monster.stoneGolem": "石巨人",
   "monster.quillOwl": "羽毛笔猫头鹰",
   "monster.waxCrab": "封蜡螃蟹",
+  "monster.chalkSprite": "粉笔精灵",
+  "monster.eraserSlime": "橡皮擦史莱姆",
+  "monster.pencilBird": "铅笔鸟",
+  "monster.schoolbagMimic": "书包怪",
+  "monster.abacusCrab": "算盘蟹",
+  "monster.bellGolem": "铜钟石像",
   "error.generic": "发生错误。",
 };
 
@@ -1264,6 +1282,12 @@ const ja: Dictionary = {
   "monster.stoneGolem": "イシゴーレム",
   "monster.quillOwl": "ハネペンフクロウ",
   "monster.waxCrab": "フウロウガニ",
+  "monster.chalkSprite": "チョークの精",
+  "monster.eraserSlime": "ケシゴムスライム",
+  "monster.pencilBird": "エンピツドリ",
+  "monster.schoolbagMimic": "ランドセルミミック",
+  "monster.abacusCrab": "ソロバンガニ",
+  "monster.bellGolem": "カネゴーレム",
   "error.generic": "エラーが発生しました。",
 };
 
@@ -1579,6 +1603,12 @@ const es: Dictionary = {
   "monster.stoneGolem": "Gólem de Piedra",
   "monster.quillOwl": "Búho Pluma",
   "monster.waxCrab": "Cangrejo de Lacre",
+  "monster.chalkSprite": "Duende de Tiza",
+  "monster.eraserSlime": "Limo Borrador",
+  "monster.pencilBird": "Pájaro Lápiz",
+  "monster.schoolbagMimic": "Mochila Mímica",
+  "monster.abacusCrab": "Cangrejo Ábaco",
+  "monster.bellGolem": "Gólem Campana",
   "error.generic": "Algo salió mal.",
 };
 

@@ -24,7 +24,8 @@ const CH1_MAP_SPOTS: [number, number][] = [[195, 672], [285, 380], [568, 352], [
 /** Chapter maps (C art) and their stage spots; a chapter without its map yet uses the drawn placeholder. */
 const MAPS: Record<string, { key: string; spots: [number, number][] }> = {
   ch1: { key: MAP_KEY, spots: CH1_MAP_SPOTS },
-  ch2: { key: "bg_chapter2_map", spots: [] },
+  // gate, corridor, library, music room, sports field, garden, clock tower (clearings picked by eye on the 1376x768 map)
+  ch2: { key: "bg_chapter2_map", spots: [[840, 630], [315, 630], [210, 340], [545, 445], [1120, 565], [1190, 305], [840, 180]] },
 };
 
 export class AdventureScene extends Phaser.Scene {

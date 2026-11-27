@@ -22,13 +22,21 @@ const BG_KEY = "bg_battle_moor";
 /** Art direction C battle field (Google Flow, 1200x896): drawn 1:1, a crop chosen per orientation. */
 const MEADOW_KEY = "bg_battle_meadow";
 /** Adventure fields by stage (C art): market stages and the boss gate; everything else plays on the meadow. */
-const FIELD_BY_STAGE: Record<string, string> = { "1-1": "bg_battle_market", "1-5": "bg_battle_market" };
+const FIELD_BY_STAGE: Record<string, string> = {
+  "1-1": "bg_battle_market", "1-5": "bg_battle_market",
+  "2-1": "bg_battle_schoolyard", "2-2": "bg_battle_schoolyard", "2-3": "bg_battle_library", "2-4": "bg_battle_library", "2-5": "bg_battle_schoolyard", "2-6": "bg_battle_schoolyard",
+};
+/** Boss field per chapter (the gate for chapter 1 and the menu's boss button). */
+const BOSS_FIELD_BY_CHAPTER: Record<string, string> = { ch1: "bg_battle_gate", ch2: "bg_battle_clocktower" };
 const BOSS_FIELD = "bg_battle_gate";
 /** Where each field picture is cut (1:1): landscape band top, portrait band bottom; feet land on its road. */
 const FIELD_CROP: Record<string, { top: number; bottom: number }> = {
   bg_battle_meadow: { top: 360, bottom: 728 },
   bg_battle_market: { top: 500, bottom: 840 },
   bg_battle_gate: { top: 380, bottom: 800 },
+  bg_battle_schoolyard: { top: 420, bottom: 860 },
+  bg_battle_library: { top: 420, bottom: 880 },
+  bg_battle_clocktower: { top: 420, bottom: 880 },
 };
 /** Style A hero: pose per battle state (the sheet's side poses face right, towards the monster). */
 const A_POSE = { idle: "sideStand", attack: "point", hurt: "hit", victory: "cheer" } as const;
@@ -225,7 +233,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** The battle field picture: the stage's (or the boss gate), else the meadow. */
   private field(): string {
-    const want = this.mode === "boss" ? BOSS_FIELD : this.stageId ? FIELD_BY_STAGE[this.stageId] : undefined;
+    const want = this.mode === "boss" ? (this.chapterId && BOSS_FIELD_BY_CHAPTER[this.chapterId]) || BOSS_FIELD : this.stageId ? FIELD_BY_STAGE[this.stageId] : undefined;
     return want && this.textures.exists(want) ? want : MEADOW_KEY;
   }
 
