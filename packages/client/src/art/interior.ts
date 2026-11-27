@@ -6,11 +6,11 @@
 const rgb = (h: string) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
 export const INTERIOR_COLORS = {
-  wall: ["#5c3d4a", "#7a5560", "#9a7275", "#b8908a"], // shade (plum) -> light (warm)
-  trim: "#3e2838",
-  plank: ["#6e4434", "#8d5a3e", "#a8714a", "#c28a5a", "#dcab76"], // shade -> light
-  seam: "#55342c",
-  sun: "#f3cf93",
+  wall: ["#e2c79a", "#f0dab0", "#f8e8c6", "#fff6e0"], // cream: shade -> light
+  trim: "#a8693c", // warm wood trim and baseboard
+  plank: ["#b8733e", "#cf8a4c", "#e0a05e", "#eeb872", "#f8cf8c"], // warm wood: shade -> light
+  seam: "#9a5c32",
+  sun: "#fff1c4",
 } as const;
 
 function hash(x: number, y: number, seed = 0): number {
@@ -67,7 +67,7 @@ export function paintRoom(ctx: CanvasRenderingContext2D, cols: number, rows: num
     if (fy < 3 * f) i = Math.max(0, i - 2); // shade under the wall
     else if (fy < 6 * f) i = Math.max(0, i - 1);
     put(x, y, C.plank[i]);
-    if (inSun(x, y)) put(x, y, C.sun, 0.35);
+    if (inSun(x, y)) put(x, y, C.sun, 0.45);
   }
   ctx.putImageData(img, 0, 0);
 }

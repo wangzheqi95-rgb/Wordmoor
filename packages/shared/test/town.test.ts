@@ -23,4 +23,16 @@ describe("town map", () => {
     }
     expect(findPath(TOWN_SPAWN, { x: 0, y: 0 })).toEqual([]);
   });
+  it("raised ground: cliffs block, stairs and the bridge are walkable, both tiers are reachable", () => {
+    const m = townMap();
+    const all = (t: string) => m.flatMap((row, y) => row.map((v, x) => ({ v, x, y }))).filter((c) => c.v === t);
+    expect(all("c").length).toBeGreaterThan(20);
+    for (const c of all("c")) expect(isWalkable(c.x, c.y)).toBe(false);
+    for (const t of ["s", "k"]) for (const c of all(t)) {
+      expect(isWalkable(c.x, c.y), `${t} ${c.x},${c.y}`).toBe(true);
+      expect(findPath(TOWN_SPAWN, { x: c.x, y: c.y }).length).toBeGreaterThan(0);
+    }
+    expect(findPath(TOWN_SPAWN, { x: 44, y: 2 }).length).toBeGreaterThan(0); // top of tier 2 (via two stairs)
+    expect(all("k").length).toBeGreaterThan(0);
+  });
 });

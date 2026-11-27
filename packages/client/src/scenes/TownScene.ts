@@ -3,8 +3,10 @@ import {
   CHAT, EMOTES, findPath, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, townMap, validateChatText, isWalkable,
   type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer, type TownTile,
 } from "@lingo/shared";
-import { paintGround, type GroundKind } from "../art/ground";
-import { addGlow, addShadow, lightOverlay, OBJECT_LIGHTS } from "../art/lighting";
+import { paintGround } from "../art/ground";
+import { addGlow, addShadow, OBJECT_LIGHTS } from "../art/lighting";
+import { bridgeTexture, stairsTexture } from "../art/terrainProps";
+import { GROUND_OF, needsTile, townSprites } from "../art/townLayout";
 import { UI } from "../art/palette";
 import { t } from "../i18n";
 import { EMOTE_GLYPHS, TownClient } from "../net/townClient";
@@ -15,10 +17,9 @@ import { button, drawFrame, fitSprite, isPortrait, text, type Button } from "../
 const TILE = 16;
 const TILE_TEX: Record<TownTile, string> = {
   g: "tile_grass", p: "tile_path", w: "tile_water", t: "tile_tree", h: "tile_cottage", d: "tile_door", f: "tile_fountain", b: "tile_board", l: "tile_flowers",
+  c: "tile_grass", s: "tile_grass", k: "tile_grass",
 };
 
-/** Ground under each tile type (objects stand on grass or path). */
-const GROUND_OF: Record<TownTile, GroundKind> = { g: "grass", p: "path", w: "water", t: "grass", h: "grass", d: "grass", f: "path", b: "path", l: "grass" };
 
 interface Avatar {
   p: TownPlayer;
@@ -92,38 +93,25 @@ export class TownScene extends Phaser.Scene {
     }
     this.world(this.add.image(0, 0, "town_ground").setOrigin(0));
     const rt = this.add.renderTexture(0, 0, TOWN_W * TILE, TOWN_H * TILE).setOrigin(0);
-    // Objects with real art (obj_*) stand as sprites anchored at their bottom centre and sorted by
-    // depth with the players; tiles without art fall back to the 16px placeholder tiles.
-    const sprite = (key: string, cx: number, bottom: number) => {
-      const img = this.world(this.add.image(cx * TILE, bottom * TILE, key).setOrigin(0.5, 1).setDepth(bottom * TILE - 1));
-      this.world(addShadow(this, cx * TILE, bottom * TILE, img.width * 0.85).setDepth(bottom * TILE - 2));
-      for (const l of OBJECT_LIGHTS[key] ?? []) this.world(addGlow(this, cx * TILE + l.dx, bottom * TILE + l.dy, l.r, 0.35).setDepth(bottom * TILE));
-      return img;
-    };
-    const has = (k: string) => this.textures.exists(k) && this.textures.get(k).key !== "__MISSING";
-    const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < TOWN_W && y < TOWN_H ? m[y][x] : "g");
-    const border = (x: number, y: number) => x === 0 || y === 0 || x === TOWN_W - 1 || y === TOWN_H - 1;
+    // Objects with real art stand as sprites anchored at their bottom centre, sorted by depth with
+    // the players; stairs/bridges are drawn pieces; tiles without art keep their 16px placeholder.
+    const has = (k: string) => this.textures.exists(k);
+    for (const sp of townSprites(m, has)) {
+      const img = this.world(this.add.image(sp.cx * TILE, sp.bottom * TILE, sp.key).setOrigin(0.5, 1).setDepth(sp.bottom * TILE - 1));
+      this.world(addShadow(this, sp.cx * TILE, sp.bottom * TILE, img.width).setDepth(sp.bottom * TILE - 2));
+      for (const l of OBJECT_LIGHTS[sp.key] ?? []) { const g = addGlow(this, sp.cx * TILE + l.dx, sp.bottom * TILE + l.dy, l.r, 0.35); if (g) this.world(g.setDepth(sp.bottom * TILE)); }
+    }
     for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) {
       const tile = m[y][x];
-      if (tile === "g" || tile === "p" || tile === "w") continue;
-      if ((tile === "h" || tile === "d") && has("obj_cottage")) {
-        // one cottage sprite per 4x3 block, drawn from its top-left tile
-        if ((at(x - 1, y) === "h" || at(x - 1, y) === "d") || (at(x, y - 1) === "h" || at(x, y - 1) === "d")) continue;
-        sprite("obj_cottage", x + 2, y + 3);
-        continue;
-      }
-      if (tile === "t" && has("obj_tree")) { sprite(border(x, y) && (x + y) % 2 === 1 && has("obj_bush") ? "obj_bush" : "obj_tree", x + 0.5, y + 1); continue; }
-      if (tile === "f" && has("obj_fountain")) { if (at(x - 1, y) !== "f" && at(x, y - 1) !== "f") sprite("obj_fountain", x + 1, y + 2); continue; }
-      if (tile === "b" && has("obj_board")) { sprite("obj_board", x + 0.5, y + 1); continue; }
-      rt.drawFrame(TILE_TEX[tile], undefined, x * TILE, y * TILE);
+      if (tile === "s") rt.draw(stairsTexture(this, TILE), x * TILE, y * TILE);
+      else if (tile === "k") rt.draw(bridgeTexture(this, TILE), x * TILE, y * TILE);
+      else if (needsTile(tile, has)) rt.drawFrame(TILE_TEX[tile], undefined, x * TILE, y * TILE);
     }
     this.world(rt);
   }
 
   private drawHud(): void {
     const W = this.scale.width, H = this.scale.height;
-    // light over the world view (drawn by the UI camera first, so the HUD stays unaffected)
-    this.ui(this.add.image(0, 0, lightOverlay(this, W, H)).setOrigin(0).setDepth(-1));
     const bar = this.add.graphics();
     bar.fillStyle(UI.bg, 0.85).fillRect(0, H - 56, W, 56).fillRect(0, 0, W, 40);
     this.ui(bar);
@@ -193,7 +181,7 @@ export class TownScene extends Phaser.Scene {
       sprite.setInteractive({ useHandCursor: true }).on("pointerup", () => this.openPlayerMenu(p.id));
     }
     const label = this.world(text(this, 0, 0, p.name, 6, { origin: [0.5, 0], color: isMe ? UI.accentText : UI.text }).setResolution(6));
-    const shadow = this.world(addShadow(this, 0, 0, 14, 0.35));
+    const shadow = this.world(addShadow(this, 0, 0, 16));
     const a: Avatar = { p: { ...p }, sprite, shadow, label, bubble: null, lastBubbleId: null, lastText: null };
     this.moveAvatar(a, p.x, p.y, true);
     if (!isMe) this.others.set(p.id, a);
@@ -220,7 +208,7 @@ export class TownScene extends Phaser.Scene {
     for (const a of [this.me, ...this.others.values()]) {
       if (!a) continue;
       a.label.setPosition(a.sprite.x, a.sprite.y + 1).setDepth(a.sprite.depth + 1);
-      a.shadow?.setPosition(a.sprite.x + 1.4, a.sprite.y - 1).setDepth(a.sprite.depth - 0.5);
+      a.shadow?.setPosition(Math.round(a.sprite.x + 1), Math.round(a.sprite.y + 1)).setDepth(a.sprite.depth - 0.5);
       a.bubble?.setPosition(a.sprite.x, a.sprite.y - a.sprite.displayHeight - 2);
     }
     if (!this.me || this.panel || this.chatInput || time < this.stepAt) return;

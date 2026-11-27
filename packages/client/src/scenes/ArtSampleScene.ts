@@ -5,10 +5,12 @@
  * player-facing, so it is exempt from the i18n rule).
  */
 import Phaser from "phaser";
-import { paintGround, type GroundKind } from "../art/ground";
-import { addGlow, addShadow, lightOverlay, OBJECT_LIGHTS } from "../art/lighting";
+import { paintGround } from "../art/ground";
+import { addGlow, addShadow, OBJECT_LIGHTS } from "../art/lighting";
+import { bridgeTexture, stairsTexture } from "../art/terrainProps";
+import { GROUND_OF, needsTile, townSprites } from "../art/townLayout";
 import { paintRoom } from "../art/interior";
-import { RAMPS, type AvatarConfig, type ColorChannel } from "@lingo/shared";
+import { RAMPS, townMap, TOWN_H, TOWN_W, type AvatarConfig, type ColorChannel } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { PLACEHOLDER_PARTS } from "../avatar/placeholderParts";
@@ -67,60 +69,65 @@ export class ArtSampleScene extends Phaser.Scene {
   /** World zoom for town/house panels: both show a tile as 32 screen px (16px grid x2, 32px grid x1), so the same area is visible. */
   private get Z(): number { return this.R === 1 ? 2 : 1; }
 
-  /** Place an object by its bottom centre at tile (tx, ty); 2x art when ?res=32. */
-  private obj(key: string, ox: number, oy: number, tx: number, ty: number, mask: Phaser.Display.Masks.GeometryMask): void {
+  /** Place an object by its bottom centre at tile (tx, ty); 2x art when ?res=32. Indoors the shadow is brown. */
+  private obj(key: string, ox: number, oy: number, tx: number, ty: number, mask: Phaser.Display.Masks.GeometryMask, indoor = false): void {
     const k = this.R === 2 ? key.replace(/^(obj|furn)_/, "$12x_") : key;
     if (!this.textures.exists(k)) return;
     const t = 16 * this.R * this.Z;
     const x0 = Math.round(ox + tx * t), y0 = Math.round(oy + ty * t);
     const img = this.add.image(x0, y0, k).setOrigin(0.5, 1).setScale(this.Z).setDepth(ty).setMask(mask);
-    if (!/rug/.test(key)) addShadow(this, x0, y0, img.displayWidth * 0.85).setDepth(ty - 0.01).setMask(mask);
-    for (const l of OBJECT_LIGHTS[key] ?? []) addGlow(this, x0 + l.dx * this.R * this.Z, y0 + l.dy * this.R * this.Z, l.r * this.R * this.Z, 0.4).setDepth(ty + 0.01).setMask(mask);
+    if (!/rug/.test(key)) addShadow(this, x0, y0, img.width, this.Z, indoor ? "#8a5530" : undefined, indoor ? 0.4 : undefined).setDepth(ty - 0.01).setMask(mask);
+    for (const l of OBJECT_LIGHTS[key] ?? []) addGlow(this, x0 + l.dx * this.R * this.Z, y0 + l.dy * this.R * this.Z, l.r * this.R * this.Z, 0.4)?.setDepth(ty + 0.01).setMask(mask);
   }
 
-  /** Character with a soft shadow that follows it. */
-  private actor(x: number, y: number, action: string, mask: Phaser.Display.Masks.GeometryMask, depth: number): AvatarSprite {
+  /** Character with a small crisp shadow that follows it. */
+  private actor(x: number, y: number, action: string, mask: Phaser.Display.Masks.GeometryMask, depth: number, indoor = false): AvatarSprite {
     const a = this.addSprite(x, y, this.Z, "soft", action);
     a.image.setMask(mask).setDepth(depth);
-    const sh = addShadow(this, x, y, 14 * this.R * this.Z, 0.35).setMask(mask).setDepth(depth - 0.01);
-    this.events.on("update", () => sh.setPosition(a.image.x + 1.4 * this.R * this.Z, a.image.y - this.R * this.Z));
+    const sh = addShadow(this, x, y, 16 * this.R, this.Z, indoor ? "#8a5530" : undefined, indoor ? 0.4 : undefined).setMask(mask).setDepth(depth - 0.01);
+    this.events.on("update", () => sh.setPosition(Math.round(a.image.x + this.R * this.Z), Math.round(a.image.y + this.R * this.Z)));
     return a;
   }
 
-  private overlay(x: number, y: number, w: number, h: number, mask: Phaser.Display.Masks.GeometryMask): void {
-    this.add.image(x, y, lightOverlay(this, w, h)).setOrigin(0).setDepth(100).setMask(mask);
-  }
-
+  /** A crop of the real town map (same layout code as the game), so the sample shows exactly what players see. */
   private town(x: number, y: number, w: number, h: number, mask: Phaser.Display.Masks.GeometryMask): void {
-    const T = 16 * this.R, Z = this.Z, ox = x + 6, oy = y + 26;
-    const cols = Math.ceil((w - 12) / (T * Z)), rows = Math.ceil((h - 34) / (T * Z));
-    // procedural ground: a road along row 3 with a branch down column 6, and a small pond
-    // raised ground on the top right (cliff face on row 1), a road along row 3 with a branch down column 6, a pond
-    const ground = (cx: number, cy: number): GroundKind =>
-      cy === 2 && cx >= 12 ? "cliff" : cy === 3 || (cx === 6 && cy > 3) ? "path" : (cx >= 1 && cx <= 3 && cy >= 5 && cy <= 7) || (cx === 2 && cy === 8) || (cx === 4 && cy === 6) ? "water" : "grass";
-    const key = `artsample_ground_${cols}x${rows}_${T}`;
+    const T = 16 * this.R, Z = this.Z, ox = x + 6, oy = y + 26, t = T * Z;
+    const cols = Math.ceil((w - 12) / t), rows = Math.ceil((h - 34) / t);
+    const X0 = 22, Y0 = 3; // road, cottages on the raised ground, the cliff face and the stairs up
+    const m = townMap();
+    const tileAt = (cx: number, cy: number) => m[Math.min(TOWN_H - 1, Y0 + cy)][Math.min(TOWN_W - 1, X0 + cx)];
+    const key = `artsample_town_${cols}x${rows}_${T}`;
     if (!this.textures.exists(key)) {
       const canvas = document.createElement("canvas");
       canvas.width = cols * T; canvas.height = rows * T;
-      paintGround(canvas.getContext("2d")!, cols, rows, ground, T);
+      paintGround(canvas.getContext("2d")!, cols, rows, (cx, cy) => GROUND_OF[tileAt(cx, cy)], T);
       this.textures.addCanvas(key, canvas);
     }
     this.add.image(ox, oy, key).setOrigin(0).setScale(Z).setMask(mask);
-    const o = (k: string, tx: number, ty: number) => this.obj(k, ox, oy, tx, ty, mask);
-    o("obj_cottage", 2.4, 3); o("obj_tree", 5.3, 2.9); o("obj_bush", 7.2, 2.9); o("obj_lamp", 8.4, 3);
-    o("obj_tree", 0.4, 1.4); o("obj_board", 4.4, 5.1); o("obj_bench", 5.2, 8.2); o("obj_well", 8.2, 5.4); o("obj_fountain", 10.6, 6.6); o("obj_tree", 11.2, 2.9);
-    o("obj_tree", 13.6, 1.9); o("obj_bush", 15.4, 1.9); o("obj_lamp", 12.6, 5); o("obj_bench", 15, 6.4); o("obj_tree", 17.5, 1.9); o("obj_bush", 1.6, 9);
-    const t = T * Z;
-    const walker = this.actor(ox + 40, oy + 3.9 * t, "walkSide", mask, 3.9);
+    const has = (k: string) => this.textures.exists(k);
+    for (let cy = 0; cy < rows; cy++) for (let cx = 0; cx < cols; cx++) {
+      const tile = tileAt(cx, cy), px = ox + cx * t, py = oy + cy * t;
+      if (tile === "s") this.add.image(px, py, stairsTexture(this, T)).setOrigin(0).setScale(Z).setMask(mask);
+      else if (tile === "k") this.add.image(px, py, bridgeTexture(this, T)).setOrigin(0).setScale(Z).setMask(mask);
+      else if (needsTile(tile, has)) this.add.image(px, py, `tile_${tile === "l" ? "flowers" : "grass"}`).setOrigin(0).setScale(Z * this.R).setMask(mask);
+    }
+    // sprites whose footprint is inside (or just above) the crop
+    for (const sp of townSprites(m, has)) {
+      const cx = sp.cx - X0, cb = sp.bottom - Y0;
+      if (cx < -3 || cx > cols + 3 || cb < 0 || cb > rows + 4) continue;
+      this.obj(sp.key, ox, oy, cx, cb, mask);
+    }
+    // a walker along the raised path, one by the stairs, one on the road below
+    const walker = this.actor(ox + 6 * t, oy + 5 * t, "walkSide", mask, 5);
     let dir = 1;
     this.time.addEvent({ delay: 30, loop: true, callback: () => {
       walker.image.x += dir * 1.2;
-      if (walker.image.x > ox + w - 60) { dir = -1; }
-      if (walker.image.x < ox + 30) { dir = 1; }
+      if (walker.image.x > ox + 13 * t) { dir = -1; }
+      if (walker.image.x < ox + 5.5 * t) { dir = 1; }
       walker.image.setFlipX(dir < 0);
     } });
-    this.actor(ox + 6.5 * t, oy + 5.2 * t, "idleDown", mask, 5.2);
-    this.overlay(ox, oy, w - 12, h - 34, mask);
+    this.actor(ox + 12.3 * t, oy + 6.8 * t, "idleDown", mask, 6.8);
+    this.actor(ox + 1 * t, oy + 4.5 * t, "idleDown", mask, 4.5);
   }
 
   private avatarPanel(x: number, y: number, w: number, h: number): void {
@@ -209,12 +216,11 @@ export class ArtSampleScene extends Phaser.Scene {
       this.textures.addCanvas(key, canvas);
     }
     this.add.image(ox, oy, key).setOrigin(0).setScale(Z).setMask(mask);
-    const o = (k: string, tx: number, ty: number) => this.obj(k, ox, oy, tx, ty, mask);
+    const o = (k: string, tx: number, ty: number) => this.obj(k, ox, oy, tx, ty, mask, true);
     o("furn_woven_rug", 4.2, 5.0);
     o("furn_straw_bed", 1.2, 3.6); o("furn_bookshelf", 3.2, 2.3); o("furn_desk", 5.2, 2.7); o("furn_mirror", 6.8, 2.4); o("furn_potted_fern", 8.0, 2.5);
     o("furn_plank_table", 7.0, 5.1); o("furn_stool", 8.4, 5.2);
-    this.actor(ox + 3 * t, oy + 5.3 * t, "idleDown", mask, 5.3);
-    this.overlay(ox, oy, w - 12, h - 34, mask);
+    this.actor(ox + 3 * t, oy + 5.3 * t, "idleDown", mask, 5.3, true);
   }
 
 }
