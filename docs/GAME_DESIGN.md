@@ -17,7 +17,7 @@ All numbers are constants in `packages/shared/src` (tunable in one place) and co
 
 Both answers in a round resolve simultaneously. Winner: the side above 0 HP; else higher HP; then
 more correct answers; then lower total time on correct answers; else draw. The simulator
-(`battleV3.ts`, `npm run sim`) uses the same rules; a test checks both agree on 300 random games.
+(`battleV3.ts`, run with `npx tsx packages/tools/src/battleSim.ts`) uses the same rules; a test checks both agree on 300 random games.
 Bots sometimes answer "I don't know" when unsure. Cards (shield, strike, remove) are not in the game yet.
 
 ## Questions (`quiz.ts`)
