@@ -45,6 +45,7 @@ export class SettingsScene extends Phaser.Scene {
         s.timeScale = s.timeScale === 1 ? 1.5 : s.timeScale === 1.5 ? 2 : 1; save(); this.draw();
       }],
       [t("settings.townLobby"), onOff(s.townLobby), () => { s.townLobby = !s.townLobby; save(); this.draw(); }],
+      [t("settings.qte"), onOff(s.qte), () => { s.qte = !s.qte; save(); this.draw(); }],
     ];
     // two columns on a wide (landscape) screen, one on a phone; everything fits above the back button
     const cols = W >= 900 ? 2 : 1, rowH = cols === 2 ? 44 : 46, top = 70;

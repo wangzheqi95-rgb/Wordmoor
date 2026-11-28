@@ -11,7 +11,8 @@ import {
 } from "./battle.js";
 import { botAnswer, type BotProfile } from "./bot.js";
 import { bossKind, bossPhase, SEAL_BREAK_BONUS, type BossInfo, type BossPhase, type BossSpec } from "./boss.js";
-import type { BattleStats, CardUsedMsg, MatchStartMsg, MissedWord, PlayerCard, RoundResultMsg, RoundStartMsg } from "./protocol.js";
+import type { BattleStats, CardUsedMsg, CounterResultMsg, MatchStartMsg, MissedWord, PlayerCard, RoundResultMsg, RoundStartMsg } from "./protocol.js";
+import { counterDamage, monsterAttacks, pveDamage, pveStars, type DodgeOutcome, type PveRules } from "./pve.js";
 import { MSG } from "./protocol.js";
 import { buildQuestion, KIND_TIME_MS, pickPrompt, planKinds, supportsKind, toPlayerQuestion, type Question, type QuestionKind } from "./quiz.js";
 import type { Rng } from "./rng.js";
@@ -56,6 +57,14 @@ export interface SessionOptions {
   wordIds?: readonly string[];
   /** Single-player only (accessibility setting): answer time ×1.5 or ×2; speed bonuses scale with it. Never for online. */
   timeScale?: number;
+  /**
+   * Adventure rules (pve.ts, decision B 2026-11-28): only the hero answers; a correct answer hits for base x speed;
+   * the monster attacks after a miss (bosses also every few rounds) and the hero may dodge (dodge()).
+   * Side 0 is the hero, side 1 the monster (its `bot` profile is ignored).
+   */
+  pve?: PveRules;
+  /** With pve: the dodge QTE is switched off (accessibility) - every attack does half damage, no window. */
+  noQte?: boolean;
 }
 
 export interface SideSummary {
@@ -94,6 +103,10 @@ export class BattleSession {
   private roundCfg: BattleConfig;
   private boss: { spec: BossSpec; phase: BossPhase; shield: boolean; seal: boolean; event?: BossInfo["event"] } | null = null;
   private foeHp: number | null = null;
+  /** Adventure rules: the monster's attack waiting for the hero's dodge (one at a time). */
+  private pendingCounter: { round: number; timer: unknown } | null = null;
+  private heroSpeedSum = 0;
+  private heroHits = 0;
   private only: ReadonlySet<string> | undefined;
   private canSpell = false;
   private roundSentAt = 0;
@@ -124,6 +137,16 @@ export class BattleSession {
       this.state = createBattle(this.config);
       this.state.players[1].hp = opts.foe.hp;
       this.foeHp = opts.foe.hp;
+    }
+    if (opts.pve) {
+      // adventure rules: the hero's HP and the number of questions come from the tier; the boss's phases follow
+      // the monster HP of these rules
+      const pv = opts.pve;
+      this.config = { ...this.config, rounds: pv.rounds, maxHp: pv.heroHp, pursuitBonus: 0 };
+      this.state = createBattle(this.config);
+      this.state.players[1].hp = pv.monsterHp;
+      this.foeHp = pv.monsterHp;
+      if (opts.boss) this.boss = { spec: { ...opts.boss, hp: pv.monsterHp, rounds: pv.rounds }, phase: 1, shield: false, seal: false };
     }
     this.only = opts.wordIds?.length ? new Set(opts.wordIds) : undefined;
     // the phase-3 seal only makes sense when spelling questions can be asked (Mandarin has none)
@@ -185,7 +208,8 @@ export class BattleSession {
     const elapsed = effectiveElapsed(this.deps.now(), this.roundSentAt, oneWayLatencyMs, this.roundCfg);
     if (elapsed > this.roundCfg.roundTimeMs) return false;
     this.answers[side] = { choice, elapsedMs: elapsed, received: true };
-    if (this.answers[0].received && this.answers[1].received) this.resolve();
+    // adventure rules: only the hero answers, so the round resolves on their answer
+    if (this.answers[0].received && (this.opts.pve || this.answers[1].received)) this.resolve();
     return true;
   }
 
@@ -255,7 +279,7 @@ export class BattleSession {
         ...(this.boss ? { boss: { phase: this.boss.phase, shield: this.boss.shield, seal: this.boss.seal } } : {}),
       };
       this.deps.send(side, MSG.roundStart, msg);
-      const bot = this.opts.participants[side].bot;
+      const bot = this.opts.pve ? undefined : this.opts.participants[side].bot; // adventure: monsters do not answer
       if (bot) {
         // a boss in its last phase answers faster
         const prof = this.boss?.phase === 3 && side === 1 ? { ...bot, meanMs: bot.meanMs * this.boss.spec.frenzySpeed } : bot;
@@ -291,6 +315,7 @@ export class BattleSession {
     const r = resolveRound({ ...this.state, config: this.roundCfg }, q.correctIndex, answers);
     let state = { ...r.state, config: this.config };
     const results = r.results;
+    if (this.opts.pve) return this.resolvePve(q, round, answers, r.results[0].outcome);
     if (this.boss) state = this.applyBoss(state, results, q);
     else if (this.foeHp !== null && state.finished && state.players[0].hp > 0 && state.players[1].hp > 0) {
       // round limit vs a monster with its own HP: compare the share of HP left
@@ -320,6 +345,88 @@ export class BattleSession {
       const missed = results.some((r) => r.outcome !== "correct");
       this.schedule(() => this.startRound(), Math.max(this.config.interRoundMs - 1000, missed ? REVEAL_MISS_MS : REVEAL_CORRECT_MS));
     }
+  }
+
+  /**
+   * Adventure round (pve.ts): only the hero's answer counts. A correct answer hits for base x speed (through the
+   * boss's shield / seal); then the monster may attack, which lands after the dodge window (dodge()).
+   */
+  private resolvePve(q: Question, round: number, answers: [RoundAnswer, RoundAnswer], outcome: RoundResult["outcome"]): void {
+    const pv = this.opts.pve!;
+    const correct = outcome === "correct";
+    const dmg = correct ? pveDamage(pv, answers[0].elapsedMs, this.roundCfg.roundTimeMs) : 0;
+    if (correct) { this.heroHits++; this.heroSpeedSum += answers[0].elapsedMs / this.roundCfg.roundTimeMs; }
+    const none: RoundResult = { outcome: "timeout", damageDealt: 0, selfDamage: 0, reason: "timeout", combo: 0, pursuitBonus: 0, strike: 0, blocked: 0 };
+    const results: [RoundResult, RoundResult] = [
+      { outcome, damageDealt: dmg, selfDamage: 0, reason: correct ? "correct" : outcome === "idk" ? "idk" : outcome === "timeout" ? "timeout" : "wrong", combo: 0, pursuitBonus: 0, strike: 0, blocked: 0 },
+      none,
+    ];
+    const players = this.state.players.map((p) => ({ ...p })) as BattleState["players"];
+    players[1].hp -= dmg; players[0].dealt += dmg;
+    if (correct) players[0].correct += 1;
+    let state: BattleState = { ...this.state, round: this.state.round + 1, players };
+    if (this.boss) state = this.applyBoss(state, results, q);
+    const monsterDown = state.players[1].hp <= 0;
+    const attack = !monsterDown && monsterAttacks(pv, round, correct);
+    const outOfRounds = round >= pv.rounds;
+    state = { ...state, finished: monsterDown, winner: monsterDown ? 0 : null };
+    this.state = state;
+    this.history.push({ question: q, results, elapsed: [answers[0].elapsedMs, answers[1].elapsedMs] });
+    this.question = null;
+    const counter = attack ? { damage: pv.counter, windowMs: this.opts.noQte ? 0 : pv.dodgeWindowMs } : undefined;
+    ([0, 1] as Side[]).forEach((side) => {
+      const other = (1 - side) as Side;
+      const msg: RoundResultMsg = {
+        round, correctIndex: q.correctIndex, yourChoice: answers[side].choice,
+        you: results[side], opponent: results[other],
+        hp: { you: state.players[side].hp, opponent: state.players[other].hp },
+        ...(this.boss ? { boss: { phase: this.boss.phase, shield: this.boss.shield, seal: this.boss.seal, ...(this.boss.event ? { event: this.boss.event } : {}) } } : {}),
+        ...(counter && side === 0 ? { counter } : {}),
+      };
+      this.deps.send(side, MSG.roundResult, msg);
+    });
+    this.onRound?.(round, results);
+    if (monsterDown) { this.endReason = "hp"; this.finish(); return; }
+    const next = () => {
+      if (outOfRounds) { this.state = { ...this.state, finished: true, winner: 1 }; this.endReason = "rounds"; this.finish(); return; }
+      this.schedule(() => this.startRound(), correct ? REVEAL_CORRECT_MS : REVEAL_MISS_MS);
+    };
+    if (!attack) { next(); return; }
+    if (this.opts.noQte) { this.landCounter(round, "off", next); return; }
+    // the attack winds up during the reveal; the window closes REVEAL_MISS_MS later at the latest (no dodge = hit)
+    const timer = this.schedule(() => this.landCounter(round, "hit", next), pv.dodgeWindowMs + 1200);
+    this.pendingCounter = { round, timer };
+    this.afterCounter = next;
+  }
+
+  private afterCounter: (() => void) | null = null;
+
+  /**
+   * The hero's dodge for the monster's attack of `round` (adventure rules): "dodged" (QTE hit in time) or "hit"
+   * (missed it). Ignored when no attack is waiting. Returns whether it was taken.
+   */
+  dodge(side: Side, round: number, outcome: "dodged" | "hit"): boolean {
+    const pc = this.pendingCounter;
+    if (side !== 0 || !pc || pc.round !== round || this.ended) return false;
+    this.deps.clearTimer(pc.timer); this.timers.delete(pc.timer);
+    this.landCounter(round, outcome, this.afterCounter ?? (() => {}));
+    return true;
+  }
+
+  private landCounter(round: number, outcome: DodgeOutcome, next: () => void): void {
+    if (this.ended) return;
+    this.pendingCounter = null; this.afterCounter = null;
+    const dmg = counterDamage(this.opts.pve!, outcome);
+    const players = this.state.players.map((p) => ({ ...p })) as BattleState["players"];
+    players[0].hp = Math.max(0, players[0].hp - dmg);
+    const heroDown = players[0].hp <= 0;
+    this.state = { ...this.state, players, finished: heroDown, winner: heroDown ? 1 : null };
+    ([0, 1] as Side[]).forEach((side) => {
+      const msg: CounterResultMsg = { round, outcome, damage: dmg, hp: { you: players[side].hp, opponent: players[1 - side].hp } };
+      this.deps.send(side, MSG.counterResult, msg);
+    });
+    if (heroDown) { this.endReason = "hp"; this.finish(); return; }
+    next();
   }
 
   /**
@@ -383,6 +490,11 @@ export class BattleSession {
         } else missed.push({ entryId: e.id, lemma: e.lemma, reading: e.reading, meaning: e.translations[native] ?? "" });
       }
       const stats: BattleStats = { rounds: this.history.length, correct, timeouts, avgCorrectMs: correct ? Math.round(correctMs / correct) : null, fastestMs: fastest?.ms ?? null, fastestLemma: fastest?.lemma ?? null };
+      if (this.opts.pve && side === 0) {
+        const hpLeft = Math.max(0, this.state.players[0].hp);
+        stats.heroHpLeft = hpLeft;
+        stats.stars = pveStars(this.state.winner === 0, hpLeft, this.opts.pve.heroHp, this.heroHits ? this.heroSpeedSum / this.heroHits : null);
+      }
       return { missed, correctIds, answeredRounds: answered, correct: this.state.players[side].correct, stats };
     }) as [SideSummary, SideSummary];
     this.onFinish?.({ state: this.state, reason: this.endReason, sides, promptIds: this.history.map((h) => h.question.promptId) });

@@ -3,7 +3,7 @@ import { goHome } from "../flow";
 import { music } from "../music";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
-import { BLANK, BOSSES, CARDS, MONSTER_KEYS, type Cefr, type LearningLang, type StageSpec, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
+import { BLANK, BOSSES, CARDS, MONSTER_KEYS, type Cefr, type LearningLang, type StageSpec, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type CounterResultMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { queueBackground, queueMonsters } from "../art/lazy";
 import { BANK } from "../bank";
@@ -142,6 +142,11 @@ export class BattleScene extends Phaser.Scene {
 
   constructor() { super("Battle"); }
 
+  /** Adventure rules (pve.ts): stages and chapter bosses - only the hero answers, monsters strike back, dodge QTE. */
+  private get pve(): boolean { return this.mode === "stage" || this.mode === "boss"; }
+  /** The open dodge window: round, when it closes, and the ring drawn around the hero. */
+  private qte: { round: number; until: number; ring: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text; done: boolean } | null = null;
+
   /** Only this battle's field picture and monster (art/lazy.ts); the meadow and the stone golem are the fallbacks. */
   preload(): void {
     const found = this.stageId ? findStage(this.stageId) : null;
@@ -179,6 +184,7 @@ export class BattleScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.driver?.dispose(); this.driver = null; });
     this.input.keyboard?.on("keydown", (e: KeyboardEvent) => {
       const n = Number(e.key);
+      if (e.key === " " && this.qte) { this.tryDodge(); return; }
       if (n >= 1 && n <= 4) this.choose(n - 1);
       else if (e.key === "0" || e.key === "?") this.choose(IDK_CHOICE);
       else { const k = "qwe".indexOf(e.key.toLowerCase()); if (k >= 0) this.playCard(CARDS[k]); }
@@ -197,7 +203,10 @@ export class BattleScene extends Phaser.Scene {
       battleEnd: (m) => this.onBattleEnd(m),
       opponentStatus: (m) => this.say(t(m.connected ? "battle.oppBack" : "battle.oppLeft"), UI.textDim),
       cardUsed: (m) => this.onCardUsed(m),
+      counterResult: (m) => this.onCounterResult(m),
     });
+    // tap anywhere during the dodge window = dodge (touch screens)
+    this.input.on("pointerdown", () => { if (this.qte) this.tryDodge(); });
   }
 
   /** Adventure: the stage's monster and words, or (chapter boss) the chapter's words. */
@@ -354,6 +363,7 @@ export class BattleScene extends Phaser.Scene {
       const x = portrait ? W - 24 - cw / 2 - (CARDS.length - 1 - i) * (cw + 8) : W / 2 + (i - 1) * (cw + 8);
       const b = button(this, x, L.promptY - 24, cw, 32, `${t(`card.${card}` as never)} ${"QWE"[i]}`, () => this.playCard(card), 14);
       b.setEnabled(false);
+      if (this.pve) b.container.setVisible(false); // adventure rules: no cards (speed is the power)
       this.cardButtons.set(card, b);
     });
     L.options.forEach((o, i) => {
@@ -572,6 +582,12 @@ export class BattleScene extends Phaser.Scene {
         speak(q.lemma, state.learning!);
       }
     }
+    if (this.pve) {
+      // adventure: the hero's hit (monster flashes white), then the monster may wind up and strike (dodge window)
+      this.attack(this.youSprite, this.oppSprite, m.you.damageDealt, () => { this.oppHp.set(m.hp.opponent); this.flashWhite(this.oppSprite); }, 0);
+      if (m.counter) this.time.delayedCall(m.you.damageDealt > 0 ? 650 : 250, () => this.windUp(m.round, m.counter!.windowMs));
+      return;
+    }
     // You attack first, then the opponent.
     this.attack(this.youSprite, this.oppSprite, m.you.damageDealt, () => this.oppHp.set(m.hp.opponent), 0);
     this.attack(this.oppSprite, this.youSprite, m.opponent.damageDealt, () => this.youHp.set(m.hp.you), 650);
@@ -579,7 +595,77 @@ export class BattleScene extends Phaser.Scene {
     if (m.opponent.selfDamage) this.time.delayedCall(300, () => { this.oppHp.set(m.hp.opponent); this.floatNumber(this.oppSprite, m.opponent.selfDamage, "#f08a5c"); });
   }
 
+  /** Hit flash: the monster turns white for a moment (and shakes a little unless motion is reduced). */
+  private flashWhite(sp: Phaser.GameObjects.Image): void {
+    if (!sp?.active) return;
+    sp.setTintFill(0xffffff);
+    this.time.delayedCall(90, () => sp.active && sp.clearTint());
+    if (motionOK()) this.tweens.add({ targets: sp, x: sp.x + 5, duration: 45, yoyo: true, repeat: 2 });
+  }
+
+  /**
+   * The monster winds up (leans back), then the dodge window opens: a ring around the hero shrinks over `windowMs`;
+   * Space / a tap while it is open dodges. windowMs 0 = QTE switched off (half damage, nothing to press).
+   */
+  private windUp(round: number, windowMs: number): void {
+    if (!this.scene.isActive() || !this.oppSprite?.active) return;
+    const o = this.oppSprite;
+    this.tweens.add({ targets: o, x: o.x + 14, duration: 220, yoyo: true, ease: "Sine.easeInOut" }); // wind-up
+    if (windowMs <= 0) return;
+    const hero = this.youSprite, cx = hero.x, cy = hero.y - hero.displayHeight * (hero.originY - 0.5);
+    const ring = this.add.graphics().setDepth(80);
+    // hint beside the ring (not above it: it ran into the HP bar on 2026-11-28 screenshots), toward the open field
+    const right = cx < this.scale.width / 2;
+    const label = text(this, cx + (right ? 100 : -100), cy, t("pve.dodge"), 18, { origin: [right ? 0 : 1, 0.5], color: "#fff6dc", bold: true })
+      .setStroke("#2b1d33", 5).setBackgroundColor("#2b1d33cc").setPadding(8, 4, 8, 4).setDepth(81);
+    const start = this.time.now + 220, until = start + windowMs;
+    this.qte = { round, until, ring, label, done: false };
+    const draw = () => {
+      if (!ring.active) return;
+      const f = Math.min(1, Math.max(0, (this.time.now - start) / windowMs));
+      ring.clear().lineStyle(5, 0xffd23f, 1).strokeCircle(cx, cy, 90 - 55 * f).lineStyle(2, 0xffffff, 0.8).strokeCircle(cx, cy, 35);
+    };
+    const tick = this.time.addEvent({ delay: 16, loop: true, callback: draw });
+    draw();
+    this.time.delayedCall(220 + windowMs, () => { tick.remove(); if (this.qte && !this.qte.done) this.endQte("hit"); });
+  }
+
+  /** Space / tap during the attack: dodged if the window is open (before that it is too early and does nothing). */
+  private tryDodge(): void {
+    const q = this.qte;
+    if (!q || q.done) return;
+    if (this.time.now <= q.until) this.endQte("dodged");
+  }
+
+  private endQte(outcome: "dodged" | "hit"): void {
+    const q = this.qte;
+    if (!q || q.done) return;
+    q.done = true;
+    q.ring.destroy(); q.label.destroy();
+    this.qte = null;
+    this.driver?.dodge?.(q.round, outcome);
+  }
+
+  /** The monster's attack lands (or is dodged). */
+  private onCounterResult(m: CounterResultMsg): void {
+    if (this.qte) { this.qte.ring.destroy(); this.qte.label.destroy(); this.qte = null; }
+    if (m.outcome === "dodged") {
+      this.say(t("pve.dodged"), UI.goodText);
+      sound.play("correct");
+      if (this.youSprite?.active && motionOK()) this.tweens.add({ targets: this.youSprite, x: this.youSprite.x - 26, duration: 120, yoyo: true, ease: "Quad.easeOut" });
+      return;
+    }
+    this.attack(this.oppSprite, this.youSprite, m.damage, () => this.youHp.set(m.hp.you), 0);
+    this.buddy?.play("hit");
+    this.say(t(m.outcome === "off" ? "pve.hitHalf" : "pve.hit", { n: m.damage }), UI.badText);
+  }
+
   private outcomeLine(r: RoundResult): { text: string; color: string } {
+    if (this.pve) {
+      if (r.outcome === "correct") return { text: `${t("battle.correct")} ${t("battle.damage", { n: r.damageDealt })}`, color: UI.goodText };
+      const head = r.outcome === "idk" ? t("battle.idkResult") : t(r.outcome === "wrong" ? "battle.wrong" : "battle.timeout");
+      return { text: `${head} ${t("pve.miss")}`, color: r.outcome === "idk" ? UI.textDim : UI.badText };
+    }
     if (r.outcome === "correct") {
       const combo = r.combo > 1 ? `  ${t("battle.combo", { n: r.combo })}` : "";
       const comeback = (r.pursuitBonus ? `  ${t("battle.comeback", { n: r.pursuitBonus })}` : "") + (r.strike > 0 ? `  ${t("battle.strikeHit", { n: r.strike })}` : "");

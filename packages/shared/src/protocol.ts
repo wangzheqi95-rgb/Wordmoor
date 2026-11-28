@@ -45,6 +45,19 @@ export interface RoundResultMsg {
   hp: { you: number; opponent: number };
   /** Boss battles: phase / shield after this round, and what just happened. */
   boss?: BossInfo;
+  /**
+   * Adventure rules (pve.ts): the monster attacks now. Its damage lands after the dodge window (QTE) closes, in a
+   * counterResult message; `hp.you` here is still before the attack.
+   */
+  counter?: { damage: number; windowMs: number };
+}
+
+/** Adventure rules: how the monster's attack went (sent after the dodge window). */
+export interface CounterResultMsg {
+  round: number;
+  outcome: "dodged" | "hit" | "off";
+  damage: number;
+  hp: { you: number; opponent: number };
 }
 
 export interface MissedWord {
@@ -64,6 +77,9 @@ export interface BattleStats {
   avgCorrectMs: number | null;
   fastestMs: number | null;
   fastestLemma: string | null;
+  /** Adventure rules: stars earned (HP left and speed), and the hero's HP at the end. */
+  stars?: number;
+  heroHpLeft?: number;
 }
 
 export interface BattleEndMsg {
@@ -137,6 +153,7 @@ export const MSG = {
   matchStart: "matchStart",
   roundStart: "roundStart",
   roundResult: "roundResult",
+  counterResult: "counterResult",
   battleEnd: "battleEnd",
   opponentStatus: "opponentStatus",
   answer: "answer",

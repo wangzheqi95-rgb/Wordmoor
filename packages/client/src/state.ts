@@ -46,10 +46,12 @@ export interface ClientSettings {
   timeScale: number;
   /** The town is the home screen (lobby); off = the button menu (小黑 2026-11-28: town lobby, menu one tap away). */
   townLobby: boolean;
+  /** Adventure battles: dodge prompt (QTE) when a monster attacks; off = every attack does half damage (accessibility). */
+  qte: boolean;
 }
 
 const prefersReducedMotion = (): boolean => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
-const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5, listening: true, charStyle: "a", reduceMotion: prefersReducedMotion(), timeScale: 1, townLobby: true };
+const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5, listening: true, charStyle: "a", reduceMotion: prefersReducedMotion(), timeScale: 1, townLobby: true, qte: true };
 
 /** Whether decorative motion (shake, blinking, drifting) may play (accessibility setting). */
 export const motionOK = (): boolean => !state.settings.reduceMotion;

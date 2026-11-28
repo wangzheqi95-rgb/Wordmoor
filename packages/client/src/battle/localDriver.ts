@@ -1,10 +1,11 @@
 import {
-  BattleSession, botProfileFor, createRng, MSG, NEW_WORD_WEIGHT, reviewPriorityWeights, type BattleEndMsg, type BossSpec, type Cefr, type LearningLang, type StageSpec,
+  BattleSession, botProfileFor, createRng, MSG, NEW_WORD_WEIGHT, pveRules, reviewPriorityWeights, tierForStage, type BattleEndMsg, type BossSpec, type Cefr, type LearningLang, type StageSpec,
   type NativeLang, type WordEntry, type Card } from "@lingo/shared";
 import { MONSTERS } from "../art/sprites";
 import { t } from "../i18n";
 import type { BattleDriver, BattleHandlers } from "./driver";
 import { reviewList, state } from "../state";
+import { findStage } from "../adventure";
 
 const BAND_RATING: Record<Cefr, number> = { A1: 1000, A2: 1150, B1: 1300, B2: 1450, C1: 1600, C2: 1750 };
 
@@ -49,6 +50,7 @@ export class LocalDriver implements BattleDriver {
           else if (type === MSG.roundStart) h.roundStart(payload as never);
           else if (type === MSG.roundResult) h.roundResult(payload as never);
           else if (type === MSG.cardUsed) h.cardUsed(payload as never);
+          else if (type === MSG.counterResult) h.counterResult?.(payload as never);
         },
       },
       {
@@ -58,6 +60,10 @@ export class LocalDriver implements BattleDriver {
         ...(boss ? { boss } : {}),
         ...(st ? { foe: { hp: st.hp } } : {}),
         ...(this.stage ? { wordIds: this.stage.wordIds } : {}),
+        // adventure stages and chapter bosses use the adventure rules (pve.ts, decision B 2026-11-28): only the hero
+        // answers, speed is damage, the monster strikes back and the hero can dodge; practice battles keep PvP rules
+        ...(boss ? { pve: pveRules("boss") } : st ? { pve: pveRules(tierForStage(findStage(st.id)?.index ?? 0)) } : {}),
+        ...((boss || st) && !state.settings.qte ? { noQte: true } : {}),
         // single-player accessibility: longer answer time (Settings); online battles never get this
         ...(state.settings.timeScale > 1 ? { timeScale: state.settings.timeScale } : {}),
         participants: [
@@ -102,6 +108,10 @@ export class LocalDriver implements BattleDriver {
 
   answer(round: number, choice: number): void {
     this.session?.answer(0, round, choice);
+  }
+
+  dodge(round: number, outcome: "dodged" | "hit"): void {
+    this.session?.dodge(0, round, outcome);
   }
 
   dispose(): void {

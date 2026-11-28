@@ -30,3 +30,4 @@ export * from "./guestbook.js";
 export * from "./age.js";
 export * from "./adventure.js";
 export * from "./friends.js";
+export * from "./pve.js";

@@ -43,15 +43,17 @@ export class ResultScene extends Phaser.Scene {
     if (adventure && end.stats) { queueOfflineBattle(end.stats.correct, end.stats.rounds); void flushOfflineBattles(); }
     if (data.stageId && end.stats) {
       // adventure stars: win / 80%+ right / no timeouts (kept per stage, best result)
-      const stars = stageStars(end.result === "win", end.stats);
+      // adventure rules: stars come from the battle (HP left and speed); older summaries use the stage rule
+      const stars = end.stats.stars ?? stageStars(end.result === "win", end.stats);
       recordStars(lang, data.stageId, stars);
       text(this, W / 2, y, `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`, 30, { origin: 0.5, color: "#f5b453" }); y += 34;
       text(this, W / 2, y, t("adv.starRules"), 13, { origin: 0.5, color: "#a99bb5" }); y += 24;
       if (stars > 0) { this.reportClear(data.stageId, stars, y); y += 26; } // a row for "first clear +coins"
     } else if (data.chapterId && end.result === "win") {
-      recordStars(lang, `${data.chapterId}-boss`, 3);
+      const bossStars = Math.max(1, end.stats?.stars ?? 3);
+      recordStars(lang, `${data.chapterId}-boss`, bossStars);
       text(this, W / 2, y, t("adv.bossCleared"), 18, { origin: 0.5, color: "#f5b453" }); y += 30;
-      this.reportClear(`${data.chapterId}-boss`, 3, y); y += 26;
+      this.reportClear(`${data.chapterId}-boss`, bossStars, y); y += 26;
     } else if (end.practice) {
       text(this, W / 2, y, t("result.practice"), 16, { origin: 0.5, color: "#a99bb5" }); y += 30;
     } else {
