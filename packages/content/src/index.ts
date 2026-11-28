@@ -5,6 +5,7 @@ import ja from "./data/ja.js";
 import zh from "./data/zh.js";
 import { BATCHES } from "./data/batches.js";
 import { EXTRA_EXAMPLES } from "./data/examples.js";
+import { EXTRA_TOPICS } from "./data/topics.js";
 import { EXAMPLES_EN } from "./data/examples-en.js";
 import { EXAMPLES_ES } from "./data/examples-es.js";
 import { EXAMPLES_JA } from "./data/examples-ja.js";
@@ -31,6 +32,8 @@ export function loadSeedBank(): WordEntry[] {
     // (examples-*.ts: the rest of the old seed rows, 2026-11-28, status draft)
     const extra: Record<string, string> = { ...EXAMPLES_EN, ...EXAMPLES_ES, ...EXAMPLES_JA, ...EXAMPLES_ZH, ...EXTRA_EXAMPLES };
     for (const e of cached) if (!e.example && extra[e.id]) e.example = extra[e.id];
+    // older seed rows without a topic tag (data/topics.ts): same-topic wrong options need one
+    for (const e of cached) if (EXTRA_TOPICS[e.id] && !(e.tags ?? []).some((t) => t.startsWith("topic:"))) e.tags = [...(e.tags ?? []), `topic:${EXTRA_TOPICS[e.id]}`];
   }
   return cached;
 }

@@ -240,7 +240,7 @@ export class BattleSession {
       ...(wanted !== "meaning" ? { filter: (e: WordEntry) => supportsKind(e, wanted) } : {}),
     });
     this.used.add(prompt.id);
-    const q = buildQuestion(this.deps.bank, prompt, natives, this.deps.rng, wanted);
+    const q = buildQuestion(this.deps.bank, prompt, natives, this.deps.rng, wanted, this.only);
     this.question = q;
     this.roundCfg = { ...this.config, roundTimeMs: Math.round(KIND_TIME_MS[q.kind] * Math.min(2, Math.max(1, this.opts.timeScale ?? 1))) };
     this.answers = [this.empty(), this.empty()];

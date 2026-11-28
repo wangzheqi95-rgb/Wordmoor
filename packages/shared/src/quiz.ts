@@ -68,29 +68,78 @@ export function hasTranslations(e: WordEntry, natives: readonly NativeLang[]): b
  * then widening. A candidate is rejected when, in ANY of the players' native
  * languages, its meaning overlaps the answer's or another chosen option's.
  */
+/**
+ * Topic families (2026-11-28 distractor pass): the bank's free `topic:` tags have many near-synonyms (feeling /
+ * feelings / psychology ...), so wrong options look for the same tag first, then the same family.
+ */
+const TOPIC_FAMILIES: Record<string, readonly string[]> = {
+  food: ["food", "drink", "restaurant", "cooking"],
+  nature: ["nature", "weather", "environment", "animals", "animal", "geography", "season", "seasons"],
+  places: ["travel", "transport", "city", "place", "places", "direction", "position"],
+  school: ["school", "education", "language", "grammar", "question"],
+  work: ["work", "business", "economy", "money", "shopping", "technology", "tech", "media", "science"],
+  home: ["home", "objects", "family", "clothes", "clothing", "fashion", "color", "colour", "colors", "shapes", "size"],
+  people: ["people", "relationships", "relationship", "social", "society", "culture", "politics", "law", "communication", "greeting"],
+  feelings: ["feelings", "feeling", "psychology", "character", "personality", "opinion"],
+  body: ["body", "health", "sport", "sports"],
+  leisure: ["hobby", "hobbies", "leisure", "fun", "entertainment", "arts", "art", "music", "play", "fantasy"],
+  time: ["time", "number", "numbers", "frequency", "amount", "degree", "speed"],
+};
+const FAMILY_OF = new Map<string, string>(Object.entries(TOPIC_FAMILIES).flatMap(([f, ts]) => ts.map((t) => [t, f] as [string, string])));
+
+/** The entry's topic tags (without the "topic:" prefix). */
+export function topicsOf(e: WordEntry): string[] {
+  return (e.tags ?? []).filter((t) => t.startsWith("topic:")).map((t) => t.slice(6));
+}
+const familiesOf = (e: WordEntry): string[] => topicsOf(e).map((t) => FAMILY_OF.get(t)).filter((f): f is string => !!f);
+const rootsOf = (e: WordEntry): string[] => (e.tags ?? []).filter((t) => t.startsWith("root:"));
+/** Length of the first sense of the gloss (wrong options of a very different length stand out). */
+const glossLen = (e: WordEntry, n: NativeLang): number => [...(e.translations[n] ?? "").split(/[；;,，]/)[0].trim()].length;
+
+/**
+ * Pick wrong options that are hard to rule out at a glance (2026-11-28): same part of speech, same CEFR level (one
+ * step either way at most), same or related topic, a gloss of similar length; never a synonym of the answer (any
+ * overlapping meaning in a player's language) and never a word of the same root. `prefer` (e.g. the adventure
+ * chapter's words) is tried first. Falls back step by step so a question can always be built.
+ */
 export function pickDistractors(
   bank: readonly WordEntry[],
   prompt: WordEntry,
   natives: readonly NativeLang[],
   rng: Rng,
   count = OPTIONS_PER_QUESTION - 1,
+  prefer?: ReadonlySet<string>,
 ): WordEntry[] {
+  const roots = rootsOf(prompt);
   const pool = bank.filter(
-    (e) => e.lang === prompt.lang && e.id !== prompt.id && e.lemma !== prompt.lemma && hasTranslations(e, natives),
+    (e) => e.lang === prompt.lang && e.id !== prompt.id && e.lemma !== prompt.lemma && hasTranslations(e, natives) &&
+      !rootsOf(e).some((r) => roots.includes(r)),
   );
+  const topics = new Set(topicsOf(prompt)), fams = new Set(familiesOf(prompt));
+  const samePos = (e: WordEntry) => e.pos === prompt.pos;
+  const near = (e: WordEntry) => cefrDistance(e.cefr, prompt.cefr) <= 1;
   const tiers: ((e: WordEntry) => boolean)[] = [
-    (e) => e.pos === prompt.pos && cefrDistance(e.cefr, prompt.cefr) <= 1,
-    (e) => e.pos === prompt.pos,
-    (e) => cefrDistance(e.cefr, prompt.cefr) <= 1,
+    (e) => !!prefer?.has(e.id) && samePos(e),
+    (e) => samePos(e) && near(e) && topicsOf(e).some((t) => topics.has(t)),
+    (e) => samePos(e) && near(e) && familiesOf(e).some((f) => fams.has(f)),
+    (e) => samePos(e) && cefrDistance(e.cefr, prompt.cefr) === 0,
+    (e) => samePos(e) && near(e),
+    (e) => !!prefer?.has(e.id),
+    samePos,
+    near,
     () => true,
   ];
+  const n0 = natives[0], len = glossLen(prompt, n0);
+  const similarLength = (e: WordEntry) => { const l = glossLen(e, n0); return Math.max(l, len) <= 2 * Math.max(1, Math.min(l, len)) + 1; };
   const chosen: WordEntry[] = [];
   const clashes = (e: WordEntry) =>
     [prompt, ...chosen].some((o) =>
       natives.some((n) => translationsOverlap(o.translations[n]!, e.translations[n]!)),
     );
   for (const tier of tiers) {
-    for (const cand of shuffle(rng, pool.filter(tier))) {
+    const cands = shuffle(rng, pool.filter(tier));
+    // within a tier, glosses of a similar length first
+    for (const cand of [...cands.filter(similarLength), ...cands.filter((c) => !similarLength(c))]) {
       if (chosen.length >= count) return chosen;
       if (chosen.includes(cand) || clashes(cand)) continue;
       chosen.push(cand);
@@ -244,6 +293,8 @@ export function buildQuestion(
   natives: readonly NativeLang[],
   rng: Rng,
   kind: QuestionKind = "meaning",
+  /** Entry ids to take wrong options from first (an adventure chapter's words: same theme). */
+  prefer?: ReadonlySet<string>,
 ): Question {
   const sentence = kind === "fill" ? blankSentence(prompt) : null;
   if (kind === "fill" && !sentence) kind = "meaning";
@@ -257,7 +308,7 @@ export function buildQuestion(
     }
     kind = "meaning"; // not spellable: ask the meaning instead
   }
-  const distractors = pickDistractors(bank, prompt, natives, rng);
+  const distractors = pickDistractors(bank, prompt, natives, rng, OPTIONS_PER_QUESTION - 1, prefer);
   const ordered = shuffle(rng, [prompt, ...distractors]);
   return {
     kind,
