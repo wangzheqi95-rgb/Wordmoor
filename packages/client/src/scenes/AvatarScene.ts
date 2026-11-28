@@ -11,7 +11,7 @@ import { UI } from "../art/palette";
 import { defaultAvatar, randomAvatar } from "../avatar/defaults";
 import { PLACEHOLDER_PARTS } from "../avatar/placeholderParts";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
-import { nextStep } from "../flow";
+import { nextStep, goHome } from "../flow";
 import { t } from "../i18n";
 import { save, state } from "../state";
 import { button, isPortrait, panel, text } from "../ui";
@@ -135,7 +135,7 @@ export class AvatarScene extends Phaser.Scene {
   done(): void {
     state.avatar = structuredClone(this.cfg);
     save();
-    if (this.fromMenu) this.scene.start("Menu");
+    if (this.fromMenu) goHome(this);
     else nextStep(this);
   }
 }

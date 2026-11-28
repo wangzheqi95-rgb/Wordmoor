@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { goHome } from "../flow";
 import { dueCount } from "@lingo/shared";
 import { BANK } from "../bank";
 import { t } from "../i18n";
@@ -35,6 +36,6 @@ export class ReviewScene extends Phaser.Scene {
     const practice = button(this, W / 2 - (bw + 12), H - 45, bw, 48, t("review.practice"), () => this.scene.start("Battle", { mode: "ai", focusReview: true }), 16);
     practice.setEnabled(items.length > 0);
     button(this, W / 2, H - 45, bw, 48, t("review.spell"), () => this.scene.start("Spell"), 16);
-    button(this, W / 2 + (bw + 12), H - 45, bw, 48, t("common.back"), () => this.scene.start("Menu"), 18);
+    button(this, W / 2 + (bw + 12), H - 45, bw, 48, t("common.back"), () => goHome(this), 18);
   }
 }

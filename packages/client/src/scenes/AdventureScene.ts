@@ -5,6 +5,7 @@
  * The map art is a placeholder (the town backdrop, dimmed) until the C-style chapter map arrives.
  */
 import Phaser from "phaser";
+import { goHome } from "../flow";
 import { BOSSES, bossUnlocked, chapterUnlocked, CHAPTERS, stageUnlocked, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
 import { chapterWords, mergeStars, pushLocalClears, starsFor } from "../adventure";
 import { adventureApi, fetchProfile } from "../net/api";
@@ -137,7 +138,7 @@ export class AdventureScene extends Phaser.Scene {
     // chapter badge (design doc §5.2.2) once the boss is beaten
     const done = (stars[`${this.chapter.id}-boss`] ?? 0) > 0;
     text(this, 16, 28, `${t(this.chapter.titleKey as I18nKey)}${done ? `  🏅 ${t("adv.chapterDone")}` : ""}`, 20, { origin: [0, 0.5], color: "#f5b453", bold: true });
-    button(this, W - 66, 28, 112, 36, t("common.back"), () => this.scene.start("Menu"), 15);
+    button(this, W - 66, 28, 112, 36, t("common.back"), () => goHome(this), 15);
     // chapter switcher
     const idx = CHAPTERS.indexOf(this.chapter);
     const prev = CHAPTERS[idx - 1], next = CHAPTERS[idx + 1];

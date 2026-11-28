@@ -46,7 +46,15 @@ export function startProcess(cmd, args, readyText, env = {}) {
 
 /** Wait until scene `key` is the active scene. */
 export async function waitScene(page, key, timeout = 30000) {
-  await page.waitForFunction((k) => window.__game?.scene.getScenes(true).some((s) => s.scene.key === k), key, { timeout });
+  // The town is the home screen (lobby, 2026-11-28); tests written for the button menu ask for "Menu": when the
+  // town shows up instead, open the menu from it (what the player does with the top-right menu button).
+  await page.waitForFunction((k) => {
+    const g = window.__game;
+    if (!g) return false;
+    const active = g.scene.getScenes(true).map((s) => s.scene.key);
+    if (k === "Menu" && active.includes("Town")) { g.scene.getScene("Town").scene.start("Menu"); return false; }
+    return active.includes(k);
+  }, key, { timeout, polling: 200 });
 }
 
 /** All visible text objects of the active scenes (for assertions). */

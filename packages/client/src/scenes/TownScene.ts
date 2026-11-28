@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { music } from "../music";
 import {
-  CHAT, EMOTES, findPath, PRESET_PHRASES, TOWN_GRID, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, isWalkable,
+  CHAT, dueCount, EMOTES, findPath, PRESET_PHRASES, TOWN_GRID, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, isWalkable,
   type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer,
 } from "@lingo/shared";
 import { buildOcclusion, gridToBools, loadBackdrop, sceneEntry, type CellGrid } from "../art/backdrop";
@@ -12,8 +12,9 @@ import { defaultAvatar } from "../avatar/defaults";
 import { t } from "../i18n";
 import { EMOTE_GLYPHS, TownClient } from "../net/townClient";
 import { sound } from "../sound";
-import { state } from "../state";
+import { reviewList, state } from "../state";
 import { button, drawFrame, fitSprite, isPortrait, text, type Button } from "../ui";
+import { spotNear, TOWN_SPOTS, type TownSpot } from "../town/spots";
 
 /**
  * The town is the C-style backdrop (1376x768 image, 48x26 square cells of ~28.7 px; walkable cells = TOWN_GRID,
@@ -54,6 +55,10 @@ export class TownScene extends Phaser.Scene {
   private friendsBtn: Button | null = null;
   private chatInput: HTMLInputElement | null = null;
   private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
+  /** The spot the player is standing at (prompt shown), and one they tapped from afar (opened on arrival). */
+  private nearSpot: TownSpot | null = null;
+  private pendingSpot: TownSpot | null = null;
+  private prompt: { box: Phaser.GameObjects.Container; label: Phaser.GameObjects.Text } | null = null;
 
   constructor() { super("Town"); }
 
@@ -85,6 +90,9 @@ export class TownScene extends Phaser.Scene {
       const kb = this.input.keyboard;
       this.keys = kb.addKeys("UP,DOWN,LEFT,RIGHT,W,A,S,D") as Record<string, Phaser.Input.Keyboard.Key>;
       kb.on("keydown-ENTER", () => { if (!this.chatInput) this.openChatInput(); });
+      const use = () => { if (this.nearSpot && !this.panel && !this.chatInput) this.openSpot(this.nearSpot); };
+      kb.on("keydown-SPACE", use);
+      kb.on("keydown-E", use);
     }
     this.input.on("pointerup", (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length || this.panel || !this.me) return;
@@ -98,7 +106,72 @@ export class TownScene extends Phaser.Scene {
   private world<T extends Phaser.GameObjects.GameObject>(o: T): T { this.worldObjs.push(o); this.uiCam.ignore(o); return o; }
   private ui<T extends Phaser.GameObjects.GameObject>(o: T): T { this.uiObjs.push(o); this.cameras.main.ignore(o); return o; }
 
+  /** A floating sign over each place you can use (data: town/spots.ts); tap it to walk there and open it. */
+  private drawSpots(): void {
+    for (const sp of TOWN_SPOTS) {
+      const label = text(this, 0, 0, `${sp.icon} ${t(sp.labelKey)}`, 11, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2b1d33", 4);
+      const c = this.add.container(sp.at.x, sp.at.y, [label]).setDepth(5000).setSize(label.width + 10, label.height + 8);
+      c.setInteractive({ useHandCursor: true }).on("pointerup", () => this.onSpotTap(sp));
+      this.tweens.add({ targets: c, y: sp.at.y - 3, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+      this.world(c);
+    }
+  }
+
+  /** Walk to a place by its id and open it on arrival (sign taps; also used by tests). */
+  walkToSpot(id: string): void {
+    const sp = TOWN_SPOTS.find((x) => x.id === id);
+    if (sp) this.onSpotTap(sp);
+  }
+
+  private onSpotTap(sp: TownSpot): void {
+    if (!this.me || this.panel) return;
+    if (spotNear(this.me.p)?.id === sp.id) { this.openSpot(sp); return; }
+    this.pendingSpot = sp;
+    this.path = findPath(this.me.p, sp.stand);
+  }
+
+  /** What each place does (TOWN_SPOTS action). */
+  openSpot(sp: TownSpot): void {
+    sound.play("click");
+    this.pendingSpot = null;
+    switch (sp.action) {
+      case "adventure": this.scene.start("Adventure"); break;
+      case "duel": this.scene.start("Battle", { mode: "online" }); break;
+      case "shop": this.scene.start("Shop"); break;
+      case "house": this.scene.start("House"); break;
+      case "look": this.scene.start("Avatar", { fromMenu: true }); break;
+      case "goals": this.scene.start("Menu", { open: "goals" }); break;
+      case "review": {
+        const due = dueCount(reviewList(state.learning!), Date.now());
+        if (due > 0) this.scene.start("Battle", { mode: "ai", focusReview: true }); else this.scene.start("Review");
+        break;
+      }
+      case "board":
+        this.openList(t(sp.labelKey), [
+          [t("menu.leaderboard"), () => this.scene.start("Leaderboard")],
+          [t("friends.button"), () => this.scene.start("Menu", { open: "friends" })],
+        ], 1);
+        break;
+    }
+  }
+
+  /** "Space: <place>" prompt at the bottom while standing at a spot (also a button for touch screens). */
+  private updatePrompt(): void {
+    const sp = this.me ? spotNear(this.me.p) : null;
+    if (sp?.id === this.nearSpot?.id) return;
+    this.nearSpot = sp;
+    this.prompt?.box.destroy();
+    this.prompt = null;
+    if (!sp) return;
+    const W = this.scale.width, H = this.scale.height;
+    const b = button(this, W / 2, H - 84, Math.min(320, W - 40), 40, t("spot.prompt", { place: `${sp.icon} ${t(sp.labelKey)}` }), () => this.openSpot(sp), 16);
+    this.ui(b.container);
+    b.container.setDepth(60);
+    this.prompt = { box: b.container, label: b.label };
+  }
+
   private drawMap(): void {
+    this.drawSpots();
     if (this.textures.exists("scene_town")) {
       this.world(this.add.image(0, 0, "scene_town").setOrigin(0).setDepth(-1));
       // roofs, tree crowns and cliff tops cover a character standing behind them
@@ -122,8 +195,9 @@ export class TownScene extends Phaser.Scene {
     this.ui(text(this, 12, 20, t("menu.town"), 18, { origin: [0, 0.5], color: UI.accentText, bold: true }));
     if (!isPortrait(this)) this.ui(text(this, W / 2, 20, t("town.hint"), 13, { origin: 0.5, color: UI.textDim }));
     else this.ui(text(this, W / 2, 54, t("town.hint"), 15, { origin: 0.5, color: UI.textDim, wrap: W - 30, align: "center" }));
-    const back = button(this, W - 60, 20, 100, 30, t("common.back"), () => this.scene.start("Menu"), 14);
-    this.ui(back.container);
+    // the town is the lobby; the full menu stays one tap away (top right, 小黑 2026-11-28)
+    const menu = button(this, W - 60, 20, 100, 30, `☰ ${t("town.menu")}`, () => this.scene.start("Menu"), 14);
+    this.ui(menu.container);
     const items: [string, () => void][] = [
       [t("town.say"), () => this.openChatInput()],
       [t("town.emotes"), () => this.openEmotes()],
@@ -160,11 +234,14 @@ export class TownScene extends Phaser.Scene {
       room.onLeave((code) => { if (code !== 1000 && this.scene.isActive()) this.toast(t("town.offline"), 0); });
     } catch (err) {
       console.warn(err);
+      // no server (offline play): the menu is the home screen instead
       this.toast(t("town.offline"), 0);
+      this.time.delayedCall(1500, () => { if (this.scene.isActive()) this.scene.start("Menu"); });
     }
   }
 
   private onInit(m: TownInitMsg): void {
+    if (!this.scene.isActive()) return;
     this.toast("");
     this.friends = m.friends;
     this.requests = m.requests;
@@ -234,6 +311,11 @@ export class TownScene extends Phaser.Scene {
       a.label.setPosition(a.sprite.x, a.sprite.y + 2).setDepth(a.sprite.depth + 1);
       a.shadow?.setPosition(Math.round(a.sprite.x), Math.round(a.sprite.y)).setDepth(a.sprite.depth - 0.5);
       a.bubble?.setPosition(a.sprite.x, a.sprite.y - a.sprite.displayHeight - 2);
+    }
+    if (this.me) {
+      this.updatePrompt();
+      // tapped a place from afar: open it once we get there
+      if (this.pendingSpot && this.path.length === 0 && spotNear(this.me.p)?.id === this.pendingSpot.id && !this.panel) this.openSpot(this.pendingSpot);
     }
     if (!this.me || this.panel || this.chatInput || time < this.stepAt) return;
     let dx = 0, dy = 0;
@@ -438,6 +520,8 @@ export class TownScene extends Phaser.Scene {
   }
 
   private toast(s: string, ms = 3500): void {
+    // network callbacks can arrive after the player has left the town (scene shut down, texts destroyed)
+    if (!this.scene.isActive() || !this.toastText?.active) return;
     this.toastText.setText(s);
     if (ms > 0) this.time.delayedCall(ms, () => { if (this.toastText.text === s) this.toastText.setText(""); });
   }

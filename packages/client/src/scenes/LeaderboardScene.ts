@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { goHome } from "../flow";
 import { learningLangKey } from "@lingo/shared";
 import { t } from "../i18n";
 import { fetchLeaderboard, type LeaderboardResponse } from "../net/api";
@@ -37,6 +38,6 @@ export class LeaderboardScene extends Phaser.Scene {
         text(this, W - 50, y, String(r.rating), 17, { origin: [1, 0], color });
       });
     }
-    button(this, W / 2, H - 40, 200, 44, t("common.back"), () => this.scene.start("Menu"), 18);
+    button(this, W / 2, H - 40, 200, 44, t("common.back"), () => goHome(this), 18);
   }
 }

@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { goHome, homeLabelKey } from "../flow";
 import { music } from "../music";
 import { stageStars, recordCorrect, recordMiss, type BattleEndMsg, type PlayerCard } from "@lingo/shared";
 import { t } from "../i18n";
@@ -92,9 +93,9 @@ export class ResultScene extends Phaser.Scene {
     if (mode === "friendly") button(this, W / 2 - 130, by, 230, 50, t("menu.town"), () => this.scene.start("Town"), 20);
     else button(this, W / 2 - 130, by, 230, 50, t("result.again"), () => this.scene.start("Battle", { mode, stageId: data.stageId ?? undefined, chapterId: data.chapterId ?? undefined }), 20);
     const again = () => mode === "friendly" ? this.scene.start("Town") : this.scene.start("Battle", { mode, stageId: data.stageId ?? undefined, chapterId: data.chapterId ?? undefined });
-    const onward = () => adventure ? this.scene.start("Adventure", { chapterId: data.chapterId ?? (data.stageId ? findStage(data.stageId)?.chapter.id : undefined) }) : this.scene.start("Menu");
+    const onward = () => adventure ? this.scene.start("Adventure", { chapterId: data.chapterId ?? (data.stageId ? findStage(data.stageId)?.chapter.id : undefined) }) : goHome(this);
     if (adventure) button(this, W / 2 + 130, by, 230, 50, t("adv.map"), onward, 20);
-    else button(this, W / 2 + 130, by, 230, 50, t("result.menu"), onward, 20);
+    else button(this, W / 2 + 130, by, 230, 50, t(homeLabelKey()), onward, 20);
     // keyboard: Enter = map / menu, R = play again (the whole battle loop works without a mouse)
     this.input.keyboard?.on("keydown", (e: KeyboardEvent) => {
       if (e.key === "Enter" || e.key === " ") onward();

@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { goHome } from "../flow";
 import { levelForXp, type FurnitureItem, type I18nKey, type ProfileResponse } from "@lingo/shared";
 import { t } from "../i18n";
 import { ensureAccount, fetchProfile, fetchShop, shopApi, type ShopResponse } from "../net/api";
@@ -38,7 +39,7 @@ export class ShopScene extends Phaser.Scene {
     text(this, W / 2, 30, t("shop.title"), 30, { origin: 0.5, color: "#f5b453", bold: true });
     if (!this.shop || !this.profile) {
       text(this, W / 2, H / 2, t("shop.offline"), 20, { origin: 0.5, wrap: W - 80, align: "center" });
-      button(this, W / 2, H - 36, 200, 44, t("common.back"), () => this.scene.start("Menu"), 18);
+      button(this, W / 2, H - 36, 200, 44, t("common.back"), () => goHome(this), 18);
       return;
     }
     const p = this.profile;
@@ -90,7 +91,7 @@ export class ShopScene extends Phaser.Scene {
 
   private backButton(): void {
     const W = this.scale.width, H = this.scale.height;
-    button(this, W / 2, H - 30, 200, 40, t("common.back"), () => this.scene.start("Menu"), 18);
+    button(this, W / 2, H - 30, 200, 40, t("common.back"), () => goHome(this), 18);
   }
 
   private async buy(it: FurnitureItem): Promise<void> {

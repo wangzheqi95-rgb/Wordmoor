@@ -31,8 +31,10 @@ async function find(page, label, exact = true) {
       if (!hits.length) continue;
       const o = hits[hits.length - 1];
       const b = o.getBounds();
-      const cam = s.cameras.cameras.length > 1 && s.uiCam ? s.uiCam : s.cameras.main;
-      const x = (b.centerX - cam.scrollX) * cam.zoom + cam.x, y = (b.centerY - cam.scrollY) * cam.zoom + cam.y;
+      // the town draws its map (and the place signs) with the zoomed main camera, its buttons with a UI camera
+      const inWorld = (s.worldObjs ?? []).some((w) => w === o || w === o.parentContainer);
+      const cam = s.uiCam && !inWorld ? s.uiCam : s.cameras.main, v = cam.worldView;
+      const x = (b.centerX - v.x) * cam.zoom + cam.x, y = (b.centerY - v.y) * cam.zoom + cam.y;
       return { x: rect.left + x * sx, y: rect.top + y * sy };
     }
     return null;
@@ -96,26 +98,31 @@ async function journey(tag, viewport) {
     await page.mouse.click(pos.x, pos.y);
     await page.waitForTimeout(900);
   }
-  await waitScene(page, "Menu", 20000);
+  // the town is the home screen (lobby): no button menu after the first-run steps
+  await waitScene(page, "Town", 20000);
+  await page.waitForFunction(() => !!window.__game.scene.getScene("Town").me, null, { timeout: 20000 });
   const band = await page.evaluate(() => JSON.parse(localStorage.getItem("wordmoor.state.v1")).bands.en);
   assert(!!band, `${tag}: placement gave a level (${band})`);
-  await page.waitForFunction(() => window.__game.scene.getScene("Menu").children.list.some((o) => o.type === "Text" && /金幣/.test(o.text)), null, { timeout: 15000 });
-  await shot("3-menu");
-  assert(true, `${tag}: the menu shows the new guest account (coins, level) right away`);
+  await page.waitForTimeout(800);
+  await shot("3-town-lobby");
+  assert(true, `${tag}: after the first-run steps the player lands in the town`);
 
-  // town (online: guest account created on the way)
+  // the full menu is one tap away (top right) and shows the new guest account right away
+  await tap(page, "☰ 選單");
+  await page.waitForFunction(() => window.__game.scene.isActive("Menu") && window.__game.scene.getScene("Menu").children.list.some((o) => o.type === "Text" && /金幣/.test(o.text)), null, { timeout: 15000 });
+  await shot("4-menu");
+  assert(true, `${tag}: the menu shortcut opens the menu with the guest account (coins, level)`);
   await tap(page, "小鎮");
   await waitScene(page, "Town", 20000);
   await page.waitForFunction(() => !!window.__game.scene.getScene("Town").me, null, { timeout: 20000 });
-  await page.waitForTimeout(800);
-  await shot("4-town");
-  assert(true, `${tag}: entered the town as a guest`);
-  await tap(page, "返回");
-  await waitScene(page, "Menu");
 
-  // adventure chapter 1, stage 1: stage card -> 3 new-word cards -> battle
-  await tap(page, "冒險");
-  await waitScene(page, "Adventure");
+  // adventure: tap the gate's sign in the town -> the character walks there and the gate opens
+  const sign = await find(page, "🗺 冒險出口");
+  const onScreen = sign && await page.evaluate(({ x, y }) => { const r = window.__game.canvas.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top + 40 && y < r.bottom - 60; }, sign);
+  if (onScreen) await page.mouse.click(sign.x, sign.y);
+  else await page.evaluate(() => window.__game.scene.getScene("Town").walkToSpot("gate")); // sign off screen: same as tapping it
+  await waitScene(page, "Adventure", 40000);
+  assert(true, `${tag}: walked to the adventure gate in the town and it opened`);
   await page.waitForTimeout(600);
   await tap(page, "1-1");
   await tap(page, "開始");
@@ -148,12 +155,10 @@ async function journey(tag, viewport) {
   const u = await server.context.repo.getUser(acct.userId);
   assert((u.adventure?.en?.["1-1"] ?? 0) >= 1 && u.coins >= 50, `${tag}: the server kept the clear and paid the first-clear coins (${u.coins})`);
 
-  // back to the map, the menu and the town
+  // back to the map, then home (the town)
   await tap(page, "地圖");
   await waitScene(page, "Adventure");
   await tap(page, "返回");
-  await waitScene(page, "Menu");
-  await tap(page, "小鎮");
   await waitScene(page, "Town", 20000);
   await page.waitForFunction(() => !!window.__game.scene.getScene("Town").me, null, { timeout: 20000 });
   await shot("7-town-again");

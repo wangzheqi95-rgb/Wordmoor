@@ -15,6 +15,10 @@ export class MenuScene extends Phaser.Scene {
 
   constructor() { super("Menu"); }
 
+  /** Opened from a town spot: show that panel straight away ("goals" | "friends"). */
+  private openOnLoad: string | null = null;
+  init(data: { open?: string }): void { this.openOnLoad = data?.open ?? null; }
+
   create(): void {
     music.play("menu");
     const W = this.scale.width, H = this.scale.height;
@@ -82,6 +86,7 @@ export class MenuScene extends Phaser.Scene {
     // coins and the friends' board work from the start; under-13s stay offline (ensureAccount refuses), offline is fine
     const online = state.account || child ? Promise.resolve() : ensureAccount(state.native).then(() => undefined, () => undefined);
     void online.then(() => flushOfflineBattles()); // offline adventure battles queued for the friends' weekly board
+    if (this.openOnLoad === "friends") void this.openFriends();
     void online.then(() => fetchProfile()).then((p: ProfileResponse | null) => {
       if (!p || !this.scene.isActive()) return;
       // The server's band is authoritative (e.g. a placement retake within 7 days is not accepted).
@@ -93,6 +98,7 @@ export class MenuScene extends Phaser.Scene {
         return;
       }
       if (p.goals) { this.goals = p.goals; this.refreshGoalsButton(); }
+      if (this.openOnLoad === "goals") this.openGoals();
       const rating = p.ratings[lang] ?? 1000;
       status.setText(`${p.name} · ${t("menu.level", { level: p.level })} · ${t("menu.rating", { rating })} · ${t("menu.coins", { coins: p.coins })}`).setColor("#f5b453");
     });

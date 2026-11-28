@@ -9,5 +9,19 @@ export function nextStep(scene: Phaser.Scene): void {
   if (!state.learning) scene.scene.start("Language");
   else if (!state.avatar) scene.scene.start("Avatar");
   else if (!state.bands[state.learning]) scene.scene.start("Placement");
-  else scene.scene.start("Menu");
+  else goHome(scene);
 }
+
+/**
+ * The home screen: the town (lobby, 2026-11-28) when it is on and the player can be online, else the button menu.
+ * Under-13s play offline, so they always get the menu; the town itself falls back to the menu when offline.
+ */
+export function goHome(scene: Phaser.Scene): void {
+  scene.scene.start(state.settings.townLobby && state.ageGroup !== "child" ? "Town" : "Menu");
+}
+
+/** Label for a "go home" button: back to town (lobby) or the main menu. */
+export function homeLabelKey(): "result.town" | "result.menu" {
+  return state.settings.townLobby && state.ageGroup !== "child" ? "result.town" : "result.menu";
+}
+

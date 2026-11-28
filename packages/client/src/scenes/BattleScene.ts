@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { goHome } from "../flow";
 import { music } from "../music";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
@@ -372,7 +373,7 @@ export class BattleScene extends Phaser.Scene {
       : s.kind === "searching" ? `${t("battle.searching")}  ${t("battle.waited", { s: Math.floor(s.waitedMs / 1000) })}`
       : s.message;
     const tx = text(this, W / 2, H / 2 - 30, msg, 20, { origin: 0.5, wrap: 400, align: "center" });
-    const b = button(this, W / 2, H / 2 + 45, 200, 44, s.kind === "error" ? t("common.back") : t("battle.cancel"), () => this.scene.start("Menu"), 18);
+    const b = button(this, W / 2, H / 2 + 45, 200, 44, s.kind === "error" ? t("common.back") : t("battle.cancel"), () => goHome(this), 18);
     this.overlay = this.add.container(0, 0, [g, tx, b.container]).setDepth(100);
   }
 
