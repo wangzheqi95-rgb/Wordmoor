@@ -61,20 +61,74 @@ function defaults(): LocalState {
   return { native: detectNativeLang(navigator.language), learning: null, bands: {}, review: {}, account: null, settings: { ...DEFAULT_SETTINGS }, avatar: null };
 }
 
+/**
+ * Save format version (2026-11-28). v1 had no version field; v2 adds it (same fields). Bump it and add a step to
+ * migrate() when a field changes shape.
+ */
+export const SAVE_VERSION = 2;
+const BACKUP = `${KEY}.bak`;
+const BROKEN = `${KEY}.broken`;
+/** Set when the main save could not be read and the backup (or a fresh start) was used; the menu says so once. */
+export let saveRecovered: "backup" | "reset" | null = null;
+export const clearSaveNotice = (): void => { saveRecovered = null; };
+
+function migrate(raw: Record<string, unknown>): Record<string, unknown> {
+  const v = typeof raw.v === "number" ? raw.v : 1;
+  // v1 -> v2: nothing to convert, only the version field is new
+  if (v < 2) raw.v = 2;
+  return raw;
+}
+
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+
+/** Parse and repair a stored state; null when it is not usable at all. Bad parts are dropped, the rest is kept. */
+function parse(raw: string | null): LocalState | null {
+  if (!raw) return null;
+  let obj: unknown;
+  try { obj = JSON.parse(raw); } catch { return null; }
+  if (!isObj(obj)) return null;
+  const s = { ...defaults(), ...migrate(obj) } as LocalState;
+  s.settings = { ...DEFAULT_SETTINGS, ...(isObj(s.settings) ? s.settings : {}) };
+  if (![1, 1.5, 2].includes(s.settings.timeScale)) s.settings.timeScale = 1;
+  if (!isNativeLang(s.native)) s.native = defaults().native;
+  if (s.learning !== null && !isLearningLang(s.learning)) s.learning = null;
+  if (!isObj(s.bands)) s.bands = {};
+  for (const [k, v] of Object.entries(s.bands)) if (!isLearningLang(k) || !isCefr(v)) delete s.bands[k as LearningLang];
+  if (!validAvatar(s.avatar)) s.avatar = null;
+  if (s.ageGroup !== undefined && !isAgeGroup(s.ageGroup)) delete s.ageGroup;
+  // review lists: keep only well-formed items
+  if (!isObj(s.review)) s.review = {};
+  for (const [k, list] of Object.entries(s.review)) {
+    if (!isLearningLang(k) || !Array.isArray(list)) { delete s.review[k as LearningLang]; continue; }
+    s.review[k as LearningLang] = list.filter((r: ReviewItem) => isObj(r) && typeof r.entryId === "string" && Number.isFinite(r.box) && Number.isFinite(r.dueAt));
+  }
+  // adventure stars: 1-3 per stage / boss id
+  if (s.adventure !== undefined) {
+    if (!isObj(s.adventure)) delete s.adventure;
+    else for (const [k, m] of Object.entries(s.adventure)) {
+      if (!isLearningLang(k) || !isObj(m)) { delete s.adventure[k as LearningLang]; continue; }
+      for (const [id, n] of Object.entries(m)) if (!(Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 3)) delete (m as Record<string, unknown>)[id];
+    }
+  }
+  if (s.pendingWeekly !== undefined) {
+    s.pendingWeekly = Array.isArray(s.pendingWeekly) ? s.pendingWeekly.filter((e) => isObj(e) && Number.isFinite(e.at) && Number.isFinite(e.correct) && Number.isFinite(e.rounds)) : undefined;
+    if (!s.pendingWeekly) delete s.pendingWeekly;
+  }
+  if (s.account !== null && !(isObj(s.account) && typeof s.account.userId === "string" && typeof s.account.token === "string")) s.account = null;
+  return s;
+}
+
+/** Main save, else the backup copy (kept by save()), else a fresh start; an unreadable save is set aside, not lost. */
 function load(): LocalState {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return defaults();
-    const s = { ...defaults(), ...JSON.parse(raw) } as LocalState;
-    s.settings = { ...DEFAULT_SETTINGS, ...(s.settings ?? {}) };
-    if (![1, 1.5, 2].includes(s.settings.timeScale)) s.settings.timeScale = 1;
-    if (!isNativeLang(s.native)) s.native = defaults().native;
-    if (s.learning !== null && !isLearningLang(s.learning)) s.learning = null;
-    for (const [k, v] of Object.entries(s.bands)) if (!isCefr(v)) delete s.bands[k as LearningLang];
-    if (!validAvatar(s.avatar)) s.avatar = null;
-    if (s.ageGroup !== undefined && !isAgeGroup(s.ageGroup)) delete s.ageGroup;
-    if (s.pendingWeekly !== undefined && !Array.isArray(s.pendingWeekly)) delete s.pendingWeekly;
-    return s;
+    const main = parse(raw);
+    if (main) return main;
+    if (!raw) return parse(localStorage.getItem(BACKUP)) ?? defaults();
+    try { localStorage.setItem(BROKEN, raw); } catch { /* full: nothing more to do */ }
+    const backup = parse(localStorage.getItem(BACKUP));
+    saveRecovered = backup ? "backup" : "reset";
+    return backup ?? defaults();
   } catch {
     return defaults();
   }
@@ -93,7 +147,10 @@ export const state: LocalState = load();
 
 export function save(): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    // the previous good save becomes the backup, then the new one is written (a torn write leaves one usable copy)
+    const prev = localStorage.getItem(KEY);
+    if (prev && parse(prev)) localStorage.setItem(BACKUP, prev);
+    localStorage.setItem(KEY, JSON.stringify({ ...state, v: SAVE_VERSION }));
   } catch {
     /* storage unavailable (private mode) - keep in memory */
   }

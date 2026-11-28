@@ -6,8 +6,8 @@
  */
 import Phaser from "phaser";
 import { BOSSES, bossUnlocked, chapterUnlocked, CHAPTERS, stageUnlocked, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
-import { chapterWords, mergeStars, starsFor } from "../adventure";
-import { fetchProfile } from "../net/api";
+import { chapterWords, mergeStars, pushLocalClears, starsFor } from "../adventure";
+import { adventureApi, fetchProfile } from "../net/api";
 import { queueBackground, queueMonsters } from "../art/lazy";
 import { loadBackdrop, sceneEntry } from "../art/backdrop";
 import { UI } from "../art/palette";
@@ -70,7 +70,12 @@ export class AdventureScene extends Phaser.Scene {
     const lang = state.learning!;
     const stars = starsFor(lang);
     // stars earned on another device come from the server
-    void fetchProfile().then((p) => { if (p && this.scene.isActive() && mergeStars(lang, p.adventure?.[lang])) this.scene.restart(); });
+    void fetchProfile().then(async (p) => {
+      if (!p) return;
+      // offline clears the server missed go up first (in order), then stars from other devices come down
+      await pushLocalClears(lang, p.adventure?.[lang], (id, n) => adventureApi.clear(id, lang, n));
+      if (this.scene.isActive() && mergeStars(lang, p.adventure?.[lang])) this.scene.restart();
+    });
     const n = this.chapter.stages.length + 1;
     let pts: { x: number; y: number }[];
     let layer: Phaser.GameObjects.Container | null = null;

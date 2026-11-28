@@ -179,6 +179,20 @@ export function recordClear(stars: Record<string, number>, id: string, got: numb
   return first ? reward : 0;
 }
 
+/**
+ * Whether a clear may be recorded given the stars already kept (server check, 2026-11-28): stages are played offline,
+ * so the server cannot see the battle, but it does insist on the unlock order (chapter open, previous stage cleared,
+ * boss after the last stage). Together with the one-time reward this caps what a modified client can claim.
+ */
+export function clearAllowed(id: string, stars: Readonly<Record<string, number>>): boolean {
+  for (const ch of CHAPTERS) {
+    const i = ch.stages.findIndex((s) => s.id === id);
+    if (i >= 0) return chapterUnlocked(ch, stars) && stageUnlocked(ch, i, stars);
+    if (id === `${ch.id}-boss`) return chapterUnlocked(ch, stars) && bossUnlocked(ch, stars);
+  }
+  return false;
+}
+
 /** The furniture a first clear gives (chapter boss only), or null. */
 export function clearRewardItem(id: string): string | null {
   const ch = CHAPTERS.find((c) => id === `${c.id}-boss`);

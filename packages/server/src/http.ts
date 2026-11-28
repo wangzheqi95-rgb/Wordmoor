@@ -3,7 +3,7 @@ import cors from "cors";
 import { randomUUID } from "node:crypto";
 import {
   isCefr, isLearningLang, ECONOMY, levelForXp, seasonAt, daysLeftInSeason, claimGoal, rollGoals, utcDayKey, DAILY_GOALS,
-  HOUSE_VISITS, isAgeGroup, adventureRewardFor, recordClear, clearRewardItem, MAX_OWNED_ITEMS, type ProfileResponse, type GuestResponse,
+  HOUSE_VISITS, isAgeGroup, adventureRewardFor, clearAllowed, recordClear, clearRewardItem, MAX_OWNED_ITEMS, type ProfileResponse, type GuestResponse,
 } from "@lingo/shared";
 import { countGoal } from "./goals.js";
 import { createGuest, rollDaily, userFromToken } from "./auth.js";
@@ -92,6 +92,8 @@ export function createHttpApp(c: AppContext): express.Express {
       const fresh = (await c.repo.getUser(u.id))!;
       fresh.adventure ??= {};
       const mine = (fresh.adventure[lang] ??= {});
+      // unlock order is checked here (the battle itself is offline and cannot be seen by the server)
+      if (!(mine[id] > 0) && !clearAllowed(id, mine)) return { error: "locked" as const, stars: mine };
       const earned = recordClear(mine, id, stars);
       fresh.coins += earned;
       // first clear of a chapter boss: the chapter's furniture too (skipped if the inventory is full)
@@ -104,7 +106,7 @@ export function createHttpApp(c: AppContext): express.Express {
       await c.repo.saveUser(fresh);
       return { earned, coins: fresh.coins, stars: mine, ...(gotItem ? { item: gotItem } : {}) };
     });
-    res.json(out);
+    res.status("error" in out ? 409 : 200).json(out);
   });
 
   app.post("/api/goals/claim", async (req: Request, res: Response) => {

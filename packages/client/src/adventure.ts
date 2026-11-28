@@ -39,3 +39,21 @@ export function mergeStars(lang: LearningLang, server: Record<string, number> | 
   }
   return changed;
 }
+
+/**
+ * Clears made on this device that the server has not got yet (played while offline): send them in unlock order
+ * (the server refuses out-of-order clears), so first-clear coins and the chapter furniture still arrive.
+ */
+export async function pushLocalClears(lang: LearningLang, server: Record<string, number> | undefined, send: (id: string, stars: number) => Promise<{ error?: string }>): Promise<number> {
+  const local = starsFor(lang), have = server ?? {};
+  let sent = 0;
+  for (const ch of CHAPTERS) {
+    for (const id of [...ch.stages.map((s) => s.id), `${ch.id}-boss`]) {
+      if ((local[id] ?? 0) <= (have[id] ?? 0)) continue;
+      const r = await send(id, local[id]);
+      if (r.error) return sent; // offline again, or out of order: try next time
+      sent++;
+    }
+  }
+  return sent;
+}

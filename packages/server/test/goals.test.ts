@@ -81,6 +81,13 @@ describe("adventure clears (design doc §10.2 first-clear rewards)", () => {
     expect(again.body.earned).toBe(0);
     expect(again.body.stars!["1-1"]).toBe(3);
     expect((await clear("1-1", 2)).body.stars!["1-1"]).toBe(3);
+    // unlock order is enforced: 1-3 before 1-2, or the boss before 1-6, is refused
+    const early = await clear("1-3", 3);
+    expect(early.status).toBe(409);
+    expect(early.body.error).toBe("locked");
+    expect((await clear("ch1-boss", 3)).body.error).toBe("locked");
+    expect((await clear("ch2-boss", 3)).body.error).toBe("locked");
+    for (const id of ["1-2", "1-3", "1-4", "1-5", "1-6"]) expect((await clear(id, 2)).body.earned).toBe(50);
     expect((await clear("ch1-boss", 3)).body.earned).toBe(200);
     // the chapter's furniture comes with the first boss clear only; it is never sold in the shop and sells for 0
     const owned = (await server.context.repo.getUser(g.userId))!.house.items.filter((i) => i.itemId === "harvest_basket");
@@ -91,6 +98,6 @@ describe("adventure clears (design doc §10.2 first-clear rewards)", () => {
     expect(sellBackPrice(itemById("harvest_basket")!)).toBe(0);
     const me = (await (await fetch(`${base}/api/me`, { headers: { authorization: `Bearer ${g.token}` } })).json()) as ProfileResponse;
     expect(me.adventure?.en?.["ch1-boss"]).toBe(3);
-    expect(me.coins).toBe(250);
+    expect(me.coins).toBe(50 * 6 + 200);
   });
 });

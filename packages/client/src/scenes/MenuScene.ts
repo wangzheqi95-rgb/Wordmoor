@@ -5,7 +5,7 @@ import { UI } from "../art/palette";
 import { t } from "../i18n";
 import { ensureAccount, fetchProfile, flushOfflineBattles, friendsApi, goalsApi, isChildOffline } from "../net/api";
 import { sound } from "../sound";
-import { reviewList, save, state } from "../state";
+import { clearSaveNotice, reviewList, save, saveRecovered, state } from "../state";
 import { button, panel, text, type Button } from "../ui";
 
 export class MenuScene extends Phaser.Scene {
@@ -62,6 +62,11 @@ export class MenuScene extends Phaser.Scene {
       if (child && needsServer.has(label)) b.setEnabled(false);
     });
     if (child) text(this, W / 2, H > W ? H - 112 : H - 82, t("menu.childOffline"), 15, { origin: 0.5, color: "#f29bb8" });
+    // the saved progress on this device could not be read: say what happened once (the unreadable copy is kept)
+    if (saveRecovered) {
+      text(this, W / 2, top - 34, t(saveRecovered === "backup" ? "save.recoveredBackup" : "save.recoveredReset"), 14, { origin: 0.5, color: "#f29bb8", wrap: W - 40, align: "center" });
+      clearSaveNotice();
+    }
     const cols = portrait ? 2 : 3;
     const sw = portrait ? (W - 76) / 2 : 270;
     const sTop = portrait ? top + 170 : top + 90;
