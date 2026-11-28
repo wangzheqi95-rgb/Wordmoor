@@ -63,9 +63,14 @@ try {
   assert(ta.some((t) => /^\+\d+ 金幣/.test(t)), "zh-Hant player sees coin reward");
   assert(tb.some((t) => /^\+\d+ monedas/.test(t)), "es player sees coin reward");
   assert(ta.some((t) => t.startsWith("積分 1000 →")), "rating change shown");
-  await new Promise((r) => setTimeout(r, 600));
+  // the server writes its data file shortly after the match ends: wait for it (a fixed 600 ms was flaky)
+  let db = null;
+  for (let i = 0; i < 40; i++) {
+    if (existsSync(dataFile)) { try { db = JSON.parse(readFileSync(dataFile, "utf8")); } catch { db = null; } }
+    if (db && Object.keys(db.users).length === 2 && db.matches.length === 1) break;
+    await new Promise((r) => setTimeout(r, 150));
+  }
   assert(existsSync(dataFile), "server persisted data file");
-  const db = JSON.parse(readFileSync(dataFile, "utf8"));
   assert(Object.keys(db.users).length === 2 && db.matches.length === 1, "2 users and 1 match persisted");
   const coins = Object.values(db.users).map((u) => u.coins).sort((x, y) => x - y);
   console.log(`  info - coins after match: ${coins.join(", ")}; ratings: ${Object.values(db.users).map((u) => u.ratings.en).join(", ")}`);

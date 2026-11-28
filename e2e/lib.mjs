@@ -25,7 +25,9 @@ export function findChromium() {
 }
 
 export async function launch() {
-  return chromium.launch({ executablePath: findChromium(), headless: true, args: ["--no-sandbox"] });
+  // no speech API: headless Chromium has no voices and speechSynthesis.speak() stalled the page for ~10 s after
+  // each answer (review test flaked, 2026-11-29); the game already handles a browser without speech
+  return chromium.launch({ executablePath: findChromium(), headless: true, args: ["--no-sandbox", "--disable-speech-api"] });
 }
 
 /** Start a command and resolve once `readyText` appears in its output. */
