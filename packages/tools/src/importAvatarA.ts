@@ -12,6 +12,7 @@ import { readPng, writePng } from "./png.js";
 import { createImage, crop, type Image } from "./sprite.js";
 import { anchoredDownsample, removeGreyBackground } from "./importAvatar.js";
 import { findFigures } from "./importAvatarC.js";
+import { fixFaces } from "./avatarAFaces.js";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 export const A_FRAME = 44;
@@ -68,7 +69,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const { frames, found } = cutFigures(sheet, scale);
   if (found !== A_POSES.length) throw new Error(`found ${found} figures, expected ${A_POSES.length}`);
   mkdirSync(`${ROOT}packages/client/public/assets/avatarA`, { recursive: true });
-  writePng(`${ROOT}packages/client/public/assets/avatarA/full.png`, strip(frames));
+  // hand-fixed eyes (avatarAFaces.ts): the downsample loses 1-pixel eyes on the front poses
+  writePng(`${ROOT}packages/client/public/assets/avatarA/full.png`, fixFaces(strip(frames)));
   const mp = `${ROOT}packages/client/public/assets/manifest.json`;
   const manifest = JSON.parse(readFileSync(mp, "utf8")) as Record<string, unknown>;
   manifest.avatarA = { frame: A_FRAME, poses: A_POSES, file: "avatarA/full.png", scale };

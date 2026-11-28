@@ -61,7 +61,8 @@ export class AvatarScene extends Phaser.Scene {
     }
     addShadow(this, px, py, 16, S);
     // style A is one finished character for now (outfits open once its layered parts are confirmed)
-    this.sprite = new AvatarSprite(this, new AvatarRenderer(this, useA ? "a" : 1), this.cfg, px, py, useA ? 4 : S, "soft");
+    // style A at 3x: the same pixel density as the room behind it (~2.8 screen px per art pixel)
+    this.sprite = new AvatarSprite(this, new AvatarRenderer(this, useA ? "a" : 1), this.cfg, px, py, useA ? 3 : S, "soft");
     if (AvatarRenderer.styleA(this)) {
       const sy = portrait ? 74 : 72;
       button(this, px, sy, 210, 32, t("avatar.style", { style: t(useA ? "avatar.styleA" : "avatar.styleClassic") }), () => {

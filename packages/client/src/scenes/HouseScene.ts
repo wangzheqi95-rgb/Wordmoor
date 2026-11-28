@@ -105,7 +105,8 @@ export class HouseScene extends Phaser.Scene {
       cz = Math.min(areaW / (cx1 - cx0), areaH / (cy1 - cy0));
       gw = (cx1 - cx0) * cz; gh = (cy1 - cy0) * cz;
       ox = portrait ? (W - gw) / 2 : 24 + (areaW - gw) / 2;
-      if (cz < 1) this.textures.get(`scene_${e.name}`).setFilter(Phaser.Textures.FilterMode.LINEAR);
+      // always nearest-neighbour (pixel art): a smoothed downscale here blurred the room (and, since the filter sticks
+      // to the texture, the look page's room too) - 2026-11-28 play-test
       this.add.image(ox - cx0 * cz, oy - cy0 * cz, `scene_${e.name}`).setOrigin(0).setScale(cz).setCrop(cx0, cy0, cx1 - cx0, cy1 - cy0);
       this.grid = { x: ox + (e.ox - cx0) * cz, y: oy + (e.oy + e.ch - cy0) * cz, cw: e.cw * cz, ch: e.ch * cz };
     } else {

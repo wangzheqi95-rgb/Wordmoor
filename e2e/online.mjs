@@ -10,7 +10,7 @@ mkdirSync(outDir, { recursive: true });
 const dataFile = join(mkdtempSync(join(tmpdir(), "wordmoor-e2e-")), "db.json");
 
 const server = await startProcess("npx", ["tsx", "packages/server/src/index.ts"], "listening", { PORT: String(SERVER_PORT), DATA_FILE: dataFile });
-const client = await startProcess("npx", ["vite", "--port", String(CLIENT_PORT), "--strictPort", "--config", "packages/client/vite.config.ts", "packages/client"], "Local", { VITE_SERVER_URL: `ws://localhost:${SERVER_PORT}` });
+const client = await startProcess("npx", ["vite", "--port", String(CLIENT_PORT), "--strictPort", "--bypass-lock", "--config", "packages/client/vite.config.ts", "packages/client"], "Local", { VITE_SERVER_URL: `ws://localhost:${SERVER_PORT}` });
 const browser = await launch();
 let failed = false;
 

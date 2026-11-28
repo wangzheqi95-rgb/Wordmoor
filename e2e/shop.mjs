@@ -10,7 +10,7 @@ mkdirSync(outDir, { recursive: true });
 
 const server = await startGameServer({ port: 0, dataFile: null }, new LocalJsonRepository(null));
 const api = `http://localhost:${server.port}`;
-const client = await startProcess("npx", ["vite", "--port", String(CLIENT_PORT), "--strictPort", "--config", "packages/client/vite.config.ts", "packages/client"], "Local", { VITE_SERVER_URL: `ws://localhost:${server.port}` });
+const client = await startProcess("npx", ["vite", "--port", String(CLIENT_PORT), "--strictPort", "--bypass-lock", "--config", "packages/client/vite.config.ts", "packages/client"], "Local", { VITE_SERVER_URL: `ws://localhost:${server.port}` });
 const browser = await launch();
 let failed = false;
 try {

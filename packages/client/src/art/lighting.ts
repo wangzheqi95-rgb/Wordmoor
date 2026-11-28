@@ -29,9 +29,10 @@ function shadowTexture(scene: Phaser.Scene, w: number, h: number, color: string)
 /**
  * Small crisp shadow at a footprint. (x, bottom) = the object's bottom centre in screen px,
  * w = its width in art pixels, scale = the art's zoom (so shadow pixels match art pixels).
- * Default colour is a darker grass green; pass a brown for wooden floors.
+ * Default colour is a neutral dark (it used to be grass green, which showed as a green patch under the feet on
+ * floors, rugs and stone - 2026-11-28 play-test); pass a colour for a special ground.
  */
-export function addShadow(scene: Phaser.Scene, x: number, bottom: number, w: number, scale = 1, color = LOOK === "mid" ? "#285f3e" : "#2f7d4a", alpha = 0.55): Phaser.GameObjects.Image {
+export function addShadow(scene: Phaser.Scene, x: number, bottom: number, w: number, scale = 1, color = "#2b1d33", alpha = 0.35): Phaser.GameObjects.Image {
   const sw = Math.max(4, Math.round(w * 0.7)), sh = Math.max(2, Math.round(sw * 0.28));
   return scene.add.image(Math.round(x + scale * sw * 0.08), Math.round(bottom + scale), shadowTexture(scene, sw, sh, color))
     .setOrigin(0.5, 1).setScale(scale).setAlpha(alpha);

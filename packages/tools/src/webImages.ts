@@ -1,8 +1,9 @@
 /**
  * Web copies of the big pictures (2026-11-28 performance pass): battle backgrounds, chapter maps and the town / hut
- * backdrops are painted-style images of 1-2.8 MB as PNG; as WebP (quality 88) they are a fraction of that and look the
- * same in game. Only the copies served to the game change (packages/client/public/assets); art-source/ keeps the
- * originals. Monsters, characters and furniture stay PNG (small, true pixel art, need exact edges).
+ * backdrops are 1-2.8 MB as PNG. They are encoded as **lossless** WebP (about half the PNG size): lossy WebP
+ * (first tried at quality 88) softened the pixel edges and added compression noise next to the crisp characters
+ * (小黑's play-test, 2026-11-28). The originals in art-source/scenes/ are the source and are never changed; only the
+ * copies served to the game (packages/client/public/assets) are written. Monsters, characters, furniture stay PNG.
  *   npm run art:web        (needs `cwebp`, e.g. `brew install webp`; run again after re-importing scenes / backgrounds)
  */
 import { execFileSync } from "node:child_process";
@@ -12,18 +13,21 @@ import { fileURLToPath } from "node:url";
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const ASSETS = `${ROOT}packages/client/public/assets/`;
 const MANIFEST = `${ASSETS}manifest.json`;
-const QUALITY = "88";
 /** Scene backdrops used by the live game (the dev "demo" page keeps its PNG). */
 const SCENES = new Set(["town", "house-hut"]);
 
+const SRC = `${ROOT}art-source/scenes/`;
+
+/** Encode art-source/scenes/<name>.png losslessly to the game copy `file` (its extension becomes .webp). */
 function toWebp(file: string): { file: string; before: number; after: number } | null {
-  if (!file.endsWith(".png")) return null;
-  const src = `${ASSETS}${file}`, outRel = file.replace(/\.png$/, ".webp"), out = `${ASSETS}${outRel}`;
-  if (!existsSync(src)) return null;
-  execFileSync("cwebp", ["-quiet", "-q", QUALITY, "-m", "6", "-mt", src, "-o", out]);
-  const before = statSync(src).size, after = statSync(out).size;
-  rmSync(src); // the game copy only; the original stays in art-source/
-  return { file: outRel, before, after };
+  const name = file.replace(/^.*\//, "").replace(/\.(png|webp)$/, "");
+  const src = `${SRC}${name}.png`;
+  if (!existsSync(src)) return null; // not a Flow scene (e.g. the old style-A moor): left as it is
+  const outRel = file.replace(/\.(png|webp)$/, ".webp"), out = `${ASSETS}${outRel}`;
+  execFileSync("cwebp", ["-quiet", "-lossless", "-z", "9", "-mt", src, "-o", out]);
+  const pngCopy = `${ASSETS}${file.replace(/\.(png|webp)$/, ".png")}`;
+  if (existsSync(pngCopy)) rmSync(pngCopy); // the game copy only; the original stays in art-source/
+  return { file: outRel, before: statSync(src).size, after: statSync(out).size };
 }
 
 export function run(): string[] {

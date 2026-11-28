@@ -96,7 +96,9 @@ export class TitleScene extends Phaser.Scene {
   private createC(): void {
     const W = this.scale.width, H = this.scale.height, portrait = H > W;
     const IW = 1376, IH = 768, FX = 705, FY = 500; // open plaza just below the well (picture pixels), where the hero stands
-    const z = Math.max(W / IW, H / IH) * (portrait ? 1.35 : 1.12);
+    // same pixel density as the hero (3 screen px per art pixel): the town's detail is ~1.5 picture px, so zoom 2
+    // (it was ~0.9 with a 4.5x hero: the hero's pixels looked three times as big as the town's - 2026-11-28 play-test)
+    const z = Math.max(W / IW, H / IH, 2);
     const bg = this.add.image(0, 0, "scene_town").setOrigin(0).setScale(z);
     const clampX = (x: number) => Math.min(0, Math.max(W - IW * z, x)), clampY = (y: number) => Math.min(0, Math.max(H - IH * z, y));
     const hy = portrait ? H * 0.66 : H * 0.7;
@@ -112,7 +114,7 @@ export class TitleScene extends Phaser.Scene {
     text(this, W / 2, ty + (portrait ? 46 : 52), t("app.tagline"), 18, { origin: 0.5, color: "#5c3220", bold: true }).setStroke("#fff6dc", 5).setDepth(10);
     if (motionOK()) this.tweens.add({ targets: title, y: title.y - 4, duration: 1600, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
 
-    const hx = W / 2, S = portrait ? 4 : 4.5;
+    const hx = W / 2, S = 3;
     addShadow(this, hx, hy, 22, S * 0.9).setDepth(19);
     this.hero = new AvatarSprite(this, new AvatarRenderer(this, "a"), state.avatar ?? defaultAvatar(), hx, hy, S, "soft");
     this.hero.image.setDepth(20).setInteractive({ useHandCursor: true }).on("pointerup", () => this.poke());
