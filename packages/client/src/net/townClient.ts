@@ -8,9 +8,9 @@ export class TownClient {
   readonly client = new Client(serverWsUrl());
   room: Room | null = null;
 
-  async join(learning: LearningLang, native: NativeLang): Promise<Room> {
+  async join(learning: LearningLang, native: NativeLang, at?: string): Promise<Room> {
     const account = await ensureAccount(native);
-    this.room = await this.client.joinOrCreate("town", { token: account.token, learning, native });
+    this.room = await this.client.joinOrCreate("town", { token: account.token, learning, native, ...(at ? { at } : {}) });
     return this.room;
   }
 

@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { music } from "../music";
 import { EMOTES, HOUSE_VISITS, itemById, PRESET_PHRASES, tierOf, newHouse, sellBackPrice, type GuestNote, type HouseState, type HouseVisits, type I18nKey, type NoteSend, type OwnedItem } from "@lingo/shared";
+import { goHome } from "../flow";
 import { loadBackdrop, sceneEntry } from "../art/backdrop";
 import { paintRoom } from "../art/interior";
 import { addShadow, sunOverlay } from "../art/lighting";
@@ -14,6 +15,9 @@ import { state } from "../state";
 import { button, isPortrait, panel, text } from "../ui";
 
 const TILE = 16;
+/** Furniture you can walk over (flat on the floor). */
+const WALK_OVER = /rug|mat|carpet/;
+type Cell = { x: number; y: number };
 
 /** Your house (arrange furniture) or someone else's (visit, read-only). */
 export class HouseScene extends Phaser.Scene {
@@ -33,6 +37,16 @@ export class HouseScene extends Phaser.Scene {
   private picker: Phaser.GameObjects.Container | null = null;
   /** Floor origin on screen and one cell's size (cells are non-square on a C backdrop). */
   private grid = { x: 0, y: 0, cw: 32, ch: 32 };
+  /** Walking around (feedback item 4, 2026-11-28): the hero's cell (row grid.h = the door step), path, keys. */
+  private heroAt: Cell | null = null;
+  private heroImg: Phaser.GameObjects.Image | null = null;
+  private heroAv: AvatarSprite | null = null;
+  private walkPath: Cell[] = [];
+  private stepAt = 0;
+  private leaving = false;
+  private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
+  /** A quick key tap between steps (released before the next step was allowed) still moves once. */
+  private queuedDir: Cell | null = null;
 
   constructor() { super("House"); }
 
@@ -44,6 +58,7 @@ export class HouseScene extends Phaser.Scene {
     this.toast = "";
     this.house = newHouse();
     this.notes = []; this.friend = false; this.visits = "everyone"; this.closed = false; this.picker = null;
+    this.heroAt = null; this.heroImg = null; this.heroAv = null; this.walkPath = []; this.leaving = false; this.queuedDir = null;
   }
 
   /** C-style room backdrops (house-<tier>) and the C furniture art that stands in for shop items. */
@@ -62,6 +77,11 @@ export class HouseScene extends Phaser.Scene {
 
   create(): void {
     music.play("house");
+    if (this.input.keyboard) {
+      this.keys = this.input.keyboard.addKeys("UP,DOWN,LEFT,RIGHT,W,A,S,D", false) as Record<string, Phaser.Input.Keyboard.Key>;
+      const dirs: Record<string, Cell> = { ArrowUp: { x: 0, y: -1 }, w: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, s: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, a: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, d: { x: 1, y: 0 } };
+      this.input.keyboard.on("keydown", (e: KeyboardEvent) => { if (e.repeat) return; const d = dirs[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (d) this.queuedDir = d; });
+    }
     this.draw();
     void this.fetchData();
   }
@@ -91,7 +111,7 @@ export class HouseScene extends Phaser.Scene {
     const tier = tierOf(this.house);
     const title = this.visiting ? `${this.ownerName} · ${t(`room.house.${tier.id}` as I18nKey)}` : `${t("room.title")} · ${t(`room.house.${tier.id}` as I18nKey)}`;
     text(this, W / 2, 28, title, 24, { origin: 0.5, color: "#f5b453", bold: true });
-    text(this, W / 2, 56, this.online ? t("house.likes", { n: this.likes }) : t("room.offline"), 14, { origin: 0.5, color: this.online ? "#f29bb8" : "#a99bb5" });
+    text(this, W / 2, 52, this.online ? t("house.likes", { n: this.likes }) : t("room.offline"), 14, { origin: 0.5, color: this.online ? "#f29bb8" : "#a99bb5" });
 
     const areaW = portrait ? W - 32 : W * 0.66, areaH = portrait ? H * 0.5 : H - 170;
     const e = sceneEntry(this, `house-${tier.id}`);
@@ -124,7 +144,7 @@ export class HouseScene extends Phaser.Scene {
       }
       this.add.image(ox, oy, roomKey).setOrigin(0).setScale(zoom);
       const sun = sunOverlay(this, gw, gh);
-      if (sun) this.add.image(ox, oy, sun).setOrigin(0).setDepth(1);
+      if (sun) this.add.image(ox, oy, sun).setOrigin(0).setDepth(3);
     }
     const G = this.grid;
     if (this.edit) for (let x = 0; x < tier.grid.w; x++) for (let y = 0; y < tier.grid.h; y++) {
@@ -138,20 +158,17 @@ export class HouseScene extends Phaser.Scene {
       const size = itemById(it.itemId)?.size ?? { w: 1, h: 1 };
       const x = G.x + (it.at!.x + size.w / 2) * G.cw, bottom = G.y + (it.at!.y + size.h) * G.ch;
       const cKey = cz ? this.cFurniture(it.itemId) : null;
-      if (cKey) this.add.existing(addShadow(this, x, bottom, this.textures.get(cKey).getSourceImage().width * cz * 0.8, 1, "#8a5530", 0.35));
+      if (cKey) this.add.existing(addShadow(this, x, bottom, this.textures.get(cKey).getSourceImage().width * cz * 0.8, 1, "#8a5530", 0.35)).setDepth(this.depthAt(bottom) - 0.00001);
       // C art is drawn at the backdrop's own scale; older 16px-grid art is scaled to the cell width
-      const img = this.add.image(x, bottom, cKey ?? `furn_${it.itemId}`).setOrigin(0.5, 1).setScale(cKey ? cz : G.cw / TILE);
+      const img = this.add.image(x, bottom, cKey ?? `furn_${it.itemId}`).setOrigin(0.5, 1).setScale(cKey ? cz : G.cw / TILE)
+        .setDepth(WALK_OVER.test(it.itemId) ? 2 : this.depthAt(bottom));
       if (this.edit) {
         img.setInteractive({ useHandCursor: true }).on("pointerup", () => { this.selected = it; this.toast = ""; this.draw(); });
         if (this.selected?.uid === it.uid) img.setTint(0xf5b453);
       }
     }
-    if (!this.visiting && !this.edit) {
-      const hx = G.x + (tier.grid.w / 2) * G.cw, hy = G.y + (tier.grid.h - 1.2) * G.ch;
-      if (AvatarRenderer.useA(this)) {
-        new AvatarSprite(this, new AvatarRenderer(this, "a"), state.avatar ?? defaultAvatar(), hx, hy, 2, "soft").play("idleDown");
-      } else this.add.image(hx, hy, "hero_town").setOrigin(0.5, 1).setScale(Math.max(1, G.cw / TILE / 2));
-    }
+    this.heroImg = null; this.heroAv = null;
+    if (this.canWalk()) this.drawWalk(cz > 0);
 
     // Side / bottom panel
     const px = portrait ? 24 : 24 + areaW + 16, py = portrait ? oy + gh + 16 : 80;
@@ -176,8 +193,157 @@ export class HouseScene extends Phaser.Scene {
     }
     if (this.toast) text(this, W / 2, H - 76, this.toast, 15, { origin: 0.5, color: "#f08a5c" });
     button(this, W / 2, H - 36, 200, 44, this.edit ? t("house.done") : t("common.back"), () => {
-      if (this.edit) { this.edit = false; this.selected = null; this.draw(); } else this.scene.start(this.visiting ? "Town" : "Menu");
+      if (this.edit) { this.edit = false; this.selected = null; this.draw(); } else if (this.visiting) this.scene.start("Town"); else goHome(this, "home");
     }, 18);
+  }
+
+  // ---- walking (feedback item 4) ---------------------------------------------------
+  private canWalk(): boolean { return !this.edit && !this.closed; }
+  private depthAt(y: number): number { return 2 + y / 100000; }
+
+  /** Door columns: the hut picture's door step is under floor columns 3-4; other rooms use the middle two. */
+  private doorCols(): number[] {
+    const tier = tierOf(this.house), w = tier.grid.w;
+    return tier.id === "hut" ? [3, 4] : [Math.floor(w / 2) - 1, Math.floor(w / 2)];
+  }
+
+  private blocked(): Set<string> {
+    const out = new Set<string>();
+    for (const it of this.house.items) {
+      if (!it.at || WALK_OVER.test(it.itemId)) continue;
+      const size = itemById(it.itemId)?.size ?? { w: 1, h: 1 };
+      for (let dx = 0; dx < size.w; dx++) for (let dy = 0; dy < size.h; dy++) out.add(`${it.at.x + dx},${it.at.y + dy}`);
+    }
+    return out;
+  }
+
+  /** Floor cells not under furniture, plus the door step (row grid.h, door columns). */
+  walkable(c: Cell, blocked = this.blocked()): boolean {
+    const g = tierOf(this.house).grid;
+    if (c.y === g.h) return this.doorCols().includes(c.x);
+    return c.x >= 0 && c.y >= 0 && c.x < g.w && c.y < g.h && !blocked.has(`${c.x},${c.y}`);
+  }
+
+  /** Shortest 4-neighbour path from `from` to `to` (excluding the start); [] if unreachable. */
+  private pathTo(from: Cell, to: Cell): Cell[] {
+    const blocked = this.blocked();
+    if (!this.walkable(to, blocked)) return [];
+    const key = (c: Cell) => `${c.x},${c.y}`, prev = new Map<string, Cell | null>([[key(from), null]]);
+    const queue: Cell[] = [from];
+    while (queue.length) {
+      const c = queue.shift()!;
+      if (c.x === to.x && c.y === to.y) {
+        const out: Cell[] = [];
+        for (let p: Cell | null = c; p && key(p) !== key(from); p = prev.get(key(p)) ?? null) out.unshift(p);
+        return out;
+      }
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = { x: c.x + dx, y: c.y + dy };
+        if (!prev.has(key(n)) && this.walkable(n, blocked)) { prev.set(key(n), c); queue.push(n); }
+      }
+    }
+    return [];
+  }
+
+  /** Nearest walkable floor cell to `c` (by steps over the grid, ignoring furniture in between). */
+  private nearestFree(c: Cell): Cell {
+    const g = tierOf(this.house).grid, blocked = this.blocked();
+    let best: Cell | null = null, bd = Infinity;
+    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+      const d = Math.abs(x - c.x) + Math.abs(y - c.y) * 1.01;
+      if (d < bd && !blocked.has(`${x},${y}`)) { bd = d; best = { x, y }; }
+    }
+    return best ?? c;
+  }
+
+  private heroPos(c: Cell): { x: number; y: number } {
+    const G = this.grid;
+    return { x: G.x + (c.x + 0.5) * G.cw, y: G.y + (c.y + 0.85) * G.ch };
+  }
+
+  private drawWalk(cRoom: boolean): void {
+    const G = this.grid, g = tierOf(this.house).grid, door = this.doorCols();
+    // enter at the door (just inside); after editing, step off any furniture placed on top of you
+    if (!this.heroAt || (this.heroAt.y < g.h && !this.walkable(this.heroAt))) this.heroAt = this.nearestFree(this.heroAt ?? { x: door[0], y: g.h - 1 });
+    if (!cRoom) {
+      // the drawn room has no door: a door mat under the door columns
+      this.add.rectangle(G.x + door[0] * G.cw + 4, G.y + g.h * G.ch, door.length * G.cw - 8, G.ch * 0.6, 0x8a5530).setOrigin(0).setStrokeStyle(2, 0x4a2c1a);
+    }
+    // tap the floor (or the door step) to walk there
+    this.add.zone(G.x, G.y, g.w * G.cw, (g.h + 1) * G.ch).setOrigin(0).setInteractive().on("pointerup", (p: Phaser.Input.Pointer) => {
+      if (this.picker || this.leaving) return;
+      const c = { x: Math.floor((p.x - G.x) / G.cw), y: Math.min(g.h, Math.floor((p.y - G.y) / G.ch)) };
+      if (c.y === g.h && !door.includes(c.x)) c.y = g.h - 1;
+      this.walkTo(c);
+    });
+    const pos = this.heroPos(this.heroAt);
+    if (AvatarRenderer.useA(this)) {
+      this.heroAv = new AvatarSprite(this, new AvatarRenderer(this, "a"), state.avatar ?? defaultAvatar(), pos.x, pos.y, 2, "soft");
+      this.heroAv.play("idleDown");
+      this.heroImg = this.heroAv.image;
+    } else this.heroImg = this.add.image(pos.x, pos.y, "hero_town").setOrigin(0.5, 1).setScale(Math.max(1, G.cw / TILE / 2));
+    this.heroImg.setDepth(this.depthAt(pos.y));
+    // hint between the title and the room (inside the room it covered the bed / wall)
+    text(this, G.x + (g.w * G.cw) / 2, 72, t("house.walkHint"), 12, { origin: 0.5, color: "#c9bcd6" }).setDepth(4);
+  }
+
+  /** Walk to a cell; furniture -> the reachable cell next to it that is closest. */
+  walkTo(c: Cell): void {
+    if (!this.heroAt) return;
+    let path = this.pathTo(this.heroAt, c);
+    if (!path.length && !this.walkable(c)) {
+      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const p = this.pathTo(this.heroAt, { x: c.x + dx, y: c.y + dy });
+        if (p.length && (!path.length || p.length < path.length)) path = p;
+      }
+    }
+    this.walkPath = path;
+  }
+
+  update(time: number): void {
+    if (!this.canWalk() || !this.heroAt || !this.heroImg?.active || this.picker || this.leaving || time < this.stepAt) return;
+    const k = this.keys;
+    let dx = 0, dy = 0;
+    if (k.LEFT?.isDown || k.A?.isDown) dx = -1; else if (k.RIGHT?.isDown || k.D?.isDown) dx = 1;
+    else if (k.UP?.isDown || k.W?.isDown) dy = -1; else if (k.DOWN?.isDown || k.S?.isDown) dy = 1;
+    if (!dx && !dy && this.queuedDir) ({ x: dx, y: dy } = this.queuedDir);
+    this.queuedDir = null;
+    let next: Cell | undefined;
+    if (dx || dy) { this.walkPath = []; next = { x: this.heroAt.x + dx, y: this.heroAt.y + dy }; }
+    else next = this.walkPath.shift();
+    if (!next) return;
+    if (!this.walkable(next)) {
+      // bumped into furniture / a wall: just turn that way
+      if (this.heroAv && (dx || dy)) { this.heroAv.play(dy < 0 ? "walkUp" : dy > 0 ? "walkDown" : "walkSide"); this.heroAv.image.setFlipX(dx < 0); }
+      this.walkPath = []; this.stepAt = time + 150;
+      return;
+    }
+    const mdx = next.x - this.heroAt.x, mdy = next.y - this.heroAt.y;
+    this.heroAt = next;
+    this.stepAt = time + 150;
+    const pos = this.heroPos(next), img = this.heroImg, av = this.heroAv;
+    if (av) {
+      const anim = mdy < 0 ? "walkUp" : mdy > 0 ? "walkDown" : "walkSide";
+      if (av.action !== anim) av.play(anim);
+      av.image.setFlipX(mdx < 0);
+    }
+    img.setDepth(this.depthAt(pos.y));
+    const atDoor = next.y === tierOf(this.house).grid.h;
+    this.tweens.add({
+      targets: img, x: pos.x, y: pos.y, duration: 140,
+      onComplete: () => {
+        if (atDoor) { this.leave(); return; }
+        if (av && this.heroAt === next) this.time.delayedCall(90, () => { if (this.heroAt === next && av.image.active && av.action.startsWith("walk") && !this.walkPath.length) av.play("idleDown"); });
+      },
+    });
+  }
+
+  /** Out of the door: back to town, standing in front of the house (or the menu where the town is not the home). */
+  private leave(): void {
+    if (this.leaving) return;
+    this.leaving = true;
+    sound.play("click");
+    if (this.visiting) this.scene.start("Town"); else goHome(this, "home");
   }
 
   private drawEditPanel(px: number, py: number, pw: number, ph: number): void {

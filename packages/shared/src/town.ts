@@ -87,6 +87,15 @@ export function isLegacyWalkable(x: number, y: number): boolean {
 /** On the plaza, just south-east of the well. */
 export const TOWN_SPAWN = { x: 25, y: 15 };
 
+/** Where you appear when you come back out of a building (house door = the "my house" spot, town/spots.ts). */
+export const TOWN_ENTRANCES = { home: { x: 39, y: 21 } } as const;
+export type TownEntrance = keyof typeof TOWN_ENTRANCES;
+
+/** Spawn cell for a join: a known entrance, else the plaza. */
+export function townSpawn(at?: unknown): { x: number; y: number } {
+  return typeof at === "string" && Object.prototype.hasOwnProperty.call(TOWN_ENTRANCES, at) ? TOWN_ENTRANCES[at as TownEntrance] : TOWN_SPAWN;
+}
+
 /** Shortest walkable path (4-neighbour BFS), excluding the start; [] if unreachable. */
 export function findPath(from: { x: number; y: number }, to: { x: number; y: number }, maxNodes = 4000): { x: number; y: number }[] {
   if (!isWalkable(to.x, to.y)) return [];

@@ -60,7 +60,12 @@ export class TownScene extends Phaser.Scene {
   private pendingSpot: TownSpot | null = null;
   private prompt: { box: Phaser.GameObjects.Container; label: Phaser.GameObjects.Text } | null = null;
 
+  /** Entrance to appear at (e.g. "home" when walking out of the house door); plaza otherwise. */
+  private enterAt: string | undefined;
+
   constructor() { super("Town"); }
+
+  init(data?: { at?: string }): void { this.enterAt = data?.at; }
 
   preload(): void {
     const e = sceneEntry(this, "town");
@@ -216,7 +221,7 @@ export class TownScene extends Phaser.Scene {
     this.toast(t("battle.connecting"), 0);
     try {
       this.net = new TownClient();
-      const room = await this.net.join(state.learning!, state.native);
+      const room = await this.net.join(state.learning!, state.native, this.enterAt);
       room.onMessage(TOWN_MSG.init, (m: TownInitMsg) => this.onInit(m));
       room.onMessage(TOWN_MSG.joined, (p: TownPlayer) => this.addAvatar(p));
       room.onMessage(TOWN_MSG.left, (m: { id: string }) => this.removeAvatar(m.id));

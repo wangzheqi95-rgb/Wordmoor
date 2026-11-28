@@ -41,3 +41,14 @@ describe("town map (C backdrop grid)", () => {
     expect(isLegacyWalkable(22, 17)).toBe(true);
   });
 });
+
+describe("town entrances (house door -> in front of the house)", () => {
+  it("spawns at a known entrance, else the plaza; entrances are walkable", async () => {
+    const { townSpawn, TOWN_SPAWN, TOWN_ENTRANCES, isWalkable } = await import("../src/index.js");
+    expect(townSpawn("home")).toEqual(TOWN_ENTRANCES.home);
+    expect(townSpawn(undefined)).toEqual(TOWN_SPAWN);
+    expect(townSpawn("toString")).toEqual(TOWN_SPAWN);
+    expect(townSpawn({ x: 1 })).toEqual(TOWN_SPAWN);
+    for (const e of Object.values(TOWN_ENTRANCES)) expect(isWalkable(e.x, e.y)).toBe(true);
+  });
+});

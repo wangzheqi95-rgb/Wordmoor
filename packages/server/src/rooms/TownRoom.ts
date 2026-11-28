@@ -1,7 +1,7 @@
 import { Room, type Client } from "colyseus";
 import {
   CHAT, EMOTES, utcDayKey, isLearningLang, isNativeLang, isNearby, isWalkable, PRESET_PHRASES, takeToken, TOWN, TOWN_MSG,
-  TOWN_SPAWN, questionLevels, cefrCompatible, validateChatText, type Bucket, type ChatBubble, type ChatModeration,
+  townSpawn, questionLevels, cefrCompatible, validateChatText, type Bucket, type ChatBubble, type ChatModeration,
   type ChatSend, type FriendAction, type InviteAnswer, type LearningLang, type NativeLang, type TownPlayer,
 } from "@lingo/shared";
 import { randomUUID } from "node:crypto";
@@ -52,13 +52,13 @@ export class TownRoom extends Room {
     return u;
   }
 
-  async onJoin(client: Client, options: { learning?: unknown; native?: unknown }, user: UserRecord): Promise<void> {
+  async onJoin(client: Client, options: { learning?: unknown; native?: unknown; at?: unknown }, user: UserRecord): Promise<void> {
     const learning: LearningLang = isLearningLang(options?.learning) ? options.learning : "en";
     const native: NativeLang = isNativeLang(options?.native) ? options.native : user.native;
     // One presence per account: a second tab replaces the first.
     const old = online.get(user.id);
     if (old) old.client.leave(4001);
-    const player: TownPlayer = { id: user.id, name: user.name, x: TOWN_SPAWN.x, y: TOWN_SPAWN.y, sprite: "hero_town", learning, native };
+    const player: TownPlayer = { id: user.id, name: user.name, ...townSpawn(options?.at), sprite: "hero_town", learning, native };
     const me: Present = { player, client, room: this, lastStep: 0, blocked: new Set(user.social.blocked), chatFreeText: user.settings.chatFreeText };
     client.userData = { userId: user.id };
     online.set(user.id, me);
