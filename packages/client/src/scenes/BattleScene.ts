@@ -50,9 +50,16 @@ const FIELD_CROP: Record<string, { top: number; bottom: number }> = {
   bg_battle_skytop: { top: 420, bottom: 880 },
 };
 /** Style A hero: pose per battle state (the sheet's side poses face right, towards the monster). */
-const A_POSE = { idle: "sideStand", attack: "point", hurt: "hit", victory: "cheer" } as const;
-/** Style A hero scale: whole number so the pixels stay square (44 px frames -> 176 px). */
-const A_SCALE = 4;
+/**
+ * Battle composition (play-test item 6, 2026-11-29): the hero stands bottom-left with its back to the camera, big
+ * and close (legs behind the question box); the monster stands top-right on an oval platform, further away. Until the
+ * back-view battle art (docs/character-audit.md §3) arrives, the town sheet's back poses stand in.
+ */
+const A_POSE = { idle: "backStand", attack: "backWalkA", hurt: "backWalkB", victory: "backStand" } as const;
+/** Style A hero scale: whole number so the pixels stay square (44 px frames -> 220 px, the hero ~145 px tall). */
+const A_SCALE = 5;
+/** How far the hero's feet sit below the top of the question box (the box covers the legs: closer to the camera). */
+const HERO_SINK = 18;
 /** Frame index per pose in battle character strips (see packages/tools/src/importStyleA.ts). */
 const POSE = { idle: 0, attack: 1, hurt: 2, victory: 3 } as const;
 type Pose = keyof typeof POSE;
@@ -68,6 +75,8 @@ function setPose(img: Phaser.GameObjects.Image, pose: Pose): void {
 interface Layout {
   oppInfo: [number, number]; youInfo: [number, number]; infoW: number;
   oppSprite: [number, number]; youSprite: [number, number];
+  /** C field: the monster's feet y range [nearest-to-horizon, lowest]; a tall monster stands lower so it fits. */
+  oppFeet?: [number, number];
   promptY: number; promptH: number;
   options: { x: number; y: number; w: number; h: number }[];
 }
@@ -99,6 +108,30 @@ class HpBar {
     this.g.fillStyle(color, 1).fillRect(this.x, this.y, Math.round(this.w * r), 10);
     this.label.setText(`HP ${Math.max(0, Math.round(hp))}/${this.max}`);
   }
+}
+
+/** Oval battle platform (Pokemon-like stage under the monster): pixel ellipse, rim + earth top + light inner ring. */
+function platformTexture(scene: Phaser.Scene, w: number): string {
+  const key = `fx_platform_${w}`;
+  if (scene.textures.exists(key)) return key;
+  const h = Math.max(20, Math.round(w * 0.26)), rimH = Math.max(4, Math.round(h * 0.22));
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h + rimH;
+  const c = canvas.getContext("2d")!;
+  const oval = (cy: number, rx: number, ry: number, color: string) => {
+    c.fillStyle = color;
+    for (let y = 0; y < canvas.height; y++) for (let x = 0; x < w; x++) {
+      const dx = (x + 0.5 - w / 2) / rx, dy = (y + 0.5 - cy) / ry;
+      if (dx * dx + dy * dy <= 1) c.fillRect(x, y, 1, 1);
+    }
+  };
+  oval(h / 2 + rimH, w / 2, h / 2, "#6b4a2e");            // side / rim (thickness = perspective)
+  oval(h / 2, w / 2, h / 2, "#3a2418");                   // outline of the top
+  oval(h / 2, w / 2 - 2, h / 2 - 2, "#c9a26a");           // earth top
+  oval(h / 2 - 1, w / 2 - 10, h / 2 - 6, "#d8b67e");      // lighter middle
+  oval(h / 2 + 1, w * 0.18, h * 0.12, "#b88f5a");         // worn spot where it stands
+  scene.textures.addCanvas(key, canvas);
+  return key;
 }
 
 export class BattleScene extends Phaser.Scene {
@@ -179,6 +212,7 @@ export class BattleScene extends Phaser.Scene {
   create(): void {
     music.play(this.mode === "boss" ? "boss" : "battle");
     this.L = this.layout();
+    this.platform = null;
     this.drawField();
     this.drawHud();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.driver?.dispose(); this.driver = null; });
@@ -228,10 +262,13 @@ export class BattleScene extends Phaser.Scene {
     if (isPortrait(this)) {
       const ow = W - 40, oh = 64, top = H - 4 * (oh + 14) - 20;
       const promptH = 100, promptY = top - promptH - 30; // field fills whatever height is left
+      const field = this.textures.exists(this.field());
       return {
-        // each name plate on its own fighter's side: the rival's top-right above the monster, yours left above your hero
-        oppInfo: [W - 300, 20], youInfo: [20, Math.round(promptY * 0.72) - 150], infoW: 280,
-        oppSprite: [W * 0.7, Math.round(promptY * 0.36)], youSprite: [W * 0.28, Math.round(promptY * 0.72)],
+        // C field: rival's plate top-left (the monster is top-right), yours right above the question box (hero bottom-left)
+        oppInfo: field ? [20, 20] : [W - 300, 20], youInfo: field ? [W - 300, promptY - 72] : [20, Math.round(promptY * 0.72) - 150], infoW: 280,
+        oppSprite: [W * 0.7, Math.round(promptY * 0.36)],
+        youSprite: field ? [Math.round(W * 0.26), promptY + HERO_SINK] : [W * 0.28, Math.round(promptY * 0.72)],
+        oppFeet: [Math.round(promptY * 0.42), Math.round(promptY * 0.55)],
         promptY, promptH,
         options: [0, 1, 2, 3].map((i) => ({ x: W / 2, y: top + i * (oh + 14) + oh / 2, w: ow, h: oh })),
       };
@@ -240,10 +277,12 @@ export class BattleScene extends Phaser.Scene {
     const field = 292;
     const bg = this.textures.exists(BG_KEY);
     if (this.textures.exists(this.field())) {
-      // C field: both fighters on the dirt road, each name plate straight above its own fighter
+      // C field: monster top-right (further away, on a platform), its plate top-left; hero bottom-left with its back to
+      // us, its plate between the two just above the question box
+      const hx = Math.round(W * 0.2);
       return {
-        oppInfo: [W - 324, 20], youInfo: [24, 20], infoW: 300,
-        oppSprite: [Math.round(W * 0.78), 262 - SPRITE_BOX / 2], youSprite: [Math.round(W * 0.2), field - 16],
+        oppInfo: [24, 20], youInfo: [hx + 120, 302 - 70], infoW: 280,
+        oppSprite: [Math.round(W * 0.76), 200], youSprite: [hx, 302 + HERO_SINK], oppFeet: [200, 262],
         promptY: 302, promptH: 82,
         options: [0, 1, 2, 3].map((i) => ({
           x: W / 2 + (i % 2 === 0 ? -(ow / 2 + 10) : ow / 2 + 10), y: 432 + Math.floor(i / 2) * (oh + 16), w: ow, h: oh,
@@ -272,7 +311,7 @@ export class BattleScene extends Phaser.Scene {
   /** Where the hero's feet go: on the road of the C meadow, else under the old layout's centre point. */
   private heroFeetY(): number {
     if (!this.textures.exists(this.field())) return this.L.youSprite[1] + YOU_BOX / 2;
-    return isPortrait(this) ? Math.round(this.L.promptY * 0.88) : this.L.youSprite[1];
+    return this.L.youSprite[1];
   }
 
   private drawField(): void {
@@ -399,12 +438,13 @@ export class BattleScene extends Phaser.Scene {
     this.overlay = null;
     const cm = `cm_${m.opponent.sprite}`;
     if (this.textures.exists(cm)) {
-      // C monster strip (idle / attack / hurt), drawn 1:1 with its feet on the ground
-      const feet = this.L.oppSprite[1] + SPRITE_BOX / 2;
-      this.oppSprite.setTexture(cm, 0).setOrigin(0.5, 1).setScale(1).setY(feet).setVisible(true);
+      // C monster strip (idle / attack / hurt), drawn 1:1 (crisp) with its feet on its platform
+      this.oppSprite.setTexture(cm, 0).setOrigin(0.5, 1).setScale(1).setVisible(true);
+      this.placeMonster();
     } else if (this.textures.exists("cm_stoneGolem") && !this.textures.exists(m.opponent.sprite)) {
       // art not made yet (e.g. a new boss): a C monster stands in
-      this.oppSprite.setTexture("cm_stoneGolem", 0).setOrigin(0.5, 1).setScale(1).setY(this.L.oppSprite[1] + SPRITE_BOX / 2).setVisible(true);
+      this.oppSprite.setTexture("cm_stoneGolem", 0).setOrigin(0.5, 1).setScale(1).setVisible(true);
+      this.placeMonster();
     } else fitSprite(this.oppSprite.setTexture(this.textures.exists(m.opponent.sprite) ? m.opponent.sprite : "stoneGolem"), SPRITE_BOX).setVisible(true);
     if (AvatarRenderer.useA(this)) {
       // style A stands in for the hero (the Settings / look page can switch back to the classic art)
@@ -414,7 +454,7 @@ export class BattleScene extends Phaser.Scene {
       this.youSprite.setY(this.heroFeetY());
     } else {
       fitSprite(this.youSprite.setTexture(m.you.sprite), this.textures.exists(BG_KEY) || this.textures.exists(this.field()) ? YOU_BOX : SPRITE_BOX).setVisible(true);
-      if (this.textures.exists(this.field())) this.youSprite.setY(this.heroFeetY() - YOU_BOX / 2);
+      if (this.textures.exists(this.field())) this.youSprite.setOrigin(0.5, 1).setY(this.heroFeetY());
     }
     setPose(this.oppSprite, "idle");
     setPose(this.youSprite, "idle");
@@ -684,6 +724,25 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: label, y: label.y - 34, alpha: 0, duration: 900, onComplete: () => label.destroy() });
   }
 
+
+  /**
+   * Monster on the C field: feet as close to the horizon as its height allows (a boss stands lower so its head fits),
+   * standing on an oval platform (crisp pixel ellipse, earth top with a darker rim) drawn under it.
+   */
+  private platform: Phaser.GameObjects.Image | null = null;
+  private placeMonster(): void {
+    const o = this.oppSprite, L = this.L;
+    let feet = L.oppSprite[1] + SPRITE_BOX / 2;
+    if (L.oppFeet) {
+      const top = isPortrait(this) ? 96 : 28; // keep the head clear of the screen edge / the portrait name plate
+      feet = Math.max(L.oppFeet[0], Math.min(L.oppFeet[1], Math.round(o.displayHeight + top)));
+    }
+    o.setY(feet);
+    const w = Math.min(240, Math.max(140, Math.round(o.displayWidth * 1.1)));
+    this.platform?.destroy();
+    this.platform = this.add.image(L.oppSprite[0], feet + Math.round(w * 0.06), platformTexture(this, w)).setOrigin(0.5, 0.5);
+    this.children.moveBelow(this.platform as never, o as never);
+  }
 
   private attack(from: Phaser.GameObjects.Image, to: Phaser.GameObjects.Image, dmg: number, after: () => void, delay: number): void {
     if (dmg <= 0) return;
