@@ -3,6 +3,8 @@ import { DEFAULT_QUEUE_CONFIG, type QueueConfig } from "./matchmaking.js";
 
 export interface ServerConfig {
   port: number;
+  /** Network address to listen on (HOST env, e.g. 127.0.0.1 for this machine only); unset = all addresses. */
+  host?: string;
   dataFile: string | null;
   battle: BattleConfig;
   queue: QueueConfig;
@@ -20,6 +22,7 @@ export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
   const env = process.env;
   return {
     port: Number(env.PORT ?? 2567),
+    ...(env.HOST ? { host: env.HOST } : {}),
     dataFile: env.DATA_FILE ?? new URL("../.data/db.json", import.meta.url).pathname,
     battle: DEFAULT_BATTLE_CONFIG,
     queue: DEFAULT_QUEUE_CONFIG,

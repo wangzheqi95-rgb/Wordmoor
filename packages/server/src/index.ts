@@ -32,7 +32,7 @@ export async function startGameServer(overrides: Partial<ServerConfig> = {}, rep
   gameServer.define("queue", QueueRoom);
   gameServer.define("battle", BattleRoom);
   gameServer.define("town", TownRoom);
-  await gameServer.listen(config.port);
+  await gameServer.listen(config.port, config.host);
   const addr = http.address();
   const port = typeof addr === "object" && addr ? addr.port : config.port;
   return {

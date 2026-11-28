@@ -6,7 +6,7 @@ import { sound } from "../sound";
 import { speak } from "../speech";
 import { adventureApi, flushOfflineBattles, goalsApi, isChildOffline, queueOfflineBattle } from "../net/api";
 import { findStage, recordStars } from "../adventure";
-import { reviewList, save, state } from "../state";
+import { reviewList, save, state, recordLearned } from "../state";
 import { button, panel, text } from "../ui";
 
 export class ResultScene extends Phaser.Scene {
@@ -28,6 +28,7 @@ export class ResultScene extends Phaser.Scene {
       if (reviewed > 0) void goalsApi.reportReview(reviewed);
     }
     for (const id of end.correctIds) items = recordCorrect(items, id, now);
+    recordLearned(lang, end.correctIds);
     for (const m of end.missed) items = recordMiss(items, m.entryId, now);
     state.review[lang] = items;
     save();

@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { dueCount } from "@lingo/shared";
 import { BANK } from "../bank";
 import { t } from "../i18n";
-import { reviewList, state } from "../state";
+import { reviewList, state, learnedCount } from "../state";
 import { button, panel, text } from "../ui";
 
 export class ReviewScene extends Phaser.Scene {
@@ -15,7 +15,7 @@ export class ReviewScene extends Phaser.Scene {
     const byId = new Map(BANK.map((e) => [e.id, e]));
     const items = reviewList(lang).slice().sort((a, b) => a.dueAt - b.dueAt);
     text(this, W / 2, 36, t("review.title"), 32, { origin: 0.5, color: "#f5b453", bold: true });
-    text(this, W / 2, 72, t("review.due", { n: dueCount(items, now) }), 16, { origin: 0.5, color: "#a99bb5" });
+    text(this, W / 2, 72, `${t("review.due", { n: dueCount(items, now) })} · ${t("menu.learned", { n: learnedCount(lang) })}`, 16, { origin: 0.5, color: "#a99bb5" });
     panel(this, 30, 100, W - 60, H - 190);
     if (items.length === 0) {
       text(this, W / 2, H / 2, t("review.empty"), 18, { origin: 0.5, wrap: W - 120, align: "center" });

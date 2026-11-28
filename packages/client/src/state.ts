@@ -20,6 +20,8 @@ export interface LocalState {
   ageSetAt?: number;
   /** Adventure progress: best stars per stage id per learning language (kept on this device for now). */
   adventure?: Partial<Record<LearningLang, Record<string, number>>>;
+  /** Words answered correctly at least once, per learning language (the "words learned" count). */
+  learned?: Partial<Record<LearningLang, string[]>>;
   /** Offline adventure battles not yet sent to the friends' weekly board (sent when next online). */
   pendingWeekly?: OfflineBattleEntry[];
 }
@@ -110,6 +112,11 @@ function parse(raw: string | null): LocalState | null {
       for (const [id, n] of Object.entries(m)) if (!(Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 3)) delete (m as Record<string, unknown>)[id];
     }
   }
+  if (s.learned !== undefined) {
+    if (!isObj(s.learned)) delete s.learned;
+    else for (const [k, list] of Object.entries(s.learned)) if (!isLearningLang(k) || !Array.isArray(list)) delete s.learned[k as LearningLang];
+      else s.learned[k as LearningLang] = list.filter((x) => typeof x === "string");
+  }
   if (s.pendingWeekly !== undefined) {
     s.pendingWeekly = Array.isArray(s.pendingWeekly) ? s.pendingWeekly.filter((e) => isObj(e) && Number.isFinite(e.at) && Number.isFinite(e.correct) && Number.isFinite(e.rounds)) : undefined;
     if (!s.pendingWeekly) delete s.pendingWeekly;
@@ -159,3 +166,15 @@ export function save(): void {
 export function reviewList(lang: LearningLang): ReviewItem[] {
   return state.review[lang] ?? [];
 }
+
+/** Remember words answered correctly (for the "words learned" count). */
+export function recordLearned(lang: LearningLang, ids: readonly string[]): void {
+  if (!ids.length) return;
+  state.learned ??= {};
+  const set = new Set(state.learned[lang] ?? []);
+  for (const id of ids) set.add(id);
+  state.learned[lang] = [...set];
+}
+
+export const learnedCount = (lang: LearningLang): number => state.learned?.[lang]?.length ?? 0;
+

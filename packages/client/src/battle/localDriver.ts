@@ -1,5 +1,5 @@
 import {
-  BattleSession, botProfileFor, createRng, MSG, NEW_WORD_WEIGHT, reviewWeights, type BattleEndMsg, type BossSpec, type Cefr, type LearningLang, type StageSpec,
+  BattleSession, botProfileFor, createRng, MSG, NEW_WORD_WEIGHT, reviewPriorityWeights, type BattleEndMsg, type BossSpec, type Cefr, type LearningLang, type StageSpec,
   type NativeLang, type WordEntry, type Card } from "@lingo/shared";
 import { MONSTERS } from "../art/sprites";
 import { t } from "../i18n";
@@ -83,7 +83,11 @@ export class LocalDriver implements BattleDriver {
   }
 
   private weights(): Map<string, number> {
-    const w = reviewWeights(reviewList(this.learning), Date.now());
+    // missed words come back: due review words are about 30% of the questions (shared/srs.ts), out of the words this
+    // battle can ask (the chapter's words in adventure, else every word at the levels)
+    const levels = this.stage ? this.stage.levels : [this.band];
+    const pool = this.stage?.wordIds.length ?? this.bank.filter((e) => e.lang === this.learning && levels.includes(e.cefr)).length;
+    const w = reviewPriorityWeights(reviewList(this.learning), Date.now(), pool);
     // review drill: review-list words first while any are left (the bank is large now, so a mild boost
     // would still mostly pick other words)
     if (this.focusReview) for (const [k, v] of w) w.set(k, v * 1e6);

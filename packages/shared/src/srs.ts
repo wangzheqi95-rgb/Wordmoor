@@ -44,3 +44,23 @@ export function reviewWeights(items: readonly ReviewItem[], now: number): Map<st
 export function dueCount(items: readonly ReviewItem[], now: number): number {
   return items.filter((i) => i.dueAt <= now).length;
 }
+
+/** Share of single-player questions that should come from due review words (2026-11-28: missed words come back). */
+export const REVIEW_SHARE = 0.3;
+
+/**
+ * Weights that make due review words about `share` of the questions in a pool of `poolSize` candidate words
+ * (with a bank of ~3,000 words, a flat boost of 4-8 would almost never ask them). Words not due yet keep a mild
+ * boost; with no due words this is the same as reviewWeights.
+ */
+export function reviewPriorityWeights(items: readonly ReviewItem[], now: number, poolSize: number, share = REVIEW_SHARE): Map<string, number> {
+  const m = reviewWeights(items, now);
+  const due = items.filter((i) => i.dueAt <= now);
+  if (!due.length || poolSize <= due.length) return m;
+  // each due word gets weight w so that  due*w / (due*w + others) = share
+  const others = poolSize - due.length;
+  const w = (share * others) / ((1 - share) * due.length);
+  for (const it of due) m.set(it.entryId, Math.max(m.get(it.entryId) ?? 1, w * (1 + Math.min(it.lapses, 4) * 0.1)));
+  return m;
+}
+

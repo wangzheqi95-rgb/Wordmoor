@@ -5,7 +5,7 @@ import { UI } from "../art/palette";
 import { t } from "../i18n";
 import { ensureAccount, fetchProfile, flushOfflineBattles, friendsApi, goalsApi, isChildOffline } from "../net/api";
 import { sound } from "../sound";
-import { clearSaveNotice, reviewList, save, saveRecovered, state } from "../state";
+import { clearSaveNotice, learnedCount, reviewList, save, saveRecovered, state } from "../state";
 import { button, panel, text, type Button } from "../ui";
 
 export class MenuScene extends Phaser.Scene {
@@ -26,7 +26,7 @@ export class MenuScene extends Phaser.Scene {
     // portrait is too narrow for both on one line: learning language above, account status below
     const narrow = H > W;
     panel(this, 20, narrow ? H - 92 : H - 64, W - 40, narrow ? 72 : 44);
-    text(this, 34, narrow ? H - 70 : H - 42, `${t("menu.learning", { lang: t(learningLangKey(lang)) })} · ${t("menu.band", { band: state.bands[lang] ?? "A1" })}`, 16, { origin: [0, 0.5] });
+    text(this, 34, narrow ? H - 70 : H - 42, `${t("menu.learning", { lang: t(learningLangKey(lang)) })} · ${t("menu.band", { band: state.bands[lang] ?? "A1" })} · ${t("menu.learned", { n: learnedCount(lang) })}`, 16, { origin: [0, 0.5] });
     const status = text(this, narrow ? 34 : W - 34, H - 42, t("menu.offline"), 16, { origin: [narrow ? 0 : 1, 0.5], color: "#a99bb5" });
 
     const due = dueCount(reviewList(lang), Date.now());
@@ -41,7 +41,8 @@ export class MenuScene extends Phaser.Scene {
       // adventure: chapter map with stages and the chapter boss (M10)
       [t("menu.adventure"), () => this.scene.start("Adventure")],
       [t("menu.town"), () => this.scene.start("Town")],
-      [`${t("menu.review")}${due ? ` (${due})` : ""}`, () => this.scene.start("Review")],
+      // today's review: straight into a review battle when words are due, else the review list
+      [due ? t("menu.todayReview", { n: due }) : t("menu.review"), () => (due ? this.scene.start("Battle", { mode: "ai", focusReview: true }) : this.scene.start("Review"))],
       [t("menu.room"), () => this.scene.start("House")],
       [t("menu.avatar"), () => this.scene.start("Avatar", { fromMenu: true })],
       [t("menu.shop"), () => this.scene.start("Shop")],
