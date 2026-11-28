@@ -39,13 +39,41 @@
 建議（小鎮主角若重產）：要和 C 版小鎮一樣細，角色約 **60–70 個美術像素高**、在小鎮每格 1 畫面像素顯示（現在是 30 格 × 2）。
 
 ## 3. 戰鬥用主角的重產規格（定案 A：對齊怪物畫風）
+> 2026-11-29 第 5 項核對：依定案 A（戰鬥主角另做一套 C 版、小鎮主角維持 A 款）補上差異表、量測的外框顏色、交付格式（改成和怪物同一條匯入流程）與 Flow 提示詞。
+
+### 3.1 現在的差異（怪物 vs 戰鬥主角）
+對照截圖：docs/screenshots/fb-style-compare.png（同一場戰鬥、同倍數放大）。
+
+| 項目 | C 版怪物（目標） | 現在的戰鬥主角（A 款） |
+|---|---|---|
+| 像素密度 | 約 1.7 畫面像素一格（頭目 2.5） | 4 畫面像素一格，粗兩倍以上 |
+| 外框 | 細、約 1 格；量測外框顏色是深酒紅／深棕（約 `#300010`–`#500020`），幽靈類偏深藍 | 加深的近黑色粗框 |
+| 明暗 | 兩到三階柔和明暗，光從左上 | 幾乎平塗 |
+| 角度 | 正面或斜側，面向主角 | 正面／側面（沒有背面戰鬥姿勢） |
+| 大小 | 77–224 畫面像素高 | 約 120 畫面像素高 |
+| 動作 | 待機、攻擊、受傷 3 格 | 共用小鎮的姿勢 |
+
+### 3.2 規格
 | 項目 | 規格（量自現有 C 版怪物） |
 |---|---|
 | 像素密度 | 和怪物一樣：Flow 原圖約 5 個原圖像素一格；匯入縮小 3 倍後約 1.7 畫面像素一格（**不要**用 A 款的 4 倍粗格） |
-| 外框 | 細的深棕色描邊（約 1 格），不要純黑、不要加粗；怪物都是這種線 |
+| 外框 | 細的深色描邊（約 1 格），顏色用深酒紅／深棕（約 `#3a1020`），不要純黑、不要加粗 |
 | 配色 | 明亮飽和、帶柔和明暗（兩到三階），光從左上；沿用 A 款的配色辨識（棕髮、紅圍巾、藍上衣、深色褲子）讓小鎮和戰鬥是同一個人 |
 | 陰影 | 圖裡**不要畫地面陰影**（遊戲自己畫）；身上的明暗照怪物的做法 |
-| 角度 | 背對鏡頭或斜後方（看得到後腦、背、圍巾），面向畫面右上方的怪物 |
-| 尺寸 | 1376×768、純洋紅底 `#ff00ff`、一排多個姿勢；身體約佔畫格高度 70%，匯入後約 **180–220 畫面像素高**（比怪物大，近大遠小） |
-| 姿勢 | 待機、攻擊（往右上衝刺出手）、受傷、閃避（QTE 成功）、勝利、落敗；每格腳底同一條線 |
-| 不要 | 文字、字母、數字、人物以外的東西 |
+| 角度 | 背對鏡頭或斜後方（看得到後腦、背、圍巾），面向畫面**右上方**的怪物（匯入時不要左右翻轉，和怪物相反） |
+| 尺寸 | 1376×768、純洋紅底 `#ff00ff`；**一張 3 個姿勢、分兩張**（和怪物同一條匯入流程：每張取最大的 3 塊當 3 格）；身體約佔畫面高度 70–78%，匯入後約 **180–220 畫面像素高**（比怪物大，近大遠小） |
+| 姿勢 | 第一張：待機、攻擊（往右上衝刺出手）、受傷；第二張：閃避（往旁邊跳開，QTE 成功）、勝利、落敗；每格腳底同一條線、姿勢之間留空隙不要相連 |
+| 不要 | 文字、字母、數字、人物以外的東西（武器可以，但要和人連在一起） |
+| 檔名 | `art-source/battle-hero/hero-back-a.png`（待機、攻擊、受傷）、`hero-back-b.png`（閃避、勝利、落敗）；備用圖加 `-alt` 會被略過 |
+
+### 3.3 Flow 提示詞草稿（給協調端用；兩張各跑一次，只換姿勢那一句）
+```
+Pixel art game sprite sheet, 16-bit JRPG style, bright saturated colours, soft 2-3 step shading lit from the top left,
+thin dark maroon-brown outline (not black), chunky readable pixels (about 5 image pixels per art pixel).
+A young adventurer seen from behind (rear three-quarter view), facing toward the upper right of the picture:
+short brown hair, red scarf, blue tunic, dark trousers, brown boots.
+Three separate poses in one row, evenly spaced, not touching, feet on the same baseline, each about 75% of the image height:
+[sheet A] 1) idle battle stance  2) attack: lunging toward the upper right  3) hurt: recoiling backward
+[sheet B] 1) dodge: hopping sideways  2) victory: fist raised  3) defeat: kneeling
+Flat pure magenta (#ff00ff) background, no ground shadow, no text, no letters, no numbers, no extra objects. 1376x768.
+```
