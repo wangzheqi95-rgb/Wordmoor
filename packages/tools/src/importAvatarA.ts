@@ -25,16 +25,27 @@ export const A_POSES = [
   "think", "think2", "point", "sitChair", "lieSleep", "surprised",
 ] as const;
 
+/**
+ * Sampling pitch per pose where the source draws that figure bigger: the three side-walk figures are ~13% larger
+ * than side-standing in the source sheet, so at one pitch the character grew 4 rows taller while walking
+ * (小黑's play-test, 2026-11-28). Cutting them at a proportionally larger pitch gives every standing / walking pose
+ * the same body height (head top and feet on the same rows).
+ */
+export const POSE_PITCH: Partial<Record<(typeof A_POSES)[number], number>> = {
+  sideWalkA: 34 / 30, sideWalkB: 34 / 30, sideWalkC: 34 / 30,
+};
+
 export function cutFigures(sheetPath: string, scale: number): { frames: Image[]; found: number } {
   const img = removeGreyBackground(readPng(sheetPath));
   const labels = new Int32Array(img.width * img.height);
   const figs = findFigures(img, 4, 1500, labels);
-  const frames = figs.map((f) => {
+  const frames = figs.map((f, k) => {
+    const pitch = scale * (POSE_PITCH[A_POSES[k]] ?? 1);
     const o: Image = { ...img, data: img.data.slice() };
     for (let i = 0; i < labels.length; i++) if (labels[i] !== f.id) o.data[i * 4 + 3] = 0;
     const pad = 10, x0 = Math.max(0, f.x0 - pad), y0 = Math.max(0, f.y0 - pad);
     const c = crop(o, x0, y0, Math.min(img.width - x0, f.x1 - f.x0 + 1 + 2 * pad), Math.min(img.height - y0, f.y1 - f.y0 + 1 + 2 * pad));
-    return anchoredDownsample(c, scale, (f.x0 + f.x1 + 1) / 2 - x0, f.y1 + 1 - y0, A_FRAME - 2, 1, A_FRAME, A_FRAME);
+    return anchoredDownsample(c, pitch, (f.x0 + f.x1 + 1) / 2 - x0, f.y1 + 1 - y0, A_FRAME - 2, 1, A_FRAME, A_FRAME);
   });
   return { frames, found: figs.length };
 }

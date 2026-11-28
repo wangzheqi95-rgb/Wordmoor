@@ -26,7 +26,8 @@ export const FACE_PATCHES: Record<number, [[number, number], [number, number]]> 
 /** Side poses (facing right): the eye was a pale grey pixel; it becomes a dark 1x2 eye at [x, y] (top pixel). */
 export const SIDE_EYES: Record<number, [number, number]> = {
   6: [26, 24], // sideStand
-  8: [27, 19], // sideWalkB
+  7: [25, 22], // sideWalkA (re-cut at the side-walk pitch, importAvatarA POSE_PITCH)
+  8: [27, 22], // sideWalkB
 };
 
 /**
