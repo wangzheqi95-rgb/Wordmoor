@@ -15,3 +15,4 @@ e2e-output/
 
 # Google Flow music sources (videos can be large); only the converted packages/client/public/assets/music/*.m4a is committed
 art-source/music/
+.dev-logs/

@@ -6,15 +6,18 @@ import { existsSync, writeFileSync, readdirSync, statSync, mkdirSync } from "nod
 import { fileURLToPath } from "node:url";
 
 const DIR = fileURLToPath(new URL("../art-source/", import.meta.url));
-const ORIGIN = "https://gemini.google.com";
+// Gemini and Google Flow (labs.google) pages may send; any other origin gets no CORS header.
+const ORIGINS = ["https://gemini.google.com", "https://labs.google"];
+let reqOrigin = "";
 const MAX = 20 * 1024 * 1024;
-// Optional single "avatar/", "scenes/", "monsters/" or "furniture/" subfolder; no other path parts allowed.
-const SUBDIRS = ["avatar/", "scenes/", "monsters/", "furniture/"];
-const okName = (n) => typeof n === "string" && /^((avatar|scenes|monsters|furniture)\/)?[A-Za-z0-9_-][A-Za-z0-9._-]*\.png$/.test(n) && !n.includes("..");
+// Optional single "avatar/", "scenes/", "monsters/", "furniture/" or "d/" (art direction D, 2026-11-29) subfolder; no other path parts allowed.
+const SUBDIRS = ["avatar/", "scenes/", "monsters/", "furniture/", "d/"];
+const okName = (n) => typeof n === "string" && /^((avatar|scenes|monsters|furniture|d)\/)?[A-Za-z0-9_-][A-Za-z0-9._-]*\.png$/.test(n) && !n.includes("..");
 const received = [];
 
 function cors(res) {
-  res.setHeader("Access-Control-Allow-Origin", ORIGIN);
+  res.setHeader("Access-Control-Allow-Origin", ORIGINS.includes(reqOrigin) ? reqOrigin : ORIGINS[0]);
+  res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Methods", "POST, GET, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
   res.setHeader("Access-Control-Allow-Private-Network", "true");
@@ -72,15 +75,16 @@ if (window.name && window.name.startsWith("{")) {
   try { const p = JSON.parse(window.name); window.name = ""; upload(p.files); } catch (e) { document.body.textContent = "bad window.name: " + e; }
 }
 window.addEventListener("message", (ev) => {
-  if (ev.origin !== "https://gemini.google.com") return;
+  if (!["https://gemini.google.com", "https://labs.google"].includes(ev.origin)) return;
   if (ev.data && Array.isArray(ev.data.files)) upload(ev.data.files);
 });
-if (window.opener) window.opener.postMessage("wm-ready", "https://gemini.google.com");
+if (window.opener) for (const o of ["https://gemini.google.com", "https://labs.google"]) { try { window.opener.postMessage("wm-ready", o); } catch (e) {} }
 </script>`;
 
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://127.0.0.1");
+    reqOrigin = String(req.headers.origin ?? "");
     if (req.method === "OPTIONS") { cors(res); res.writeHead(204); res.end(); return; }
     if (req.method === "GET" && url.pathname === "/status") {
       const list = (sub) => (existsSync(DIR + sub) ? readdirSync(DIR + sub) : []).filter((f) => f.endsWith(".png")).map((f) => ({ name: sub + f, bytes: statSync(DIR + sub + f).size }));

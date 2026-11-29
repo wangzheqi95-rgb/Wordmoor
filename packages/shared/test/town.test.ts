@@ -50,5 +50,11 @@ describe("town entrances (house door -> in front of the house)", () => {
     expect(townSpawn("toString")).toEqual(TOWN_SPAWN);
     expect(townSpawn({ x: 1 })).toEqual(TOWN_SPAWN);
     for (const e of Object.values(TOWN_ENTRANCES)) expect(isWalkable(e.x, e.y)).toBe(true);
+    // where you left: a walkable cell is kept, anything else falls back to the plaza; an entrance wins
+    expect(townSpawn(undefined, { x: 38, y: 21 })).toEqual({ x: 38, y: 21 });
+    expect(townSpawn(undefined, { x: 0, y: 0 })).toEqual(TOWN_SPAWN);
+    expect(townSpawn(undefined, { x: 3.5, y: 4 })).toEqual(TOWN_SPAWN);
+    expect(townSpawn(undefined, "x")).toEqual(TOWN_SPAWN);
+    expect(townSpawn("home", { x: 38, y: 21 })).toEqual(TOWN_ENTRANCES.home);
   });
 });

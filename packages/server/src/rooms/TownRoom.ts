@@ -52,13 +52,13 @@ export class TownRoom extends Room {
     return u;
   }
 
-  async onJoin(client: Client, options: { learning?: unknown; native?: unknown; at?: unknown }, user: UserRecord): Promise<void> {
+  async onJoin(client: Client, options: { learning?: unknown; native?: unknown; at?: unknown; pos?: unknown }, user: UserRecord): Promise<void> {
     const learning: LearningLang = isLearningLang(options?.learning) ? options.learning : "en";
     const native: NativeLang = isNativeLang(options?.native) ? options.native : user.native;
     // One presence per account: a second tab replaces the first.
     const old = online.get(user.id);
     if (old) old.client.leave(4001);
-    const player: TownPlayer = { id: user.id, name: user.name, ...townSpawn(options?.at), sprite: "hero_town", learning, native };
+    const player: TownPlayer = { id: user.id, name: user.name, ...townSpawn(options?.at, options?.pos), sprite: "hero_town", learning, native };
     const me: Present = { player, client, room: this, lastStep: 0, blocked: new Set(user.social.blocked), chatFreeText: user.settings.chatFreeText };
     client.userData = { userId: user.id };
     online.set(user.id, me);

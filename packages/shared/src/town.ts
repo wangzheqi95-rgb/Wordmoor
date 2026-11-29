@@ -91,9 +91,16 @@ export const TOWN_SPAWN = { x: 25, y: 15 };
 export const TOWN_ENTRANCES = { home: { x: 39, y: 21 } } as const;
 export type TownEntrance = keyof typeof TOWN_ENTRANCES;
 
-/** Spawn cell for a join: a known entrance, else the plaza. */
-export function townSpawn(at?: unknown): { x: number; y: number } {
-  return typeof at === "string" && Object.prototype.hasOwnProperty.call(TOWN_ENTRANCES, at) ? TOWN_ENTRANCES[at as TownEntrance] : TOWN_SPAWN;
+/**
+ * Spawn cell for a join: a known entrance (walking out of a building), else where you were when you left the town
+ * (the client remembers it - back from a battle, the shop, the menu... you are where you left; 小黑 2026-11-29), else
+ * the plaza (first visit). A remembered cell must be a walkable cell of the map.
+ */
+export function townSpawn(at?: unknown, pos?: unknown): { x: number; y: number } {
+  if (typeof at === "string" && Object.prototype.hasOwnProperty.call(TOWN_ENTRANCES, at)) return TOWN_ENTRANCES[at as TownEntrance];
+  const p = pos as { x?: unknown; y?: unknown } | null | undefined;
+  if (p && Number.isInteger(p.x) && Number.isInteger(p.y) && isWalkable(p.x as number, p.y as number)) return { x: p.x as number, y: p.y as number };
+  return TOWN_SPAWN;
 }
 
 /** Shortest walkable path (4-neighbour BFS), excluding the start; [] if unreachable. */

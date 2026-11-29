@@ -260,6 +260,15 @@ export class AvatarSprite {
     });
   }
 
+  /** Show one frame of an action and stop the timer: the caller drives the frames (town walking follows the steps). */
+  showFrame(action: string, index: number): void {
+    if (this.action === action && this.frameIdx === index && !this.timer) return;
+    this.timer?.remove(); this.timer = null;
+    this.action = action;
+    this.frameIdx = index % AVATAR_ACTIONS[action].frames.length;
+    this.show();
+  }
+
   setConfig(cfg: AvatarConfig): void {
     this.cfg = cfg;
     this.show();
@@ -281,6 +290,8 @@ export class AvatarSprite {
 export const C_ACTION_POSES: Record<string, string[]> = {
   idle: ["frontStand"],
   idleDown: ["frontStand"],
+  idleUp: ["backStand"],
+  idleSide: ["sideStand"],
   correct: ["cheer", "happyJump", "happyJump", "cheer", "cheer", "frontStand"],
   wrong: ["sad"],
   timeout: ["scratch"],

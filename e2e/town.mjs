@@ -5,7 +5,7 @@ import { assert, launch, sceneTexts, startProcess, waitScene, enterGame } from "
 import { startGameServer } from "../packages/server/src/index.ts";
 import { LocalJsonRepository } from "../packages/server/src/repo/jsonRepo.ts";
 
-const CLIENT_PORT = 5197;
+const CLIENT_PORT = Number(process.env.TOWN_E2E_PORT ?? 5197);
 const outDir = new URL("../e2e-output/", import.meta.url).pathname;
 mkdirSync(outDir, { recursive: true });
 const server = await startGameServer({ port: 0, dataFile: null }, new LocalJsonRepository(null));
@@ -54,7 +54,7 @@ try {
   await townEval(a, "s.net.chat({ kind: 'preset', phrase: 'thanks' });");
   await b.waitForFunction(() => {
     const o = [...window.__game.scene.getScene("Town").others.values()][0];
-    return o.bubble && o.bubble.list.some((c) => c.text === "ありがとう！");
+    return o.bubble && o.bubble.getData("text") === "ありがとう！";
   }, null, { timeout: 5000 });
   assert(true, "preset phrase shown in the viewer's language (ja)");
   await b.screenshot({ path: `${outDir}/town-b.png` });

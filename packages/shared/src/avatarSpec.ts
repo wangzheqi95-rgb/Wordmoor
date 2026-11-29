@@ -70,6 +70,8 @@ export const AVATAR_ACTIONS: Record<string, { tier: 1 | 2 | 3; fps: number; loop
   lose: { tier: 1, fps: 5, loop: false, frames: [F("front", "slump", "stand", 1, 0, 2, true, "sad"), F("front", "slump", "wide", 3, 0, 4, true, "sad"), F("front", "slump", "sit", 6, 0, 7, true, "sad"), F("front", "slump", "sit", 6, 0, 8, true, "sleepy")] },
   card: { tier: 1, fps: 8, loop: false, frames: [F("front", "half", "stand", 0, 0, 0, false, "focused"), F("front", "oneUp", "stand", -1, 0, -1, false, "focused"), F("front", "oneUp", "stand", -1, 0, -1, false, "excited")] },
   // tier 2: town
+  idleUp: { tier: 2, fps: 3, loop: true, frames: [F("back", "backStand", "backStand", 0, 0, 0, false, "calm")] },
+  idleSide: { tier: 2, fps: 3, loop: true, frames: [F("side", "sideStand", "sideStand", 0, 0, 0, false, "calm")] },
   idleDown: { tier: 2, fps: 3, loop: true, frames: [F("front", "down", "stand", 0, 0, 0, false, "calm"), F("front", "down", "stand", 1, 0, 1, false, "calm")] },
   walkDown: { tier: 2, fps: 8, loop: true, frames: [F("front", "down", "stepA", 0, 0, 0, false, "calm"), F("front", "down", "stand", -1, 0, -1, false, "calm"), F("front", "down", "stepB", 0, 0, 0, false, "calm"), F("front", "down", "stand", -1, 0, -1, false, "calm")] },
   walkSide: { tier: 2, fps: 8, loop: true, frames: [F("side", "sideA", "sideA", 0, 0, 0, false, "calm"), F("side", "sideStand", "sideStand", -1, 0, -1, false, "calm"), F("side", "sideB", "sideB", 0, 0, 0, false, "calm"), F("side", "sideStand", "sideStand", -1, 0, -1, false, "calm")] },

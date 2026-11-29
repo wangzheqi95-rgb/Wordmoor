@@ -5,7 +5,7 @@ import { startGameServer } from "../packages/server/src/index.ts";
 import { LocalJsonRepository } from "../packages/server/src/repo/jsonRepo.ts";
 import { countGoal } from "../packages/server/src/goals.ts";
 
-const CLIENT_PORT = 5197;
+const CLIENT_PORT = Number(process.env.FRIENDS_E2E_PORT ?? 5194);
 const outDir = new URL("../e2e-output/", import.meta.url).pathname;
 mkdirSync(outDir, { recursive: true });
 
