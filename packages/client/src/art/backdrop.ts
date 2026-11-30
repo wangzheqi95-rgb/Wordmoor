@@ -77,6 +77,17 @@ export function buildOcclusion(scene: Phaser.Scene, textureKey: string, occ: boo
  * Each object is split into 2-px columns, each drawn at the depth of its lowest pixel, so a character standing in
  * front of a leg is in front and one behind the panel is covered.
  */
+/** Grass (yellow-green to green) and light dirt: floor colours, never part of an object's edge. */
+function isGround(r: number, g: number, b: number): boolean {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, v = mx / 255, s = mx ? d / mx : 0;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  if (h >= 45 && h <= 160 && s > 0.2) return true;           // grass
+  if (h >= 28 && h < 45 && s > 0.22 && v > 0.6) return true;   // light dirt / path
+  return false;
+}
+
 export function buildObjectOcclusion(scene: Phaser.Scene, textureKey: string, objects: { name: string; poly: [number, number][] }[]): Phaser.GameObjects.Image[] {
   const out: Phaser.GameObjects.Image[] = [];
   const src = scene.textures.get(textureKey).getSourceImage() as HTMLImageElement;
@@ -93,6 +104,19 @@ export function buildObjectOcclusion(scene: Phaser.Scene, textureKey: string, ob
     ob.poly.forEach(([x, y], i) => (i ? mc.lineTo(x - x0 + 0.5, y - y0 + 0.5) : mc.moveTo(x - x0 + 0.5, y - y0 + 0.5)));
     mc.closePath(); mc.fill();
     const md = mc.getImageData(0, 0, w, h).data;
+    // leave out ground (grass green, light dirt) near the outline: a generous outline must not take a sliver of floor
+    const pic = document.createElement("canvas");
+    pic.width = w; pic.height = h;
+    const pc = pic.getContext("2d")!;
+    pc.drawImage(src, x0, y0, w, h, 0, 0, w, h);
+    const pd = pc.getImageData(0, 0, w, h).data;
+    const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && md[(y * w + x) * 4 + 3] >= 128;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!inside(x, y)) continue;
+      let nearEdge = false;
+      for (let dy = -3; dy <= 3 && !nearEdge; dy++) for (let dx = -3; dx <= 3; dx++) if (!inside(x + dx, y + dy)) { nearEdge = true; break; }
+      if (nearEdge && isGround(pd[(y * w + x) * 4], pd[(y * w + x) * 4 + 1], pd[(y * w + x) * 4 + 2])) md[(y * w + x) * 4 + 3] = 0;
+    }
     for (let cx = 0; cx < w; cx += 2) {
       const cw = Math.min(2, w - cx);
       let top = -1, bottom = -1;

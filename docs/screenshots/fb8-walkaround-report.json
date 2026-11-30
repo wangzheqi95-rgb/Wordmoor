@@ -3,18 +3,21 @@
   "object": "board",
   "points": 57,
   "hidden": 0,
+  "minVisible": 97,
   "hiddenAt": []
  },
  {
   "object": "lamp",
   "points": 32,
   "hidden": 0,
+  "minVisible": 102,
   "hiddenAt": []
  },
  {
   "object": "bench",
   "points": 22,
   "hidden": 0,
+  "minVisible": 98,
   "hiddenAt": []
  }
 ]

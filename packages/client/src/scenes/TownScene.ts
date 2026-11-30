@@ -93,6 +93,8 @@ export class TownScene extends Phaser.Scene {
   /** Cut-out objects (board, lamp, bench): faded while the player stands behind one, so you always see yourself. */
   private objectPieces: Phaser.GameObjects.Image[] = [];
   private objectFaded = new Set<number>();
+  /** Floating place signs: they fade too while they cover the player. */
+  private spotSigns: Phaser.GameObjects.Container[] = [];
   private glowCam!: Phaser.Cameras.Scene2D.Camera;
   private light: ReturnType<typeof timeLight> | null = null;
   private diagToggle = false;
@@ -124,6 +126,9 @@ export class TownScene extends Phaser.Scene {
     music.play("town");
     this.others.clear();
     this.worldObjs = [];
+    this.spotSigns = [];
+    this.objectPieces = [];
+    this.objectFaded = new Set();
     this.uiObjs = [];
     this.me = null;
     this.follow = null;
@@ -186,6 +191,7 @@ export class TownScene extends Phaser.Scene {
     for (const sp of TOWN_SPOTS) {
       const label = text(this, 0, 0, `${sp.icon} ${t(sp.labelKey)}`, 11, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2b1d33", 4);
       const c = this.add.container(sp.at.x, sp.at.y, [label]).setDepth(5000).setSize(label.width + 10, label.height + 8);
+      this.spotSigns.push(c);
       c.setInteractive({ useHandCursor: true }).on("pointerup", () => this.onSpotTap(sp));
       this.tweens.add({ targets: c, y: sp.at.y - 3, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
       this.world(c);
@@ -341,8 +347,13 @@ export class TownScene extends Phaser.Scene {
    * turns half see-through until you step out (小黑 2026-11-30: standing behind the notice board hid the character).
    */
   private fadeObjectsInFront(a: Avatar): void {
+    const hb0 = a.sprite.getBounds();
+    for (const c of this.spotSigns) {
+      const w = c.width / 2, h = c.height / 2, over = !(c.x + w < hb0.x || c.x - w > hb0.right || c.y + h < hb0.y || c.y - h > hb0.bottom);
+      c.setAlpha(over ? 0.35 : 1);
+    }
     if (!this.objectPieces.length) return;
-    const hb = a.sprite.getBounds(), feet = a.pos.y, front = new Set<number>();
+    const hb = hb0, feet = a.pos.y, front = new Set<number>();
     for (const p of this.objectPieces) {
       if (p.depth <= feet) continue;
       if (p.x + p.displayWidth < hb.x || p.x > hb.right || p.y + p.displayHeight < hb.y || p.y > hb.bottom) continue;
@@ -351,7 +362,7 @@ export class TownScene extends Phaser.Scene {
     if (front.size === this.objectFaded.size && [...front].every((k) => this.objectFaded.has(k))) return;
     this.objectFaded = front;
     for (const p of this.objectPieces) {
-      const target = front.has(p.getData("object") as number) ? 0.45 : 1;
+      const target = front.has(p.getData("object") as number) ? 0.25 : 1;
       if (p.alpha !== target) this.tweens.add({ targets: p, alpha: target, duration: 160 });
     }
   }

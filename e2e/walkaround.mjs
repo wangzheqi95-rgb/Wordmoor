@@ -1,7 +1,7 @@
 // E2E: walk around every cut-out object in the town (notice board, street lamp, bench) and check the hero is
 // always visible: in front, beside, and behind (behind = the object fades, the hero still shows).
 // For each walkable cell around an object: screenshot with the hero, again with the hero hidden; the difference in
-// the hero's box must be big enough. Writes docs/screenshots/fb8-walkaround-<object>.png (red frame = failed).
+// the hero's box must be at least 80% of the hero's own pixels (its opaque frame pixels at screen size). Writes docs/screenshots/fb8-walkaround-<object>.png (red frame = failed).
 // Run: npm run build && node e2e/walkaround.mjs
 import { writeFileSync } from "node:fs";
 import { assert, launch, startProcess } from "./lib.mjs";
@@ -35,6 +35,14 @@ try {
       // client-side placement (the server is not asked: this only checks drawing)
       await page.evaluate(([x, y]) => { const s = window.__game.scene.getScene("Town"); s.moveAvatar(s.me, x, y, true); s.me.label.setVisible(false); }, [x, y]);
       await page.waitForTimeout(260);
+      const area = await page.evaluate(() => {
+        const s = window.__game.scene.getScene("Town"), sp = s.me.sprite, f = sp.frame, src = f.source.image;
+        const c = document.createElement("canvas"); c.width = f.cutWidth; c.height = f.cutHeight;
+        const g = c.getContext("2d"); g.drawImage(src, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+        const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+        const k = sp.scaleX * s.cameras.main.zoom * (1280 / 960);
+        return n * k * k;
+      });
       const box = await page.evaluate(() => { const s = window.__game.scene.getScene("Town"), cam = s.cameras.main, sp = s.me.sprite, b = sp.getBounds(); const k = 1280 / 960; return { x: Math.round((b.x - cam.worldView.x) * cam.zoom * k), y: Math.round((b.y - cam.worldView.y) * cam.zoom * k), w: Math.round(b.width * cam.zoom * k), h: Math.round(b.height * cam.zoom * k) }; });
       const clip = { x: Math.max(0, box.x - 30), y: Math.max(0, box.y - 20), width: box.w + 60, height: box.h + 30 };
       const withHero = await page.screenshot({ clip });
@@ -48,12 +56,13 @@ try {
         const c = document.createElement("canvas"); c.width = ia.width; c.height = ia.height;
         const g = c.getContext("2d"); g.drawImage(ia, 0, 0); const da = g.getImageData(0, 0, c.width, c.height).data;
         g.clearRect(0, 0, c.width, c.height); g.drawImage(ib, 0, 0); const db = g.getImageData(0, 0, c.width, c.height).data;
-        let n = 0; for (let i = 0; i < da.length; i += 4) if (Math.abs(da[i] - db[i]) + Math.abs(da[i + 1] - db[i + 1]) + Math.abs(da[i + 2] - db[i + 2]) > 60) n++;
+        let n = 0; for (let i = 0; i < da.length; i += 4) if (Math.abs(da[i] - db[i]) + Math.abs(da[i + 1] - db[i + 1]) + Math.abs(da[i + 2] - db[i + 2]) > 30) n++; // any visible change (dark hair on a dark trunk changes little)
         return n;
       }, [withHero.toString("base64"), without.toString("base64")]);
-      const visible = diff > 250; // the hero is ~60x60 screen px: a few hundred changed pixels at least
+      const share = diff / Math.max(1, area);
+      const visible = share >= 0.8; // at least 80% of the hero's pixels show (in front, beside, or through a faded object)
       total++; if (!visible) fails++;
-      shots.push({ x, y, png: withHero.toString("base64"), visible, diff });
+      shots.push({ x, y, png: withHero.toString("base64"), visible, diff, share: Math.round(share * 100) });
     }
     // contact sheet
     const sheet = await page.evaluate(async (shots) => {
@@ -66,12 +75,12 @@ try {
         const x = (i % cols) * cw, y = Math.floor(i / cols) * (ch + 16);
         g.drawImage(im, 0, 0, im.width, im.height, x + 2, y + 2, cw - 4, ch - 4);
         g.strokeStyle = shots[i].visible ? "#8cb33f" : "#ff3030"; g.lineWidth = 3; g.strokeRect(x + 1, y + 1, cw - 2, ch - 2);
-        g.fillStyle = "#fff6dc"; g.font = "12px sans-serif"; g.fillText(`(${shots[i].x},${shots[i].y}) ${shots[i].visible ? "OK" : "被遮"}`, x + 4, y + ch + 12);
+        g.fillStyle = "#fff6dc"; g.font = "12px sans-serif"; g.fillText(`(${shots[i].x},${shots[i].y}) ${shots[i].share}% ${shots[i].visible ? "OK" : "被遮"}`, x + 4, y + ch + 12);
       });
       return c.toDataURL("image/png").split(",")[1];
-    }, shots.map((s) => ({ x: s.x, y: s.y, png: s.png, visible: s.visible })));
+    }, shots.map((s) => ({ x: s.x, y: s.y, png: s.png, visible: s.visible, share: s.share })));
     writeFileSync(`docs/screenshots/fb8-walkaround-${ob.name}.png`, Buffer.from(sheet, "base64"));
-    report.push({ object: ob.name, points: total, hidden: fails, hiddenAt: shots.filter((s) => !s.visible).map((s) => `(${s.x},${s.y})`) });
+    report.push({ object: ob.name, points: total, hidden: fails, minVisible: Math.min(...shots.map((s) => s.share)), hiddenAt: shots.filter((s) => !s.visible).map((s) => `(${s.x},${s.y}) ${s.share}%`) });
     assert(fails === 0, `${ob.name}: hero visible at all ${total} points around it${fails ? ` - hidden at ${shots.filter((s) => !s.visible).map((s) => `(${s.x},${s.y})`).join(" ")}` : ""}`);
   }
   assert(errors.length === 0, `no page errors ${errors.join(" | ")}`);
