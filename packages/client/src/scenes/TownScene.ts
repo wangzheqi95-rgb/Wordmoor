@@ -325,7 +325,7 @@ export class TownScene extends Phaser.Scene {
     this.removeAvatar(p.id);
     let av: AvatarSprite | undefined;
     let sprite: Phaser.GameObjects.Image;
-    if (AvatarRenderer.styleD(this)) {
+    if (AvatarRenderer.walkD(this)) {
       // D hero (2026-11-29): ~64 world px tall (a door of the new town is ~1.3x that); one look for everyone for now
       av = new AvatarSprite(this, new AvatarRenderer(this, "d"), state.avatar ?? defaultAvatar(), 0, 0, D_HERO_WORLD_H / (AvatarRenderer.dFrame(this).h * 0.8), "soft");
       av.play("idleDown");

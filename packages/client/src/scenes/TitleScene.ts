@@ -98,7 +98,7 @@ export class TitleScene extends Phaser.Scene {
    */
   private createC(): void {
     const W = this.scale.width, H = this.scale.height, portrait = H > W;
-    const d = AvatarRenderer.styleD(this) && this.townKey() !== "scene_town";
+    const d = AvatarRenderer.walkD(this) && this.townKey() !== "scene_town";
     // open plaza (picture pixels) where the hero stands: below the well on the C town, the dirt square on the D town
     const IW = 1376, IH = 768, FX = d ? 640 : 705, FY = d ? 470 : 500;
     // same pixel density as the hero (3 screen px per art pixel): the town's detail is ~1.5 picture px, so zoom 2

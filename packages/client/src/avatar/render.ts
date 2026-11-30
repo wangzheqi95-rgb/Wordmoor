@@ -41,6 +41,11 @@ export class AvatarRenderer {
 
   /** Art direction D hero loaded (walking sheet; town and house use it, 2026-11-29). */
   static styleD(scene: Phaser.Scene): boolean { return scene.textures.exists("avd_hero"); }
+  /**
+   * Walk the town / house as the D hero? Off by default since 2026-11-30: 小黑 found the previous (style A, simpler)
+   * walk better than the D sheet's walk; the D walk stays available in Settings ("hero walk").
+   */
+  static walkD(scene: Phaser.Scene): boolean { return AvatarRenderer.styleD(scene) && state.settings.heroWalk === "d"; }
   /** D sheet frame size (art px). */
   static dFrame(scene: Phaser.Scene): { w: number; h: number } {
     const d = scene.registry.get("avatarD") as { frameW: number; frameH: number } | undefined;

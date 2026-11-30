@@ -46,6 +46,7 @@ export class SettingsScene extends Phaser.Scene {
       }],
       [t("settings.townLobby"), onOff(s.townLobby), () => { s.townLobby = !s.townLobby; save(); this.draw(); }],
       [t("settings.qte"), onOff(s.qte), () => { s.qte = !s.qte; save(); this.draw(); }],
+      [t("settings.heroWalk"), s.heroWalk === "d" ? t("settings.heroWalkD") : t("settings.heroWalkClassic"), () => { s.heroWalk = s.heroWalk === "d" ? "classic" : "d"; save(); this.draw(); }],
       [t("settings.lighting"), s.lighting === "day" ? t("settings.lightDay") : t("settings.lightReal"), () => { s.lighting = s.lighting === "day" ? "real" : "day"; save(); this.draw(); }],
     ];
     // two columns on a wide (landscape) screen, one on a phone; everything fits above the back button

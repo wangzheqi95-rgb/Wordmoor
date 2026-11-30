@@ -354,7 +354,7 @@ export class HouseScene extends Phaser.Scene {
       this.walkTo(c);
     });
     const pos = this.heroPos(this.heroAt);
-    if (AvatarRenderer.styleD(this)) {
+    if (AvatarRenderer.walkD(this)) {
       // D hero: about 1.7 floor cells tall
       const heroH = this.iso ? this.iso.heroH : 1.7 * G.ch;
       this.heroAv = new AvatarSprite(this, new AvatarRenderer(this, "d"), state.avatar ?? defaultAvatar(), pos.x, pos.y, heroH / (AvatarRenderer.dFrame(this).h * 0.8), "soft");

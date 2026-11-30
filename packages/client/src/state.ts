@@ -50,10 +50,12 @@ export interface ClientSettings {
   qte: boolean;
   /** Scene light: follow the real time of day (default) or always daylight (art/timeLight.ts). */
   lighting: "real" | "day";
+  /** Hero in town / house: the previous style-A walk ("classic", default) or the D sheet ("d"). */
+  heroWalk: "classic" | "d";
 }
 
 const prefersReducedMotion = (): boolean => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
-const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5, listening: true, charStyle: "a", reduceMotion: prefersReducedMotion(), timeScale: 1, townLobby: true, qte: true, lighting: "real" };
+const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5, listening: true, charStyle: "a", reduceMotion: prefersReducedMotion(), timeScale: 1, townLobby: true, qte: true, lighting: "real", heroWalk: "classic" };
 
 /** Whether decorative motion (shake, blinking, drifting) may play (accessibility setting). */
 export const motionOK = (): boolean => !state.settings.reduceMotion;
