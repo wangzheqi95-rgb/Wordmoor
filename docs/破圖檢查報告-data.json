@@ -1,0 +1,1242 @@
+[
+ {
+  "file": "monstersC/abacusCrab.png",
+  "group": "monster",
+  "size": "402x112（3 格 134x112）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   111,
+   111,
+   111
+  ],
+  "heights": [
+   105,
+   108,
+   110
+  ],
+  "feetSpread": 0,
+  "heightSpread": 5
+ },
+ {
+  "file": "monstersC/bellGolem.png",
+  "group": "monster",
+  "size": "474x152（3 格 158x152）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   151,
+   151,
+   151
+  ],
+  "heights": [
+   150,
+   143,
+   147
+  ],
+  "feetSpread": 0,
+  "heightSpread": 7
+ },
+ {
+  "file": "monstersC/bridgeTurtle.png",
+  "group": "monster",
+  "size": "423x125（3 格 141x125）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   124,
+   124,
+   124
+  ],
+  "heights": [
+   105,
+   109,
+   124
+  ],
+  "feetSpread": 0,
+  "heightSpread": 19
+ },
+ {
+  "file": "monstersC/busSnail.png",
+  "group": "monster",
+  "size": "429x85（3 格 143x85）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   84,
+   84,
+   84
+  ],
+  "heights": [
+   84,
+   84,
+   84
+  ],
+  "feetSpread": 0,
+  "heightSpread": 0
+ },
+ {
+  "file": "monstersC/candleGhost.png",
+  "group": "monster",
+  "size": "435x175（3 格 145x175）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   174,
+   174,
+   174
+  ],
+  "heights": [
+   173,
+   145,
+   150
+  ],
+  "feetSpread": 0,
+  "heightSpread": 28
+ },
+ {
+  "file": "monstersC/chalkSprite.png",
+  "group": "monster",
+  "size": "390x125（3 格 130x125）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   124,
+   124,
+   124
+  ],
+  "heights": [
+   123,
+   109,
+   124
+  ],
+  "feetSpread": 0,
+  "heightSpread": 15
+ },
+ {
+  "file": "monstersC/clockkeeper.png",
+  "group": "monster",
+  "size": "501x166（3 格 167x166）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   165,
+   165,
+   165
+  ],
+  "heights": [
+   143,
+   137,
+   165
+  ],
+  "feetSpread": 0,
+  "heightSpread": 28
+ },
+ {
+  "file": "monstersC/coinPurse.png",
+  "group": "monster",
+  "size": "390x127（3 格 130x127）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   126,
+   126,
+   126
+  ],
+  "heights": [
+   124,
+   107,
+   126
+  ],
+  "feetSpread": 0,
+  "heightSpread": 19
+ },
+ {
+  "file": "monstersC/eraserSlime.png",
+  "group": "monster",
+  "size": "453x77（3 格 151x77）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   76,
+   76,
+   76
+  ],
+  "heights": [
+   76,
+   70,
+   76
+  ],
+  "feetSpread": 0,
+  "heightSpread": 6
+ },
+ {
+  "file": "monstersC/gatekeeper.png",
+  "group": "monster",
+  "size": "777x216（3 格 259x216）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   215,
+   215,
+   215
+  ],
+  "heights": [
+   203,
+   169,
+   215
+  ],
+  "feetSpread": 0,
+  "heightSpread": 46
+ },
+ {
+  "file": "monstersC/grimoire.png",
+  "group": "monster",
+  "size": "423x130（3 格 141x130）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   129,
+   129,
+   129
+  ],
+  "heights": [
+   129,
+   121,
+   120
+  ],
+  "feetSpread": 0,
+  "heightSpread": 9
+ },
+ {
+  "file": "monstersC/lampSprite.png",
+  "group": "monster",
+  "size": "420x152（3 格 140x152）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   151,
+   151,
+   151
+  ],
+  "heights": [
+   151,
+   135,
+   139
+  ],
+  "feetSpread": 0,
+  "heightSpread": 16
+ },
+ {
+  "file": "monstersC/leafFox.png",
+  "group": "monster",
+  "size": "465x112（3 格 155x112）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   111,
+   111,
+   111
+  ],
+  "heights": [
+   95,
+   87,
+   111
+  ],
+  "feetSpread": 0,
+  "heightSpread": 24
+ },
+ {
+  "file": "monstersC/mapScroll.png",
+  "group": "monster",
+  "size": "423x183（3 格 141x183）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   182,
+   182,
+   182
+  ],
+  "heights": [
+   164,
+   164,
+   181
+  ],
+  "feetSpread": 0,
+  "heightSpread": 17
+ },
+ {
+  "file": "monstersC/paperBat.png",
+  "group": "monster",
+  "size": "624x149（3 格 208x149）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   148,
+   148,
+   148
+  ],
+  "heights": [
+   143,
+   148,
+   144
+  ],
+  "feetSpread": 0,
+  "heightSpread": 5
+ },
+ {
+  "file": "monstersC/pencilBird.png",
+  "group": "monster",
+  "size": "429x112（3 格 143x112）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   111,
+   111,
+   111
+  ],
+  "heights": [
+   109,
+   110,
+   99
+  ],
+  "feetSpread": 0,
+  "heightSpread": 11
+ },
+ {
+  "file": "monstersC/quillOwl.png",
+  "group": "monster",
+  "size": "492x122（3 格 164x122）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   121,
+   121,
+   121
+  ],
+  "heights": [
+   106,
+   110,
+   121
+  ],
+  "feetSpread": 0,
+  "heightSpread": 15
+ },
+ {
+  "file": "monstersC/rainCloud.png",
+  "group": "monster",
+  "size": "471x115（3 格 157x115）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   114,
+   114,
+   114
+  ],
+  "heights": [
+   112,
+   91,
+   114
+  ],
+  "feetSpread": 0,
+  "heightSpread": 23
+ },
+ {
+  "file": "monstersC/schoolbagMimic.png",
+  "group": "monster",
+  "size": "459x129（3 格 153x129）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   128,
+   128,
+   128
+  ],
+  "heights": [
+   124,
+   126,
+   127
+  ],
+  "feetSpread": 0,
+  "heightSpread": 3
+ },
+ {
+  "file": "monstersC/seasonKeeper.png",
+  "group": "monster",
+  "size": "720x224（3 格 240x224）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   223,
+   223,
+   223
+  ],
+  "heights": [
+   217,
+   195,
+   223
+  ],
+  "feetSpread": 0,
+  "heightSpread": 28
+ },
+ {
+  "file": "monstersC/snowBunny.png",
+  "group": "monster",
+  "size": "471x142（3 格 157x142）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   141,
+   141,
+   141
+  ],
+  "heights": [
+   141,
+   124,
+   135
+  ],
+  "feetSpread": 0,
+  "heightSpread": 17
+ },
+ {
+  "file": "monstersC/stationmaster.png",
+  "group": "monster",
+  "size": "651x204（3 格 217x204）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   203,
+   203,
+   203
+  ],
+  "heights": [
+   189,
+   178,
+   203
+  ],
+  "feetSpread": 0,
+  "heightSpread": 25
+ },
+ {
+  "file": "monstersC/stoneGolem.png",
+  "group": "monster",
+  "size": "453x138（3 格 151x138）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   137,
+   137,
+   137
+  ],
+  "heights": [
+   133,
+   128,
+   137
+  ],
+  "feetSpread": 0,
+  "heightSpread": 9
+ },
+ {
+  "file": "monstersC/sunflowerImp.png",
+  "group": "monster",
+  "size": "480x146（3 格 160x146）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   145,
+   145,
+   145
+  ],
+  "heights": [
+   145,
+   137,
+   135
+  ],
+  "feetSpread": 0,
+  "heightSpread": 10
+ },
+ {
+  "file": "monstersC/thunderDrum.png",
+  "group": "monster",
+  "size": "528x133（3 格 176x133）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   132,
+   132,
+   132
+  ],
+  "heights": [
+   132,
+   131,
+   131
+  ],
+  "feetSpread": 0,
+  "heightSpread": 1
+ },
+ {
+  "file": "monstersC/ticketMoth.png",
+  "group": "monster",
+  "size": "411x102（3 格 137x102）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   101,
+   101,
+   101
+  ],
+  "heights": [
+   101,
+   95,
+   99
+  ],
+  "feetSpread": 0,
+  "heightSpread": 6
+ },
+ {
+  "file": "monstersC/waxCrab.png",
+  "group": "monster",
+  "size": "654x112（3 格 218x112）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   111,
+   111,
+   111
+  ],
+  "heights": [
+   111,
+   108,
+   108
+  ],
+  "feetSpread": 0,
+  "heightSpread": 3
+ },
+ {
+  "file": "monstersC/windKite.png",
+  "group": "monster",
+  "size": "522x146（3 格 174x146）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   145,
+   145,
+   145
+  ],
+  "heights": [
+   145,
+   97,
+   143
+  ],
+  "feetSpread": 0,
+  "heightSpread": 48
+ },
+ {
+  "file": "furnitureC/bed_small.png",
+  "group": "furniture",
+  "size": "139x193",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/bed_big.png",
+  "group": "furniture",
+  "size": "175x199",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/table_round.png",
+  "group": "furniture",
+  "size": "173x151",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/table_square.png",
+  "group": "furniture",
+  "size": "160x157",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/stool.png",
+  "group": "furniture",
+  "size": "98x115",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/chair.png",
+  "group": "furniture",
+  "size": "113x175",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/bookshelf.png",
+  "group": "furniture",
+  "size": "153x203",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/dresser.png",
+  "group": "furniture",
+  "size": "170x146",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/chest.png",
+  "group": "furniture",
+  "size": "153x128",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/fireplace.png",
+  "group": "furniture",
+  "size": "172x209",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/stove.png",
+  "group": "furniture",
+  "size": "129x191",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/wardrobe.png",
+  "group": "furniture",
+  "size": "152x209",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/rug_striped.png",
+  "group": "furniture",
+  "size": "170x77",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/rug_round.png",
+  "group": "furniture",
+  "size": "170x112",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/plant.png",
+  "group": "furniture",
+  "size": "125x169",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/vase_stand.png",
+  "group": "furniture",
+  "size": "74x181",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/floor_lamp.png",
+  "group": "furniture",
+  "size": "89x187",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/wall_clock.png",
+  "group": "furniture",
+  "size": "122x124",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/painting.png",
+  "group": "furniture",
+  "size": "155x139",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/window.png",
+  "group": "furniture",
+  "size": "153x135",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/desk.png",
+  "group": "furniture",
+  "size": "161x139",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/armchair.png",
+  "group": "furniture",
+  "size": "163x166",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/barrel.png",
+  "group": "furniture",
+  "size": "132x157",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "furnitureC/crate.png",
+  "group": "furniture",
+  "size": "121x157",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "avatarA/full.png",
+  "group": "hero A (town / battle)",
+  "size": "1188x44（27 格 44x44）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42,
+   42
+  ],
+  "heights": [
+   29,
+   31,
+   29,
+   29,
+   31,
+   31,
+   30,
+   30,
+   30,
+   30,
+   31,
+   31,
+   35,
+   35,
+   36,
+   38,
+   37,
+   36,
+   36,
+   36,
+   29,
+   32,
+   32,
+   32,
+   32,
+   16,
+   31
+  ],
+  "feetSpread": 0,
+  "heightSpread": 22
+ },
+ {
+  "file": "avatarD/hero.png",
+  "group": "hero D (walk)",
+  "size": "930x93（15 格 62x93）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   92,
+   92,
+   92,
+   92,
+   92,
+   92,
+   92,
+   92,
+   92,
+   92,
+   92,
+   92,
+   92,
+   92,
+   92
+  ],
+  "heights": [
+   75,
+   77,
+   77,
+   75,
+   77,
+   77,
+   78,
+   78,
+   78,
+   78,
+   77,
+   77,
+   75,
+   77,
+   77
+  ],
+  "feetSpread": 0,
+  "heightSpread": 3
+ },
+ {
+  "file": "avatarD/battle.png",
+  "group": "hero D (battle)",
+  "size": "615x115（5 格 123x115）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [],
+  "feet": [
+   113,
+   113,
+   113,
+   113,
+   113
+  ],
+  "heights": [
+   89,
+   88,
+   87,
+   88,
+   92
+  ],
+  "feetSpread": 0,
+  "heightSpread": 5
+ },
+ {
+  "file": "sprites/battle/hero.png",
+  "group": "battle",
+  "size": "256x64（4 格 64x64）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [
+   "第 2 格：左、右"
+  ],
+  "feet": [
+   62,
+   62,
+   62,
+   62
+  ],
+  "heights": [
+   43,
+   42,
+   46,
+   49
+  ],
+  "feetSpread": 0,
+  "heightSpread": 7
+ },
+ {
+  "file": "sprites/battle/rival.png",
+  "group": "battle",
+  "size": "256x64（4 格 64x64）",
+  "fringe": 0,
+  "semi": 0,
+  "cut": [
+   "第 2 格：左、右"
+  ],
+  "feet": [
+   62,
+   62,
+   62,
+   62
+  ],
+  "heights": [
+   43,
+   42,
+   46,
+   49
+  ],
+  "feetSpread": 0,
+  "heightSpread": 7
+ },
+ {
+  "file": "objects/furn_straw_bed.png",
+  "group": "furniture",
+  "size": "32x30",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/furn_plank_table.png",
+  "group": "furniture",
+  "size": "32x23",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/furn_stool.png",
+  "group": "furniture",
+  "size": "13x16",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/furn_potted_fern.png",
+  "group": "furniture",
+  "size": "13x32",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/furn_bookshelf.png",
+  "group": "furniture",
+  "size": "23x40",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/furn_woven_rug.png",
+  "group": "furniture",
+  "size": "48x27",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "sprites/battle/paperBat.png",
+  "group": "battle",
+  "size": "64x64",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "sprites/battle/grimoire.png",
+  "group": "battle",
+  "size": "64x64",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "sprites/battle/candleGhost.png",
+  "group": "battle",
+  "size": "64x64",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "sprites/battle/stoneGolem.png",
+  "group": "battle",
+  "size": "64x64",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "sprites/battle/quillOwl.png",
+  "group": "battle",
+  "size": "64x64",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "sprites/battle/waxCrab.png",
+  "group": "battle",
+  "size": "64x64",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/obj_cottage.png",
+  "group": "town",
+  "size": "64x63",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/obj_cottage.png",
+  "group": "town",
+  "size": "128x126",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/obj_tree.png",
+  "group": "town",
+  "size": "32x38",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/obj_tree.png",
+  "group": "town",
+  "size": "64x77",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/obj_bush.png",
+  "group": "town",
+  "size": "24x21",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/obj_bush.png",
+  "group": "town",
+  "size": "48x41",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/obj_lamp.png",
+  "group": "town",
+  "size": "11x32",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/obj_lamp.png",
+  "group": "town",
+  "size": "22x64",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/obj_board.png",
+  "group": "town",
+  "size": "32x32",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/obj_board.png",
+  "group": "town",
+  "size": "64x64",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/obj_well.png",
+  "group": "town",
+  "size": "23x32",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/obj_well.png",
+  "group": "town",
+  "size": "46x64",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/obj_bench.png",
+  "group": "town",
+  "size": "27x24",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/obj_bench.png",
+  "group": "town",
+  "size": "54x48",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/obj_fountain.png",
+  "group": "town",
+  "size": "48x48",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/obj_fountain.png",
+  "group": "town",
+  "size": "96x96",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/furn_straw_bed.png",
+  "group": "furniture",
+  "size": "64x59",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/furn_plank_table.png",
+  "group": "furniture",
+  "size": "64x46",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/furn_stool.png",
+  "group": "furniture",
+  "size": "26x32",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/furn_bookshelf.png",
+  "group": "furniture",
+  "size": "47x80",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/furn_woven_rug.png",
+  "group": "furniture",
+  "size": "96x53",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/furn_potted_fern.png",
+  "group": "furniture",
+  "size": "26x64",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/furn_mirror.png",
+  "group": "furniture",
+  "size": "16x30",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/furn_mirror.png",
+  "group": "furniture",
+  "size": "32x61",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects/furn_desk.png",
+  "group": "furniture",
+  "size": "29x32",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ },
+ {
+  "file": "objects2x/furn_desk.png",
+  "group": "furniture",
+  "size": "58x64",
+  "fringe": 0,
+  "semi": 0,
+  "cut": []
+ }
+]
