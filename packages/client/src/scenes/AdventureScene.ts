@@ -108,7 +108,8 @@ export class AdventureScene extends Phaser.Scene {
       } else layer.x = (W - mapW) / 2;
     } else {
       // placeholder: the town backdrop, dimmed, with a drawn path
-      const mapKey = this.textures.exists("scene_town") ? "scene_town" : null;
+      const te = sceneEntry(this, "town"), tk = te ? `scene_${te.name}` : "scene_town";
+      const mapKey = this.textures.exists(tk) ? tk : null;
       if (mapKey) {
         const img = this.add.image(W / 2, H / 2, mapKey);
         img.setScale(Math.max(W / img.width, H / img.height));

@@ -31,6 +31,9 @@ export class TitleScene extends Phaser.Scene {
   /** C look (2026-11-28): the town backdrop and the style-A character; "classic" in the look page keeps the old one. */
   private useC(): boolean { return AvatarRenderer.useA(this) && !!sceneEntry(this, "town"); }
 
+  /** Texture of the town backdrop in use (the D town when imported). */
+  private townKey(): string { const e = sceneEntry(this, "town"); return e ? `scene_${e.name}` : "scene_town"; }
+
   preload(): void {
     const e = sceneEntry(this, "town");
     if (e && AvatarRenderer.useA(this)) loadBackdrop(this, e);
@@ -38,7 +41,7 @@ export class TitleScene extends Phaser.Scene {
 
   create(): void {
     music.play("title");
-    if (this.useC() && this.textures.exists("scene_town")) { this.createC(); return; }
+    if (this.useC() && this.textures.exists(this.townKey())) { this.createC(); return; }
     const W = this.scale.width, H = this.scale.height;
     const Z = 2, T = 16, cols = Math.ceil(W / (T * Z)) + 1, rows = Math.ceil(H / (T * Z)) + 1;
     const portrait = H > W;
@@ -95,11 +98,13 @@ export class TitleScene extends Phaser.Scene {
    */
   private createC(): void {
     const W = this.scale.width, H = this.scale.height, portrait = H > W;
-    const IW = 1376, IH = 768, FX = 705, FY = 500; // open plaza just below the well (picture pixels), where the hero stands
+    const d = AvatarRenderer.styleD(this) && this.townKey() !== "scene_town";
+    // open plaza (picture pixels) where the hero stands: below the well on the C town, the dirt square on the D town
+    const IW = 1376, IH = 768, FX = d ? 640 : 705, FY = d ? 470 : 500;
     // same pixel density as the hero (3 screen px per art pixel): the town's detail is ~1.5 picture px, so zoom 2
     // (it was ~0.9 with a 4.5x hero: the hero's pixels looked three times as big as the town's - 2026-11-28 play-test)
     const z = Math.max(W / IW, H / IH, 2);
-    const bg = this.add.image(0, 0, "scene_town").setOrigin(0).setScale(z);
+    const bg = this.add.image(0, 0, this.townKey()).setOrigin(0).setScale(z);
     const clampX = (x: number) => Math.min(0, Math.max(W - IW * z, x)), clampY = (y: number) => Math.min(0, Math.max(H - IH * z, y));
     const hy = portrait ? H * 0.66 : H * 0.7;
     bg.setPosition(clampX(W / 2 - FX * z), clampY(hy - FY * z));
@@ -116,7 +121,10 @@ export class TitleScene extends Phaser.Scene {
 
     const hx = W / 2, S = 3;
     addShadow(this, hx, hy, 22, S * 0.9).setDepth(19);
-    this.hero = new AvatarSprite(this, new AvatarRenderer(this, "a"), state.avatar ?? defaultAvatar(), hx, hy, S, "soft");
+    // D hero at the town's scale (64 town px tall x zoom); its other title poses (doze, cheer) are not drawn yet: it stands
+    this.hero = d
+      ? new AvatarSprite(this, new AvatarRenderer(this, "d"), state.avatar ?? defaultAvatar(), hx, hy, (64 * z) / (AvatarRenderer.dFrame(this).h * 0.8), "soft")
+      : new AvatarSprite(this, new AvatarRenderer(this, "a"), state.avatar ?? defaultAvatar(), hx, hy, S, "soft");
     this.hero.image.setDepth(20).setInteractive({ useHandCursor: true }).on("pointerup", () => this.poke());
     this.idleSince = this.time.now;
     this.input.on("pointerdown", () => { this.idleSince = this.time.now; });

@@ -1,6 +1,6 @@
 /**
  * The town is the lobby (小黑, 2026-11-28 decided): game features are places in the town you walk up to. Each row is
- * one interactive spot on the C town backdrop. To add one: give it an `action`, the picture point its marker floats
+ * one interactive spot on the town backdrop. To add one: give it an `action`, the picture point its marker floats
  * over (`at`, backdrop pixels), the walkable cell you stand on to use it (`stand`, TOWN_GRID) and how close counts
  * (`reach`, cells). Actions are carried out by TownScene.openSpot().
  */
@@ -22,15 +22,20 @@ export interface TownSpot {
   reach: number;
 }
 
+/**
+ * Places on the D town (art-source/scenes/town-d.png, 2026-11-29): stairs at the top = adventure, the bench under the
+ * big tree = duel, the market stall = shop, the notice board = leaderboard (left) and today's goals (right), the pond
+ * dock = review, the house in the middle = your house, the house on the left = the tailor (your look).
+ */
 export const TOWN_SPOTS: readonly TownSpot[] = [
-  { id: "gate", action: "adventure", labelKey: "spot.adventure", icon: "🗺", at: { x: 705, y: 690 }, stand: { x: 24, y: 25 }, reach: 2 },
-  { id: "bridge", action: "duel", labelKey: "spot.duel", icon: "⚔", at: { x: 430, y: 330 }, stand: { x: 15, y: 12 }, reach: 2 },
-  { id: "stall", action: "shop", labelKey: "spot.shop", icon: "🛒", at: { x: 935, y: 260 }, stand: { x: 32, y: 12 }, reach: 2 },
-  { id: "board", action: "board", labelKey: "spot.board", icon: "🏆", at: { x: 795, y: 290 }, stand: { x: 26, y: 11 }, reach: 2 },
-  { id: "goalsBoard", action: "goals", labelKey: "spot.goals", icon: "🎯", at: { x: 800, y: 505 }, stand: { x: 27, y: 19 }, reach: 2 },
-  { id: "well", action: "review", labelKey: "spot.review", icon: "📖", at: { x: 705, y: 370 }, stand: { x: 24, y: 15 }, reach: 2 },
-  { id: "home", action: "house", labelKey: "spot.house", icon: "🏠", at: { x: 1150, y: 470 }, stand: { x: 39, y: 21 }, reach: 2 },
-  { id: "tailor", action: "look", labelKey: "spot.look", icon: "👕", at: { x: 230, y: 470 }, stand: { x: 9, y: 20 }, reach: 2 },
+  { id: "gate", action: "adventure", labelKey: "spot.adventure", icon: "🗺", at: { x: 860, y: 75 }, stand: { x: 29, y: 2 }, reach: 2 },
+  { id: "bridge", action: "duel", labelKey: "spot.duel", icon: "⚔", at: { x: 1065, y: 255 }, stand: { x: 37, y: 12 }, reach: 2 },
+  { id: "stall", action: "shop", labelKey: "spot.shop", icon: "🛒", at: { x: 470, y: 520 }, stand: { x: 21, y: 22 }, reach: 2 },
+  { id: "board", action: "board", labelKey: "spot.board", icon: "🏆", at: { x: 835, y: 300 }, stand: { x: 27, y: 14 }, reach: 1 },
+  { id: "goalsBoard", action: "goals", labelKey: "spot.goals", icon: "🎯", at: { x: 935, y: 425 }, stand: { x: 32, y: 15 }, reach: 1 },
+  { id: "well", action: "review", labelKey: "spot.review", icon: "📖", at: { x: 975, y: 570 }, stand: { x: 34, y: 21 }, reach: 2 },
+  { id: "home", action: "house", labelKey: "spot.house", icon: "🏠", at: { x: 587, y: 140 }, stand: { x: 20, y: 8 }, reach: 2 },
+  { id: "tailor", action: "look", labelKey: "spot.look", icon: "👕", at: { x: 230, y: 235 }, stand: { x: 8, y: 13 }, reach: 2 },
 ];
 
 /** The spot within reach of a cell (nearest first), if any. */

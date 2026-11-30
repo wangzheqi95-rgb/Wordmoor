@@ -37,7 +37,15 @@ export class AvatarRenderer {
    * res 1 = 24x32 layered parts; 2 = the 48x64 comparison set; "c" = the C-style characters (64x64 full-figure
    * frames with their own faces, 26 poses; art direction C, 2026-11-28).
    */
-  constructor(private scene: Phaser.Scene, readonly res: 1 | 2 | "c" | "a" = 1) {}
+  constructor(private scene: Phaser.Scene, readonly res: 1 | 2 | "c" | "a" | "d" = 1) {}
+
+  /** Art direction D hero loaded (walking sheet; town and house use it, 2026-11-29). */
+  static styleD(scene: Phaser.Scene): boolean { return scene.textures.exists("avd_hero"); }
+  /** D sheet frame size (art px). */
+  static dFrame(scene: Phaser.Scene): { w: number; h: number } {
+    const d = scene.registry.get("avatarD") as { frameW: number; frameH: number } | undefined;
+    return { w: d?.frameW ?? 62, h: d?.frameH ?? 93 };
+  }
 
   /** The chosen style-A character, when its art is loaded (whole character, fixed colours for now). */
   static styleA(scene: Phaser.Scene): boolean { return scene.textures.exists("ava_full"); }
@@ -50,6 +58,7 @@ export class AvatarRenderer {
     if (this.res === 2) return this.frameHi(cfg, action, index, mode);
     if (this.res === "c") return this.frameC(cfg, action, index, mode);
     if (this.res === "a") return this.frameA(action, index, mode);
+    if (this.res === "d") return this.frameD(action, index);
     const key = `avf_${JSON.stringify(cfg)}_${action}_${index}_${mode}`;
     if (this.scene.textures.exists(key)) return key;
     const pose = AVATAR_ACTIONS[action].frames[index];
@@ -84,6 +93,27 @@ export class AvatarRenderer {
     const poses = (A_ACTION_POSES[action] ?? C_ACTION_POSES[action] ?? ["frontStand"]);
     const n = AVATAR_ACTIONS[action]?.frames.length ?? 1;
     return this.poseA(poses[Math.min(poses.length - 1, Math.floor((index * poses.length) / n))], mode);
+  }
+
+  /**
+   * D hero: the sheet has stand + 4 walk frames per view (front / back / side facing right). Actions without D art
+   * yet show the matching stand frame. Changing clothes is off for D until layered parts exist (design doc 23).
+   */
+  private frameD(action: string, index: number): string {
+    const poses = D_ACTION_POSES[action] ?? ["frontStand"];
+    const n = AVATAR_ACTIONS[action]?.frames.length ?? 1;
+    const pose = poses[Math.min(poses.length - 1, Math.floor((index * poses.length) / n))];
+    const key = `avfd_${pose}`;
+    if (this.scene.textures.exists(key)) return key;
+    const d = this.scene.registry.get("avatarD") as { frameW: number; frameH: number; poses: string[] };
+    const cell = Math.max(0, d.poses.indexOf(pose));
+    const canvas = document.createElement("canvas");
+    canvas.width = d.frameW; canvas.height = d.frameH;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.scene.textures.get("avd_hero").getSourceImage() as HTMLImageElement, cell * d.frameW, 0, d.frameW, d.frameH, 0, 0, d.frameW, d.frameH);
+    this.scene.textures.addCanvas(key, canvas);
+    return key;
   }
 
   /** Style A: texture key for one named pose of the sheet (e.g. "sideStand", "point", "hit", "cheer"). */
@@ -305,6 +335,14 @@ export const C_ACTION_POSES: Record<string, string[]> = {
   walkUp: ["backWalkA", "backStand", "backWalkB", "backStand"],
   stretch: ["stretch", "stretch", "wave", "frontStand"],
   doze: ["sitDoze"],
+};
+
+/** D hero sheet poses per action (walks have 4 frames: the town drives them by step; others stand). */
+export const D_ACTION_POSES: Record<string, string[]> = {
+  idle: ["frontStand"], idleDown: ["frontStand"], idleUp: ["backStand"], idleSide: ["sideStand"],
+  walkDown: ["frontWalk1", "frontWalk2", "frontWalk3", "frontWalk4"],
+  walkUp: ["backWalk1", "backWalk2", "backWalk3", "backWalk4"],
+  walkSide: ["sideWalk1", "sideWalk2", "sideWalk3", "sideWalk4"],
 };
 
 /** Style A differences from the C pose names (no spin pose: a second cheer instead). */

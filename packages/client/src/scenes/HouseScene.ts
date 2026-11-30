@@ -18,6 +18,8 @@ const TILE = 16;
 /** Furniture you can walk over (flat on the floor). */
 const WALK_OVER = /rug|mat|carpet/;
 type Cell = { x: number; y: number };
+type Pt = { x: number; y: number };
+interface IsoQuad { top: [number, number]; right: [number, number]; near: [number, number]; left: [number, number]; door: number[]; heroH: number }
 
 /** Your house (arrange furniture) or someone else's (visit, read-only). */
 export class HouseScene extends Phaser.Scene {
@@ -37,6 +39,11 @@ export class HouseScene extends Phaser.Scene {
   private picker: Phaser.GameObjects.Container | null = null;
   /** Floor origin on screen and one cell's size (cells are non-square on a C backdrop). */
   private grid = { x: 0, y: 0, cw: 32, ch: 32 };
+  /**
+   * Isometric D room (2026-11-29): the floor is a 4-sided shape on the picture; cell (u, v) maps by bilinear
+   * interpolation of its corners (top = u0 v0, right = u max, left = v max, near = both). null = square grid.
+   */
+  private iso: { top: Pt; right: Pt; left: Pt; near: Pt; door: number[]; heroH: number } | null = null;
   /** Walking around (feedback item 4, 2026-11-28): the hero's cell (row grid.h = the door step), path, keys. */
   private heroAt: Cell | null = null;
   private heroImg: Phaser.GameObjects.Image | null = null;
@@ -47,6 +54,9 @@ export class HouseScene extends Phaser.Scene {
   private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
   /** A quick key tap between steps (released before the next step was allowed) still moves once. */
   private queuedDir: Cell | null = null;
+  /** Which way the hero faces at rest (keeps the last walking direction) and which foot leads the next step. */
+  private heroFacing: "idleDown" | "idleUp" | "idleSide" = "idleDown";
+  private heroFoot: 0 | 1 = 0;
 
   constructor() { super("House"); }
 
@@ -64,7 +74,12 @@ export class HouseScene extends Phaser.Scene {
   /** C-style room backdrops (house-<tier>) and the C furniture art that stands in for shop items. */
   preload(): void {
     const m = this.cache.json.get("asset-manifest") as { scenes?: { name: string }[]; furnitureC?: { id: string; file: string }[] } | undefined;
-    for (const sc of m?.scenes ?? []) if (sc.name.startsWith("house-")) { const e = sceneEntry(this, sc.name); if (e) loadBackdrop(this, e); }
+    for (const sc of m?.scenes ?? []) if (sc.name.startsWith("house-")) {
+      const e = sceneEntry(this, sc.name);
+      if (e) loadBackdrop(this, e);
+      const qf = (e as { quad?: string } | null)?.quad;
+      if (e && qf && !this.cache.json.exists(`scene_${e.name}_quad`)) this.load.json(`scene_${e.name}_quad`, `assets/${qf}`);
+    }
     for (const f of m?.furnitureC ?? []) if (!this.textures.exists(`cfurn_${f.id}`)) this.load.image(`cfurn_${f.id}`, `assets/${f.file}`);
   }
 
@@ -118,7 +133,20 @@ export class HouseScene extends Phaser.Scene {
     let ox: number, oy = 80, gw: number, gh: number;
     /** Scale of C art (backdrop pixels -> screen), when the C room is used. */
     let cz = 0;
-    if (e?.cw && e.ch && e.ox !== undefined && e.oy !== undefined && this.textures.exists(`scene_${e.name}`) && e.cols === tier.grid.w && e.rows === tier.grid.h + 1) {
+    this.iso = null;
+    const quad = e ? (this.cache.json.get(`scene_${e.name}_quad`) as IsoQuad | undefined) : undefined;
+    if (e && quad && this.textures.exists(`scene_${e.name}`)) {
+      // D room (isometric): crop to the room, scale to fit; floor cells follow the floor's corners
+      const cx0 = 0, cx1 = e.width, cy0 = 0, cy1 = e.height;
+      cz = Math.min(areaW / (cx1 - cx0), areaH / (cy1 - cy0));
+      gw = (cx1 - cx0) * cz; gh = (cy1 - cy0) * cz;
+      ox = portrait ? (W - gw) / 2 : 24 + (areaW - gw) / 2;
+      this.add.image(ox, oy, `scene_${e.name}`).setOrigin(0).setScale(cz);
+      const P = (q: [number, number]): Pt => ({ x: ox + q[0] * cz, y: oy + q[1] * cz });
+      this.iso = { top: P(quad.top), right: P(quad.right), left: P(quad.left), near: P(quad.near), door: quad.door, heroH: quad.heroH * cz };
+      const tl = this.iso.top, tr = this.iso.right;
+      this.grid = { x: ox, y: oy, cw: Math.hypot(tr.x - tl.x, tr.y - tl.y) / tier.grid.w, ch: Math.hypot(this.iso.left.x - tl.x, this.iso.left.y - tl.y) / tier.grid.h };
+    } else if (e?.cw && e.ch && e.ox !== undefined && e.oy !== undefined && this.textures.exists(`scene_${e.name}`) && e.cols === tier.grid.w && e.rows === tier.grid.h + 1) {
       // C room backdrop: crop to the room (walls + door step), scale to fit; the floor grid is rows 1.. of its grid
       const cx0 = Math.max(0, e.ox - e.cw), cx1 = Math.min(e.width, e.ox + (e.cols + 1) * e.cw);
       const cy0 = Math.max(0, e.oy - 2.6 * e.ch), cy1 = Math.min(e.height, e.oy + (e.rows + 1.5) * e.ch);
@@ -147,7 +175,12 @@ export class HouseScene extends Phaser.Scene {
       if (sun) this.add.image(ox, oy, sun).setOrigin(0).setDepth(3);
     }
     const G = this.grid;
-    if (this.edit) for (let x = 0; x < tier.grid.w; x++) for (let y = 0; y < tier.grid.h; y++) {
+    if (this.edit && this.iso) {
+      // isometric floor: outline every cell, one tap area that finds the cell under the finger
+      const gfx = this.add.graphics().setDepth(1.5).lineStyle(1, 0xffffff, 0.3);
+      for (let x = 0; x < tier.grid.w; x++) for (let y = 0; y < tier.grid.h; y++) gfx.strokePoints(this.cellPoly(x, y), true);
+      this.floorZone((c) => { if (c.y < tier.grid.h) void this.tapCell(c.x, c.y); });
+    } else if (this.edit) for (let x = 0; x < tier.grid.w; x++) for (let y = 0; y < tier.grid.h; y++) {
       const z = this.add.zone(G.x + x * G.cw, G.y + y * G.ch, G.cw, G.ch).setOrigin(0).setInteractive().on("pointerup", () => void this.tapCell(x, y));
       if (cz) this.add.rectangle(z.x, z.y, G.cw, G.ch).setOrigin(0).setStrokeStyle(1, 0xffffff, 0.25);
     }
@@ -156,7 +189,9 @@ export class HouseScene extends Phaser.Scene {
     for (const it of this.house.items.filter((i) => i.at).sort((a, b) => bottomOf(a) - bottomOf(b))) {
       // anchored at the bottom centre of its footprint: 3/4-view art taller than the footprint rises above it
       const size = itemById(it.itemId)?.size ?? { w: 1, h: 1 };
-      const x = G.x + (it.at!.x + size.w / 2) * G.cw, bottom = G.y + (it.at!.y + size.h) * G.ch;
+      // square grid: bottom centre of the footprint; isometric: the footprint's centre, a little toward the front
+      const anchor = this.iso ? this.pt(it.at!.x + size.w / 2 + 0.25, it.at!.y + size.h / 2 + 0.25) : { x: G.x + (it.at!.x + size.w / 2) * G.cw, y: G.y + (it.at!.y + size.h) * G.ch };
+      const x = anchor.x, bottom = anchor.y;
       const cKey = cz ? this.cFurniture(it.itemId) : null;
       if (cKey) this.add.existing(addShadow(this, x, bottom, this.textures.get(cKey).getSourceImage().width * cz * 0.8, 1, "#8a5530", 0.35)).setDepth(this.depthAt(bottom) - 0.00001);
       // C art is drawn at the backdrop's own scale; older 16px-grid art is scaled to the cell width
@@ -204,6 +239,7 @@ export class HouseScene extends Phaser.Scene {
   /** Door columns: the hut picture's door step is under floor columns 3-4; other rooms use the middle two. */
   private doorCols(): number[] {
     const tier = tierOf(this.house), w = tier.grid.w;
+    if (this.iso) return this.iso.door;
     return tier.id === "hut" ? [3, 4] : [Math.floor(w / 2) - 1, Math.floor(w / 2)];
   }
 
@@ -256,7 +292,40 @@ export class HouseScene extends Phaser.Scene {
     return best ?? c;
   }
 
+  /** Screen point of floor position (u, v) on the isometric floor (cells; v = grid.h is the door step). */
+  private pt(u: number, v: number): Pt {
+    const q = this.iso!, g = tierOf(this.house).grid, a = u / g.w, b = v / g.h;
+    return {
+      x: (1 - a) * (1 - b) * q.top.x + a * (1 - b) * q.right.x + (1 - a) * b * q.left.x + a * b * q.near.x,
+      y: (1 - a) * (1 - b) * q.top.y + a * (1 - b) * q.right.y + (1 - a) * b * q.left.y + a * b * q.near.y,
+    };
+  }
+
+  private cellPoly(u: number, v: number): Phaser.Math.Vector2[] {
+    return [this.pt(u, v), this.pt(u + 1, v), this.pt(u + 1, v + 1), this.pt(u, v + 1)].map((p) => new Phaser.Math.Vector2(p.x, p.y));
+  }
+
+  /** One tap area over the isometric floor (and the door step) that reports the cell under the pointer. */
+  private floorZone(on: (c: Cell) => void): void {
+    const q = this.iso!, g = tierOf(this.house).grid;
+    const xs = [q.top.x, q.right.x, q.left.x, q.near.x], ys = [q.top.y, q.right.y, q.left.y, this.pt(g.w, g.h + 1).y, this.pt(0, g.h + 1).y];
+    const x0 = Math.min(...xs), y0 = Math.min(...ys);
+    this.add.zone(x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0).setOrigin(0).setInteractive().on("pointerup", (p: Phaser.Input.Pointer) => {
+      for (let v = 0; v <= g.h; v++) for (let u = 0; u < g.w; u++) {
+        if (Phaser.Geom.Polygon.Contains(new Phaser.Geom.Polygon(this.cellPoly(u, v)), p.x, p.y)) { on({ x: u, y: v }); return; }
+      }
+    });
+  }
+
+  /** Screen centre of a floor cell (tests and tools; works for the square and the isometric room). */
+  cellCenter(x: number, y: number): Pt {
+    if (this.iso) return this.pt(x + 0.5, y + 0.5);
+    const G = this.grid;
+    return { x: G.x + (x + 0.5) * G.cw, y: G.y + (y + 0.5) * G.ch };
+  }
+
   private heroPos(c: Cell): { x: number; y: number } {
+    if (this.iso) return this.pt(c.x + 0.5, c.y + 0.55);
     const G = this.grid;
     return { x: G.x + (c.x + 0.5) * G.cw, y: G.y + (c.y + 0.85) * G.ch };
   }
@@ -270,21 +339,28 @@ export class HouseScene extends Phaser.Scene {
       this.add.rectangle(G.x + door[0] * G.cw + 4, G.y + g.h * G.ch, door.length * G.cw - 8, G.ch * 0.6, 0x8a5530).setOrigin(0).setStrokeStyle(2, 0x4a2c1a);
     }
     // tap the floor (or the door step) to walk there
-    this.add.zone(G.x, G.y, g.w * G.cw, (g.h + 1) * G.ch).setOrigin(0).setInteractive().on("pointerup", (p: Phaser.Input.Pointer) => {
+    if (this.iso) this.floorZone((c) => { if (this.picker || this.leaving) return; if (c.y === g.h && !door.includes(c.x)) c.y = g.h - 1; this.walkTo(c); });
+    else this.add.zone(G.x, G.y, g.w * G.cw, (g.h + 1) * G.ch).setOrigin(0).setInteractive().on("pointerup", (p: Phaser.Input.Pointer) => {
       if (this.picker || this.leaving) return;
       const c = { x: Math.floor((p.x - G.x) / G.cw), y: Math.min(g.h, Math.floor((p.y - G.y) / G.ch)) };
       if (c.y === g.h && !door.includes(c.x)) c.y = g.h - 1;
       this.walkTo(c);
     });
     const pos = this.heroPos(this.heroAt);
-    if (AvatarRenderer.useA(this)) {
+    if (AvatarRenderer.styleD(this)) {
+      // D hero: about 1.7 floor cells tall
+      const heroH = this.iso ? this.iso.heroH : 1.7 * G.ch;
+      this.heroAv = new AvatarSprite(this, new AvatarRenderer(this, "d"), state.avatar ?? defaultAvatar(), pos.x, pos.y, heroH / (AvatarRenderer.dFrame(this).h * 0.8), "soft");
+      this.heroAv.play("idleDown");
+      this.heroImg = this.heroAv.image;
+    } else if (AvatarRenderer.useA(this)) {
       this.heroAv = new AvatarSprite(this, new AvatarRenderer(this, "a"), state.avatar ?? defaultAvatar(), pos.x, pos.y, 2, "soft");
       this.heroAv.play("idleDown");
       this.heroImg = this.heroAv.image;
     } else this.heroImg = this.add.image(pos.x, pos.y, "hero_town").setOrigin(0.5, 1).setScale(Math.max(1, G.cw / TILE / 2));
     this.heroImg.setDepth(this.depthAt(pos.y));
     // hint between the title and the room (inside the room it covered the bed / wall)
-    text(this, G.x + (g.w * G.cw) / 2, 72, t("house.walkHint"), 12, { origin: 0.5, color: "#c9bcd6" }).setDepth(4);
+    text(this, this.iso ? (this.iso.left.x + this.iso.right.x) / 2 : G.x + (g.w * G.cw) / 2, 72, t("house.walkHint"), 12, { origin: 0.5, color: "#c9bcd6" }).setDepth(4);
   }
 
   /** Walk to a cell; furniture -> the reachable cell next to it that is closest. */
@@ -323,9 +399,13 @@ export class HouseScene extends Phaser.Scene {
     this.stepAt = time + 150;
     const pos = this.heroPos(next), img = this.heroImg, av = this.heroAv;
     if (av) {
-      const anim = mdy < 0 ? "walkUp" : mdy > 0 ? "walkDown" : "walkSide";
-      if (av.action !== anim) av.play(anim);
-      av.image.setFlipX(mdx < 0);
+      // frames follow the steps like in town: contact frame, then the passing frame half way (feet do not slide)
+      const anim = mdy < 0 ? "walkUp" : mdy > 0 ? "walkDown" : "walkSide", flip = mdx < 0;
+      this.heroFacing = anim === "walkUp" ? "idleUp" : anim === "walkDown" ? "idleDown" : "idleSide";
+      this.heroFoot = this.heroFoot ? 0 : 1;
+      const foot = this.heroFoot;
+      av.showFrame(anim, foot * 2); av.image.setFlipX(flip);
+      this.time.delayedCall(70, () => { if (this.heroAt === next && av.image.active) { av.showFrame(anim, foot * 2 + 1); av.image.setFlipX(flip); } });
     }
     img.setDepth(this.depthAt(pos.y));
     const atDoor = next.y === tierOf(this.house).grid.h;
@@ -333,7 +413,7 @@ export class HouseScene extends Phaser.Scene {
       targets: img, x: pos.x, y: pos.y, duration: 140,
       onComplete: () => {
         if (atDoor) { this.leave(); return; }
-        if (av && this.heroAt === next) this.time.delayedCall(90, () => { if (this.heroAt === next && av.image.active && av.action.startsWith("walk") && !this.walkPath.length) av.play("idleDown"); });
+        if (av && this.heroAt === next) this.time.delayedCall(90, () => { if (this.heroAt === next && av.image.active && av.action.startsWith("walk") && !this.walkPath.length) { const flip = av.image.flipX; av.showFrame(this.heroFacing, 0); av.image.setFlipX(this.heroFacing === "idleSide" && flip); } });
       },
     });
   }

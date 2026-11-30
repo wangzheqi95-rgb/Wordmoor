@@ -5,7 +5,7 @@
 import Phaser from "phaser";
 
 export interface SceneEntry {
-  name: string; file: string; fg?: string; walk: string; occ?: string;
+  name: string; file: string; fg?: string; walk: string; occ?: string; quad?: string;
   width: number; height: number; cols: number; rows: number;
   cell?: number; ox?: number; oy?: number; cw?: number; ch?: number;
 }
@@ -14,7 +14,8 @@ export interface CellGrid { cols: number; rows: number; cells: string[] }
 /** The manifest entry for a backdrop (null when that scene has not been imported). */
 export function sceneEntry(scene: Phaser.Scene, name: string): SceneEntry | null {
   const m = scene.cache.json.get("asset-manifest") as { scenes?: SceneEntry[] } | undefined;
-  return m?.scenes?.find((s) => s.name === name) ?? null;
+  // the art direction D version of a scene ("town-d", "house-hut-d", 2026-11-29) replaces it when imported
+  return m?.scenes?.find((s) => s.name === `${name}-d`) ?? m?.scenes?.find((s) => s.name === name) ?? null;
 }
 
 /** Queue the backdrop image and its grids (no-op for what is already loaded). */

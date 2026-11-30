@@ -110,6 +110,22 @@ class HpBar {
   }
 }
 
+/** D battle hero height on screen (game px); the body is ~79% of its frame. */
+const D_BATTLE_H = 150;
+/** Texture of one D battle pose (cut from the avd_battle sheet, cached). */
+function dBattlePose(scene: Phaser.Scene, pose: string): string {
+  const key = `avdb_${pose}`;
+  if (scene.textures.exists(key)) return key;
+  const d = (scene.registry.get("avatarD") as { battle: { frameW: number; frameH: number; poses: string[] } }).battle;
+  const canvas = document.createElement("canvas");
+  canvas.width = d.frameW; canvas.height = d.frameH;
+  const c = canvas.getContext("2d")!;
+  c.imageSmoothingEnabled = false;
+  c.drawImage(scene.textures.get("avd_battle").getSourceImage() as HTMLImageElement, Math.max(0, d.poses.indexOf(pose)) * d.frameW, 0, d.frameW, d.frameH, 0, 0, d.frameW, d.frameH);
+  scene.textures.addCanvas(key, canvas);
+  return key;
+}
+
 /** Oval battle platform (Pokemon-like stage under the monster): pixel ellipse, rim + earth top + light inner ring. */
 function platformTexture(scene: Phaser.Scene, w: number): string {
   const key = `fx_platform_${w}`;
@@ -381,7 +397,10 @@ export class BattleScene extends Phaser.Scene {
     // portrait: x2 at the left edge (long words need the centre); landscape: x2/x3 clear of the round label
     const bs = styleA ? (isPortrait(this) ? 2 : Math.max(2, Math.floor((L.promptH - 8) / 30))) : Math.max(2, Math.floor((L.promptH - 8) / 32));
     const bx = styleA ? (isPortrait(this) ? 62 : 165) : 34 + 12 * bs;
-    this.buddy = new AvatarSprite(this, new AvatarRenderer(this, styleA ? "a" : 1), state.avatar ?? defaultAvatar(), bx, L.promptY + L.promptH - 4, bs, "battle");
+    // D hero (2026-11-29): the small portrait matches the battle hero; its reactions (cheer, slump) are not drawn yet
+    this.buddy = AvatarRenderer.styleD(this)
+      ? new AvatarSprite(this, new AvatarRenderer(this, "d"), state.avatar ?? defaultAvatar(), bx, L.promptY + L.promptH - 2, (L.promptH - 14) / (AvatarRenderer.dFrame(this).h * 0.8), "battle")
+      : new AvatarSprite(this, new AvatarRenderer(this, styleA ? "a" : 1), state.avatar ?? defaultAvatar(), bx, L.promptY + L.promptH - 4, bs, "battle");
     this.roundText = text(this, 32, L.promptY + 6, "", 14, { color: UI.textDim });
     this.lemma = text(this, W / 2, L.promptY + L.promptH * 0.42, "", 34, { origin: 0.5, bold: true, align: "center" });
     this.lemma.setInteractive({ useHandCursor: true }).on("pointerdown", () => {
@@ -446,7 +465,13 @@ export class BattleScene extends Phaser.Scene {
       this.oppSprite.setTexture("cm_stoneGolem", 0).setOrigin(0.5, 1).setScale(1).setVisible(true);
       this.placeMonster();
     } else fitSprite(this.oppSprite.setTexture(this.textures.exists(m.opponent.sprite) ? m.opponent.sprite : "stoneGolem"), SPRITE_BOX).setVisible(true);
-    if (AvatarRenderer.useA(this)) {
+    if (this.textures.exists("avd_battle")) {
+      // D back-view battle hero (2026-11-29): idle / attack / dodge / hurt / victory, ~150 px tall, bottom-left
+      const poses = { idle: dBattlePose(this, "idle"), attack: dBattlePose(this, "attack"), hurt: dBattlePose(this, "hurt"), victory: dBattlePose(this, "victory"), dodge: dBattlePose(this, "dodge") };
+      const fh = (this.registry.get("avatarD") as { battle?: { frameH: number } } | undefined)?.battle?.frameH ?? 115;
+      this.youSprite.setData("aPoses", poses).setTexture(poses.idle).setOrigin(0.5, 1).setScale(D_BATTLE_H / (fh * 0.79)).setVisible(true);
+      this.youSprite.setY(this.heroFeetY());
+    } else if (AvatarRenderer.useA(this)) {
       // style A stands in for the hero (the Settings / look page can switch back to the classic art)
       const r = new AvatarRenderer(this, "a");
       const poses = Object.fromEntries(Object.entries(A_POSE).map(([k, p]) => [k, r.poseA(p, "battle")])) as Record<Pose, string>;
@@ -692,6 +717,8 @@ export class BattleScene extends Phaser.Scene {
     if (m.outcome === "dodged") {
       this.say(t("pve.dodged"), UI.goodText);
       sound.play("correct");
+      const dodgeTex = (this.youSprite?.getData("aPoses") as Record<string, string> | undefined)?.dodge;
+      if (dodgeTex && this.youSprite?.active) { this.youSprite.setTexture(dodgeTex); this.time.delayedCall(420, () => this.youSprite?.active && setPose(this.youSprite, "idle")); }
       if (this.youSprite?.active && motionOK()) this.tweens.add({ targets: this.youSprite, x: this.youSprite.x - 26, duration: 120, yoyo: true, ease: "Quad.easeOut" });
       return;
     }

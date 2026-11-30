@@ -870,6 +870,19 @@
       "oy": 0
     },
     {
+      "name": "house-hut-d",
+      "file": "scenes/house-hut-d.webp",
+      "quad": "scenes/house-hut-d.quad.json",
+      "walk": "scenes/house-hut-d.walk.json",
+      "width": 1200,
+      "height": 896,
+      "cols": 8,
+      "rows": 7,
+      "cell": 128,
+      "ox": 88,
+      "oy": 0
+    },
+    {
       "name": "house-hut",
       "file": "scenes/house-hut.webp",
       "occ": "scenes/house-hut.occ.json",
@@ -883,6 +896,19 @@
       "oy": 261,
       "cw": 92.5,
       "ch": 69.2
+    },
+    {
+      "name": "town-d",
+      "file": "scenes/town-d.webp",
+      "occ": "scenes/town-d.occ.json",
+      "walk": "scenes/town-d.walk.json",
+      "width": 1376,
+      "height": 768,
+      "cols": 48,
+      "rows": 26,
+      "cell": 28.666666666666668,
+      "ox": 0,
+      "oy": 0
     },
     {
       "name": "town",
@@ -1363,5 +1389,41 @@
       "frameWidth": 174,
       "frameHeight": 146
     }
-  ]
+  ],
+  "avatarD": {
+    "file": "avatarD/hero.png",
+    "frameW": 62,
+    "frameH": 93,
+    "poses": [
+      "frontStand",
+      "frontWalk1",
+      "frontWalk2",
+      "frontWalk3",
+      "frontWalk4",
+      "backStand",
+      "backWalk1",
+      "backWalk2",
+      "backWalk3",
+      "backWalk4",
+      "sideStand",
+      "sideWalk1",
+      "sideWalk2",
+      "sideWalk3",
+      "sideWalk4"
+    ],
+    "pitch": 3.47,
+    "battle": {
+      "file": "avatarD/battle.png",
+      "frameW": 123,
+      "frameH": 115,
+      "poses": [
+        "idle",
+        "attack",
+        "dodge",
+        "hurt",
+        "victory"
+      ],
+      "pitch": 3.34
+    }
+  }
 }

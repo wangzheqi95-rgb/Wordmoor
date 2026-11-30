@@ -28,7 +28,7 @@ const SRC = `${ROOT}art-source/scenes/`;
 const OUT = `${ROOT}packages/client/public/assets/scenes/`;
 
 export interface WalkGrid { cols: number; rows: number; cells: string[] }
-export interface SceneEntry { name: string; file: string; fg?: string; walk: string; occ?: string; width: number; height: number; cols: number; rows: number; cell: number; ox: number; oy: number; cw?: number; ch?: number }
+export interface SceneEntry { name: string; file: string; fg?: string; walk: string; occ?: string; quad?: string; width: number; height: number; cols: number; rows: number; cell: number; ox: number; oy: number; cw?: number; ch?: number }
 
 /**
  * Grid for a scene: square cells, never stretching the image.
@@ -37,7 +37,9 @@ export interface SceneEntry { name: string; file: string; fg?: string; walk: str
  * - other scenes: cells of about 32 image pixels
  * Returns the cell size in image pixels and the grid's top-left offset in the image.
  */
-export function gridSize(name: string, width: number, height: number): { cols: number; rows: number; cell: number; ox: number; oy: number } {
+export function gridSize(name0: string, width: number, height: number): { cols: number; rows: number; cell: number; ox: number; oy: number } {
+  // art direction D scenes ("town-d", "house-hut-d", 2026-11-29) use the same grids as the scene they replace
+  const name = name0.replace(/-d$/, "");
   const fit = (cols: number, rows: number) => {
     const cell = Math.min(width / cols, height / rows);
     return { cols, rows, cell, ox: (width - cols * cell) / 2, oy: (height - rows * cell) / 2 };
@@ -90,7 +92,8 @@ export function validGrid(g: unknown): g is WalkGrid {
 export function run(dry = false): SceneEntry[] {
   if (!existsSync(SRC)) return [];
   const out: SceneEntry[] = [];
-  for (const f of readdirSync(SRC).filter((x) => /^[a-z0-9-]+\.png$/.test(x))) {
+  // walkable backdrops only: battle backgrounds and chapter maps in the same folder have their own import
+  for (const f of readdirSync(SRC).filter((x) => /^[a-z0-9-]+\.png$/.test(x) && /^(town|house-|demo)/.test(x))) {
     const name = f.replace(/\.png$/, "");
     const base = readPng(SRC + f);
     const auto = gridSize(name, base.width, base.height);
@@ -116,7 +119,9 @@ export function run(dry = false): SceneEntry[] {
       if (!validGrid(g) || g.cols !== cols * 2 || g.rows !== rows * 2) throw new Error(`${name}.occ.json must be ${cols * 2}x${rows * 2} of 0/1`);
       occ = g;
     }
-    const entry: SceneEntry = { name, file: `scenes/${name}.png`, ...(hasFg ? { fg: `scenes/${name}.fg.png` } : {}), ...(occ ? { occ: `scenes/${name}.occ.json` } : {}), walk: `scenes/${name}.walk.json`, width: base.width, height: base.height, cols, rows, cell, ox, oy, ...(over ? { cw: over.cw, ch: over.ch } : {}) };
+    // isometric room (D houses): the floor's corners, door columns and hero height in picture pixels
+    const quad = existsSync(`${SRC}${name}.quad.json`) ? readFileSync(`${SRC}${name}.quad.json`, "utf8") : null;
+    const entry: SceneEntry = { name, file: `scenes/${name}.png`, ...(quad ? { quad: `scenes/${name}.quad.json` } : {}), ...(hasFg ? { fg: `scenes/${name}.fg.png` } : {}), ...(occ ? { occ: `scenes/${name}.occ.json` } : {}), walk: `scenes/${name}.walk.json`, width: base.width, height: base.height, cols, rows, cell, ox, oy, ...(over ? { cw: over.cw, ch: over.ch } : {}) };
     out.push(entry);
     if (dry) continue;
     mkdirSync(OUT, { recursive: true });
@@ -124,6 +129,7 @@ export function run(dry = false): SceneEntry[] {
     if (fgImage) writePng(`${OUT}${name}.fg.png`, fgImage);
     writeFileSync(`${OUT}${name}.walk.json`, JSON.stringify(grid) + "\n");
     if (occ) writeFileSync(`${OUT}${name}.occ.json`, JSON.stringify(occ) + "\n");
+    if (quad) writeFileSync(`${OUT}${name}.quad.json`, JSON.stringify(JSON.parse(quad)) + "\n");
   }
   if (!dry) {
     const mp = `${ROOT}packages/client/public/assets/manifest.json`;

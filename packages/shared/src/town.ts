@@ -88,7 +88,7 @@ export function isLegacyWalkable(x: number, y: number): boolean {
 export const TOWN_SPAWN = { x: 25, y: 15 };
 
 /** Where you appear when you come back out of a building (house door = the "my house" spot, town/spots.ts). */
-export const TOWN_ENTRANCES = { home: { x: 39, y: 21 } } as const;
+export const TOWN_ENTRANCES = { home: { x: 20, y: 8 } } as const;
 export type TownEntrance = keyof typeof TOWN_ENTRANCES;
 
 /**

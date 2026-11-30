@@ -24,6 +24,8 @@ import { spotNear, TOWN_SPOTS, type TownSpot } from "../town/spots";
  */
 const ZOOM = 4 / 3;
 const A_SCREEN_PX = 2;
+/** D hero height in the town's world px (the hero is ~80% of its frame). */
+const D_HERO_WORLD_H = 64;
 let CELL = 1376 / 48;
 
 
@@ -215,11 +217,12 @@ export class TownScene extends Phaser.Scene {
 
   private drawMap(): void {
     this.drawSpots();
-    if (this.textures.exists("scene_town")) {
-      this.world(this.add.image(0, 0, "scene_town").setOrigin(0).setDepth(-1));
+    const e = sceneEntry(this, "town"), key = e ? `scene_${e.name}` : "scene_town";
+    if (this.textures.exists(key)) {
+      this.world(this.add.image(0, 0, key).setOrigin(0).setDepth(-1));
       // roofs, tree crowns and cliff tops cover a character standing behind them
-      const occ = this.cache.json.get("scene_town_occ") as CellGrid | undefined;
-      for (const img of buildOcclusion(this, "scene_town", gridToBools(occ, TOWN_H * 2, TOWN_W * 2), 0, 0, CELL / 2)) this.world(img);
+      const occ = this.cache.json.get(`${key}_occ`) as CellGrid | undefined;
+      for (const img of buildOcclusion(this, key, gridToBools(occ, TOWN_H * 2, TOWN_W * 2), 0, 0, CELL / 2)) this.world(img);
       return;
     }
     // no backdrop (should not happen in a build): show the walkable grid so the town still works
@@ -308,7 +311,12 @@ export class TownScene extends Phaser.Scene {
     this.removeAvatar(p.id);
     let av: AvatarSprite | undefined;
     let sprite: Phaser.GameObjects.Image;
-    if (AvatarRenderer.useA(this)) {
+    if (AvatarRenderer.styleD(this)) {
+      // D hero (2026-11-29): ~64 world px tall (a door of the new town is ~1.3x that); one look for everyone for now
+      av = new AvatarSprite(this, new AvatarRenderer(this, "d"), state.avatar ?? defaultAvatar(), 0, 0, D_HERO_WORLD_H / (AvatarRenderer.dFrame(this).h * 0.8), "soft");
+      av.play("idleDown");
+      sprite = this.world(av.image);
+    } else if (AvatarRenderer.useA(this)) {
       // style A is one finished look for now, so everyone shares it (name tags tell players apart)
       av = new AvatarSprite(this, new AvatarRenderer(this, "a"), state.avatar ?? defaultAvatar(), 0, 0, A_SCREEN_PX / this.cameras.main.zoom, "soft");
       av.play("idleDown");

@@ -14,7 +14,7 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const ASSETS = `${ROOT}packages/client/public/assets/`;
 const MANIFEST = `${ASSETS}manifest.json`;
 /** Scene backdrops used by the live game (the dev "demo" page keeps its PNG). */
-const SCENES = new Set(["town", "house-hut"]);
+const SCENES = new Set(["town", "house-hut", "town-d", "house-hut-d"]);
 
 const SRC = `${ROOT}art-source/scenes/`;
 
@@ -30,7 +30,7 @@ function toWebp(file: string): { file: string; before: number; after: number } |
   return { file: outRel, before: statSync(src).size, after: statSync(out).size };
 }
 
-export function run(): string[] {
+export function run(scenesOnly = false): string[] {
   const m = JSON.parse(readFileSync(MANIFEST, "utf8")) as {
     entries: { key: string; kind: string; file: string; provided: boolean }[];
     scenes?: { name: string; file: string }[];
@@ -42,11 +42,12 @@ export function run(): string[] {
     set(r.file); before += r.before; after += r.after;
     log.push(`${name}: ${(r.before / 1024).toFixed(0)} KB -> ${(r.after / 1024).toFixed(0)} KB`);
   };
-  for (const e of m.entries) if (e.kind === "background" && e.provided) note(toWebp(e.file), e.key, (f) => { e.file = f; });
+  if (!scenesOnly) for (const e of m.entries) if (e.kind === "background" && e.provided) note(toWebp(e.file), e.key, (f) => { e.file = f; });
   for (const s of m.scenes ?? []) if (SCENES.has(s.name)) note(toWebp(s.file), `scene ${s.name}`, (f) => { s.file = f; });
   writeFileSync(MANIFEST, JSON.stringify(m, null, 2) + "\n");
   log.push(`total ${(before / 1048576).toFixed(1)} MB -> ${(after / 1048576).toFixed(1)} MB`);
   return log;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) console.log(run().join("\n"));
+// --scenes: only the town / hut backdrops (after re-importing scenes; backgrounds keep their WebP)
+if (import.meta.url === `file://${process.argv[1]}`) console.log(run(process.argv.includes("--scenes")).join("\n"));

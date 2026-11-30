@@ -28,6 +28,7 @@ export class BootScene extends Phaser.Scene {
           avatarA?: { frame: number; poses: string[]; file: string };
           music?: Record<string, { file: string; provided: boolean }>;
           monstersC?: { id: string; file: string; frameWidth: number; frameHeight: number }[];
+          avatarD?: { file: string; frameW: number; frameH: number; poses: string[]; battle?: { file: string; frameW: number; frameH: number; poses: string[] } };
         }
       | undefined;
     // Double-resolution art (obj2x_, furn2x_, avatar 48x64) is only for the dev comparison page.
@@ -39,6 +40,13 @@ export class BootScene extends Phaser.Scene {
     if (manifest?.avatarA) {
       this.registry.set("avatarA", { frame: manifest.avatarA.frame, poses: manifest.avatarA.poses });
       this.load.image("ava_full", `assets/${manifest.avatarA.file}`);
+    }
+    // Art direction D hero (2026-11-29): walking sheet for the town / house, back-view battle poses
+    if (manifest?.avatarD) {
+      const d = manifest.avatarD;
+      this.registry.set("avatarD", d);
+      this.load.spritesheet("avd_hero", `assets/${d.file}`, { frameWidth: d.frameW, frameHeight: d.frameH });
+      if (d.battle) this.load.spritesheet("avd_battle", `assets/${d.battle.file}`, { frameWidth: d.battle.frameW, frameHeight: d.battle.frameH });
     }
     // C-style characters (art direction C): loaded on the dev pages until they replace the old set in game
     if (artSample && manifest?.avatarC) {

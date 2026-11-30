@@ -40,10 +40,10 @@ try {
   await a.waitForTimeout(600);
   await a.screenshot({ path: `${outDir}town.png` });
 
-  // a walks 3 tiles right by tapping (path-finding); b sees the movement
+  // a walks 3 tiles left by tapping (path-finding); b sees the movement (right of the plaza is the notice board)
   const start = await townEval(a, "return { x: s.me.p.x, y: s.me.p.y };");
-  await townEval(a, "s.path = arg;", [1, 2, 3].map((d) => ({ x: start.x + d, y: start.y })));
-  await b.waitForFunction((x) => [...window.__game.scene.getScene("Town").others.values()][0].p.x === x, start.x + 3, { timeout: 5000 });
+  await townEval(a, "s.path = arg;", [1, 2, 3].map((d) => ({ x: start.x - d, y: start.y })));
+  await b.waitForFunction((x) => [...window.__game.scene.getScene("Town").others.values()][0].p.x === x, start.x - 3, { timeout: 5000 });
   assert(true, "movement replicated to the other player");
 
   // chat: filtered text and a preset phrase that b sees in Japanese
