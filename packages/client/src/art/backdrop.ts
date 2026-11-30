@@ -110,7 +110,7 @@ export function buildObjectOcclusion(scene: Phaser.Scene, textureKey: string, ob
       g.putImageData(id, 0, 0);
       const key = `occo_${textureKey}_${k}_${cx}_${stamp}`;
       scene.textures.addCanvas(key, c);
-      out.push(scene.add.image(x0 + cx, y0 + top, key).setOrigin(0).setDepth(y0 + bottom + 1));
+      out.push(scene.add.image(x0 + cx, y0 + top, key).setOrigin(0).setDepth(y0 + bottom + 1).setData("object", k));
     }
   });
   return out;

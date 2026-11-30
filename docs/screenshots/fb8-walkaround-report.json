@@ -1,0 +1,20 @@
+[
+ {
+  "object": "board",
+  "points": 57,
+  "hidden": 0,
+  "hiddenAt": []
+ },
+ {
+  "object": "lamp",
+  "points": 32,
+  "hidden": 0,
+  "hiddenAt": []
+ },
+ {
+  "object": "bench",
+  "points": 22,
+  "hidden": 0,
+  "hiddenAt": []
+ }
+]

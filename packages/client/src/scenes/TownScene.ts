@@ -90,6 +90,9 @@ export class TownScene extends Phaser.Scene {
   private chatInput: HTMLInputElement | null = null;
   private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
   private diagonal = false;
+  /** Cut-out objects (board, lamp, bench): faded while the player stands behind one, so you always see yourself. */
+  private objectPieces: Phaser.GameObjects.Image[] = [];
+  private objectFaded = new Set<number>();
   private glowCam!: Phaser.Cameras.Scene2D.Camera;
   private light: ReturnType<typeof timeLight> | null = null;
   private diagToggle = false;
@@ -252,7 +255,9 @@ export class TownScene extends Phaser.Scene {
       for (const img of buildOcclusion(this, key, gridToBools(occ, TOWN_H * 2, TOWN_W * 2), 0, 0, CELL / 2)) this.world(img);
       // outlined objects (notice board, lamp, bench): pixel-accurate cut-outs
       const objs = this.cache.json.get(`${key}_objects`) as { objects?: { name: string; poly: [number, number][] }[] } | undefined;
-      for (const img of buildObjectOcclusion(this, key, objs?.objects ?? [])) this.world(img);
+      this.objectPieces = buildObjectOcclusion(this, key, objs?.objects ?? []);
+      for (const img of this.objectPieces) this.world(img);
+      if (new URLSearchParams(location.search).get("debug") === "depth") this.drawDepthDebug(objs?.objects ?? []);
       return;
     }
     // no backdrop (should not happen in a build): show the walkable grid so the town still works
@@ -330,6 +335,41 @@ export class TownScene extends Phaser.Scene {
       this.iconButton(x0 + i * (bw + gap), H - barH / 2 - 4, bw, barH - 6, icon, label, fn, portrait ? 11 : 13);
     });
   }
+
+  /**
+   * The player behind a cut-out object (the object is drawn in front and overlaps the character): that whole object
+   * turns half see-through until you step out (小黑 2026-11-30: standing behind the notice board hid the character).
+   */
+  private fadeObjectsInFront(a: Avatar): void {
+    if (!this.objectPieces.length) return;
+    const hb = a.sprite.getBounds(), feet = a.pos.y, front = new Set<number>();
+    for (const p of this.objectPieces) {
+      if (p.depth <= feet) continue;
+      if (p.x + p.displayWidth < hb.x || p.x > hb.right || p.y + p.displayHeight < hb.y || p.y > hb.bottom) continue;
+      front.add(p.getData("object") as number);
+    }
+    if (front.size === this.objectFaded.size && [...front].every((k) => this.objectFaded.has(k))) return;
+    this.objectFaded = front;
+    for (const p of this.objectPieces) {
+      const target = front.has(p.getData("object") as number) ? 0.45 : 1;
+      if (p.alpha !== target) this.tweens.add({ targets: p, alpha: target, duration: 160 });
+    }
+  }
+
+  /** ?debug=depth: each cut-out object's outline and the feet line that decides in front / behind; blocked cells. */
+  private drawDepthDebug(objects: { name: string; poly: [number, number][] }[]): void {
+    const g = this.world(this.add.graphics().setDepth(9000));
+    for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) if (!isWalkable(x, y)) g.fillStyle(0xff0000, 0.12).fillRect(x * CELL, y * CELL, CELL, CELL);
+    for (const ob of objects) {
+      g.lineStyle(1, 0x00ffff, 1).strokePoints(ob.poly.map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
+      const xs = ob.poly.map((p) => p[0]), base = Math.max(...ob.poly.map((p) => p[1]));
+      g.lineStyle(1, 0xffff00, 1).lineBetween(Math.min(...xs), base, Math.max(...xs), base);
+      this.world(text(this, Math.min(...xs), base + 2, `${ob.name} baseY ${base}`, 9, { color: "#ffff66" }).setDepth(9001).setResolution(3));
+    }
+  }
+
+  /** Walkable town cell (tests and tools). */
+  isWalkableCell(x: number, y: number): boolean { return isWalkable(x, y); }
 
   /** HUD button: a big icon above a small label (pixel-frame button). */
   private iconButton(x: number, y: number, w: number, h: number, icon: string, label: string, fn: () => void, size: number): Button {
@@ -535,6 +575,7 @@ export class TownScene extends Phaser.Scene {
       a.shadow?.setPosition(Math.round(a.pos.x), Math.round(a.pos.y)).setDepth(a.sprite.depth - 0.5);
       a.bubble?.setPosition(Math.round(a.pos.x + 2), Math.round(a.pos.y - a.sprite.displayHeight * 0.62));
     }
+    if (this.me) this.fadeObjectsInFront(this.me);
     if (this.me) {
       this.updatePrompt();
       // tapped a place from afar: open it once we get there
