@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { bubbleTexture } from "../art/bubble";
-import { addTimeGlows, timeLight } from "../art/timeLight";
+import { addTimeGlows, nightAmount, timeLight } from "../art/timeLight";
+import { addParticles, addSway, flicker } from "../art/sceneMotion";
 import { music } from "../music";
 import {
   CHAT, dueCount, EMOTES, findPath, PRESET_PHRASES, TOWN_GRID, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, isWalkable,
@@ -137,7 +138,16 @@ export class TownScene extends Phaser.Scene {
     // light by the real time of day: the world camera is graded (the UI has its own camera), lamps glow at night
     this.light = timeLight(this, "outdoor", this.cameras.main);
     const te = sceneEntry(this, "town");
-    if (te) for (const g of addTimeGlows(this, te.name, this.light.weights(), (x, y, r) => ({ x, y, r }), 5500)) this.glow(g);
+    if (te) {
+      const glows = addTimeGlows(this, te.name, this.light.weights(), (x, y, r) => ({ x, y, r }), 5500);
+      for (const g of glows) this.glow(g);
+      flicker(this, glows);
+      // scene motion: swaying leaves and reeds, water glints (camera effect), falling leaves, fireflies at night
+      addSway(this, this.cameras.main, te.name, te.width, te.height);
+      const pts = addParticles(this, te.name, nightAmount(this.light.weights()));
+      for (const e of pts.leaves) this.world(e);
+      for (const e of pts.fireflies) this.glow(e);
+    }
     this.toastText = this.ui(text(this, W / 2, 64, "", 16, { origin: 0.5, color: UI.accentText, wrap: W - 40, align: "center" })).setDepth(60);
     this.drawHud();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());

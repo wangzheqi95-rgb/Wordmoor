@@ -908,7 +908,8 @@
       "rows": 26,
       "cell": 28.666666666666668,
       "ox": 0,
-      "oy": 0
+      "oy": 0,
+      "sway": "scenes/town-d.sway.png"
     },
     {
       "name": "town",

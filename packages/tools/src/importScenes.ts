@@ -28,7 +28,7 @@ const SRC = `${ROOT}art-source/scenes/`;
 const OUT = `${ROOT}packages/client/public/assets/scenes/`;
 
 export interface WalkGrid { cols: number; rows: number; cells: string[] }
-export interface SceneEntry { name: string; file: string; fg?: string; walk: string; occ?: string; quad?: string; width: number; height: number; cols: number; rows: number; cell: number; ox: number; oy: number; cw?: number; ch?: number }
+export interface SceneEntry { name: string; file: string; fg?: string; walk: string; occ?: string; quad?: string; sway?: string; width: number; height: number; cols: number; rows: number; cell: number; ox: number; oy: number; cw?: number; ch?: number }
 
 /**
  * Grid for a scene: square cells, never stretching the image.
@@ -121,7 +121,9 @@ export function run(dry = false): SceneEntry[] {
     }
     // isometric room (D houses): the floor's corners, door columns and hero height in picture pixels
     const quad = existsSync(`${SRC}${name}.quad.json`) ? readFileSync(`${SRC}${name}.quad.json`, "utf8") : null;
-    const entry: SceneEntry = { name, file: `scenes/${name}.png`, ...(quad ? { quad: `scenes/${name}.quad.json` } : {}), ...(hasFg ? { fg: `scenes/${name}.fg.png` } : {}), ...(occ ? { occ: `scenes/${name}.occ.json` } : {}), walk: `scenes/${name}.walk.json`, width: base.width, height: base.height, cols, rows, cell, ox, oy, ...(over ? { cw: over.cw, ch: over.ch } : {}) };
+    // motion mask (tools/swayMask.ts): swaying leaves and water glints
+    const sway = existsSync(`${SRC}${name}.sway.png`);
+    const entry: SceneEntry = { name, file: `scenes/${name}.png`, ...(sway ? { sway: `scenes/${name}.sway.png` } : {}), ...(quad ? { quad: `scenes/${name}.quad.json` } : {}), ...(hasFg ? { fg: `scenes/${name}.fg.png` } : {}), ...(occ ? { occ: `scenes/${name}.occ.json` } : {}), walk: `scenes/${name}.walk.json`, width: base.width, height: base.height, cols, rows, cell, ox, oy, ...(over ? { cw: over.cw, ch: over.ch } : {}) };
     out.push(entry);
     if (dry) continue;
     mkdirSync(OUT, { recursive: true });
@@ -130,6 +132,7 @@ export function run(dry = false): SceneEntry[] {
     writeFileSync(`${OUT}${name}.walk.json`, JSON.stringify(grid) + "\n");
     if (occ) writeFileSync(`${OUT}${name}.occ.json`, JSON.stringify(occ) + "\n");
     if (quad) writeFileSync(`${OUT}${name}.quad.json`, JSON.stringify(JSON.parse(quad)) + "\n");
+    if (sway) copyFileSync(`${SRC}${name}.sway.png`, `${OUT}${name}.sway.png`);
   }
   if (!dry) {
     const mp = `${ROOT}packages/client/public/assets/manifest.json`;

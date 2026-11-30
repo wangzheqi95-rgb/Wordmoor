@@ -5,7 +5,7 @@
 import Phaser from "phaser";
 
 export interface SceneEntry {
-  name: string; file: string; fg?: string; walk: string; occ?: string; quad?: string;
+  name: string; file: string; fg?: string; walk: string; occ?: string; quad?: string; sway?: string;
   width: number; height: number; cols: number; rows: number;
   cell?: number; ox?: number; oy?: number; cw?: number; ch?: number;
 }
@@ -23,6 +23,7 @@ export function loadBackdrop(scene: Phaser.Scene, e: SceneEntry): void {
   if (!scene.textures.exists(`scene_${e.name}`)) scene.load.image(`scene_${e.name}`, `assets/${e.file}`);
   if (e.fg && !scene.textures.exists(`scene_${e.name}_fg`)) scene.load.image(`scene_${e.name}_fg`, `assets/${e.fg}`);
   if (e.occ && !scene.cache.json.exists(`scene_${e.name}_occ`)) scene.load.json(`scene_${e.name}_occ`, `assets/${e.occ}`);
+  if (e.sway && !scene.textures.exists(`scene_${e.name}_sway`)) scene.load.image(`scene_${e.name}_sway`, `assets/${e.sway}`);
 }
 
 /**
