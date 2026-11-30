@@ -42,7 +42,7 @@ export function wrapBubbleText(ctx: CanvasRenderingContext2D, s: string, maxLine
 }
 
 /** Texture key of a bubble for `content` (cached); `glyph` = an emote (kept in colour). */
-export function bubbleTexture(scene: Phaser.Scene, content: string, glyph = false): { key: string; w: number; h: number; tailX: number } {
+export function bubbleTexture(scene: Phaser.Scene, content: string, glyph = false): { key: string; w: number; h: number; tailX: number; k: number } {
   const key = `bubble_${glyph ? "g" : "t"}_${content}`;
   const measure = document.createElement("canvas").getContext("2d")!;
   measure.font = `${glyph ? 11 : FS}px ${FONT}`;
@@ -50,11 +50,15 @@ export function bubbleTexture(scene: Phaser.Scene, content: string, glyph = fals
   const textW = Math.max(...lines.map((l) => Math.ceil(measure.measureText(l).width)), glyph ? 11 : 6);
   const bw = textW + PAD_X * 2 + OUTLINE * 2, bh = lines.length * LINE_H + PAD_Y * 2 + OUTLINE * 2 - 2;
   const w = bw, h = bh + TAIL, tailX = 6;
-  if (scene.textures.exists(key)) return { key, w, h, tailX };
+  // drawn at K times the art pixel: the frame keeps its pixel look (K x K blocks) and Chinese / Japanese strokes survive
+  // (at 1x, snapping 10-px glyphs to whole pixels dropped strokes: 「再來」 came out as wrong characters, 2026-11-30)
+  const K = 2;
+  if (scene.textures.exists(key)) return { key, w: w * K, h: h * K, tailX: tailX * K, k: K };
 
   const canvas = document.createElement("canvas");
-  canvas.width = w; canvas.height = h;
+  canvas.width = w * K; canvas.height = h * K;
   const c = canvas.getContext("2d")!;
+  c.scale(K, K);
   c.imageSmoothingEnabled = false;
   const rect = (x: number, y: number, rw: number, rh: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, rw, rh); };
   // body: outline then fill, corners cut in 2 steps (stepped round corner)
@@ -78,12 +82,12 @@ export function bubbleTexture(scene: Phaser.Scene, content: string, glyph = fals
 
   // text, snapped to whole pixels (alpha threshold) for a pixel-font look; emotes keep their colours
   const tc = document.createElement("canvas");
-  tc.width = w; tc.height = bh;
+  tc.width = w * K; tc.height = bh * K;
   const t = tc.getContext("2d")!;
-  t.font = `${glyph ? 11 : FS}px ${FONT}`;
+  t.font = `${(glyph ? 11 : FS) * K}px ${FONT}`;
   t.textBaseline = "top";
   t.fillStyle = INK;
-  lines.forEach((l, i) => t.fillText(l, OUTLINE + PAD_X, OUTLINE + PAD_Y - 1 + i * LINE_H));
+  lines.forEach((l, i) => t.fillText(l, (OUTLINE + PAD_X) * K, (OUTLINE + PAD_Y - 1 + i * LINE_H) * K));
   if (!glyph) {
     const img = t.getImageData(0, 0, tc.width, tc.height), d = img.data;
     for (let i = 3; i < d.length; i += 4) {
@@ -92,7 +96,8 @@ export function bubbleTexture(scene: Phaser.Scene, content: string, glyph = fals
     }
     t.putImageData(img, 0, 0);
   }
+  c.setTransform(1, 0, 0, 1, 0, 0);
   c.drawImage(tc, 0, 0);
   scene.textures.addCanvas(key, canvas);
-  return { key, w, h, tailX };
+  return { key, w: w * K, h: h * K, tailX: tailX * K, k: K };
 }

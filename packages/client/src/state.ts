@@ -68,7 +68,7 @@ const PROFILE = new URLSearchParams(location.search).get("profile")?.replace(/[^
 const KEY = PROFILE ? `wordmoor.state.v1.${PROFILE}` : "wordmoor.state.v1";
 
 function defaults(): LocalState {
-  return { native: detectNativeLang(navigator.language), learning: null, bands: {}, review: {}, account: null, settings: { ...DEFAULT_SETTINGS }, avatar: null };
+  return { native: detectNativeLang(navigator.languages?.length ? navigator.languages : navigator.language), learning: null, bands: {}, review: {}, account: null, settings: { ...DEFAULT_SETTINGS }, avatar: null };
 }
 
 /**

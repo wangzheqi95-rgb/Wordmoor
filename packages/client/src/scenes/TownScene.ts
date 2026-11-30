@@ -7,17 +7,19 @@ import {
   CHAT, dueCount, EMOTES, findPath, PRESET_PHRASES, TOWN_GRID, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, isWalkable,
   type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer,
 } from "@lingo/shared";
-import { buildOcclusion, gridToBools, loadBackdrop, sceneEntry, type CellGrid } from "../art/backdrop";
+import { buildObjectOcclusion, buildOcclusion, gridToBools, loadBackdrop, sceneEntry, type CellGrid } from "../art/backdrop";
 import { addShadow } from "../art/lighting";
 import { UI } from "../art/palette";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { defaultAvatar } from "../avatar/defaults";
 import { t } from "../i18n";
 import { EMOTE_GLYPHS, TownClient } from "../net/townClient";
+import { fetchProfile } from "../net/api";
 import { sound } from "../sound";
 import { reviewList, motionOK, state } from "../state";
 import { button, drawFrame, fitSprite, isPortrait, text, type Button } from "../ui";
 import { spotNear, TOWN_SPOTS, type TownSpot } from "../town/spots";
+import { goalsPanel, type Goals } from "../panels/goalsPanel";
 
 /**
  * The town is the C-style backdrop (1376x768 image, 48x26 square cells of ~28.7 px; walkable cells = TOWN_GRID,
@@ -157,6 +159,7 @@ export class TownScene extends Phaser.Scene {
       kb.on("keydown-ENTER", () => { if (!this.chatInput) this.openChatInput(); });
       const use = () => { if (this.nearSpot && !this.panel && !this.chatInput) this.openSpot(this.nearSpot); };
       kb.on("keydown-SPACE", use);
+      kb.on("keydown-ESC", () => { if (this.panel) this.closePanel(); });
       kb.on("keydown-E", use);
     }
     this.input.on("pointerup", (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
@@ -209,7 +212,7 @@ export class TownScene extends Phaser.Scene {
       case "shop": this.scene.start("Shop"); break;
       case "house": this.scene.start("House"); break;
       case "look": this.scene.start("Avatar", { fromMenu: true }); break;
-      case "goals": this.scene.start("Menu", { open: "goals" }); break;
+      case "goals": this.openGoalsPanel(); break;
       case "review": {
         const due = dueCount(reviewList(state.learning!), Date.now());
         if (due > 0) this.scene.start("Battle", { mode: "ai", focusReview: true }); else this.scene.start("Review");
@@ -247,6 +250,9 @@ export class TownScene extends Phaser.Scene {
       // roofs, tree crowns and cliff tops cover a character standing behind them
       const occ = this.cache.json.get(`${key}_occ`) as CellGrid | undefined;
       for (const img of buildOcclusion(this, key, gridToBools(occ, TOWN_H * 2, TOWN_W * 2), 0, 0, CELL / 2)) this.world(img);
+      // outlined objects (notice board, lamp, bench): pixel-accurate cut-outs
+      const objs = this.cache.json.get(`${key}_objects`) as { objects?: { name: string; poly: [number, number][] }[] } | undefined;
+      for (const img of buildObjectOcclusion(this, key, objs?.objects ?? [])) this.world(img);
       return;
     }
     // no backdrop (should not happen in a build): show the walkable grid so the town still works
@@ -257,29 +263,115 @@ export class TownScene extends Phaser.Scene {
     this.world(g.setDepth(-1));
   }
 
+  /**
+   * Lobby HUD (小黑 2026-11-30, like a mobile game lobby): the town itself is the menu.
+   * Top left: the player card (head, name, level, rating, coins; tap = your look). Top right: settings, full menu.
+   * Left column: my house, friends. Right: today's goals card. Bottom bar: adventure, duel, words (review),
+   * leaderboard, shop, look, chat. Every panel it opens has a back button (and a tap outside closes it).
+   */
   private drawHud(): void {
-    const W = this.scale.width, H = this.scale.height;
-    const bar = this.add.graphics();
-    bar.fillStyle(UI.bg, 0.85).fillRect(0, H - 56, W, 56).fillRect(0, 0, W, isPortrait(this) ? 72 : 40); // portrait: the hint sits under the title
-    this.ui(bar);
-    this.ui(text(this, 12, 20, t("menu.town"), 18, { origin: [0, 0.5], color: UI.accentText, bold: true }));
-    if (!isPortrait(this)) this.ui(text(this, W / 2, 20, t("town.hint"), 13, { origin: 0.5, color: UI.textDim }));
-    else this.ui(text(this, W / 2, 54, t("town.hint"), 15, { origin: 0.5, color: UI.textDim, wrap: W - 30, align: "center" }));
-    // the town is the lobby; the full menu stays one tap away (top right, 小黑 2026-11-28)
-    const menu = button(this, W - 60, 20, 100, 30, `☰ ${t("town.menu")}`, () => this.scene.start("Menu"), 14);
-    this.ui(menu.container);
-    const items: [string, () => void][] = [
-      [t("town.say"), () => this.openChatInput()],
-      [t("town.emotes"), () => this.openEmotes()],
-      [t("town.phrases"), () => this.openPhrases()],
-      [t("town.friends", { n: 0 }), () => this.openFriends()],
+    const W = this.scale.width, H = this.scale.height, portrait = isPortrait(this);
+    // player card
+    const cw = portrait ? 250 : 270, ch = 66;
+    const card = this.add.graphics();
+    drawFrame(card, 8, 8, cw, ch, UI.panel, UI.border);
+    this.ui(card);
+    if (AvatarRenderer.useA(this)) {
+      // the head of the style-A sheet (crop of the 44-px frame), placed so the crop sits inside the card
+      const hs = 2.2, cx0 = 7, cy0 = 11;
+      const head = this.add.image(14 - cx0 * hs, 14 - cy0 * hs, new AvatarRenderer(this, "a").poseA("frontStand", "soft")).setOrigin(0).setScale(hs).setCrop(cx0, cy0, 32, 24);
+      this.ui(head);
+    }
+    const name = this.ui(text(this, 98, 22, state.account?.name ?? "", 16, { origin: [0, 0.5], bold: true, color: UI.accentText }));
+    const line2 = this.ui(text(this, 98, 42, "", 12, { origin: [0, 0.5], color: UI.text }));
+    const line3 = this.ui(text(this, 98, 60, "", 12, { origin: [0, 0.5], color: "#f5d36a" }));
+    this.hudCard = { name, line2, line3 };
+    const cardZone = this.ui(this.add.zone(8, 8, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true }));
+    cardZone.on("pointerup", () => { sound.play("click"); this.scene.start("Avatar", { fromMenu: true }); });
+    // top right: settings + the full menu (everything is also on the HUD; the menu page has a back button)
+    this.ui(button(this, W - 30, 28, 44, 40, "⚙", () => this.scene.start("Settings"), 20).container);
+    this.ui(button(this, W - 82, 28, 44, 40, "☰", () => this.scene.start("Menu"), 20).container);
+    // left column
+    const lx = 46, ly = ch + 52;
+    this.iconButton(lx, ly, 72, 60, "🏠", t("menu.room"), () => this.scene.start("House"), 11);
+    const fb = this.iconButton(lx, ly + 68, 72, 60, "👥", t("town.friends", { n: 0 }), () => this.openFriends(), 11);
+    this.friendsBtn = fb;
+    // right: today's goals card
+    const gw = portrait ? 170 : 200, gx = W - gw - 8, gy = 58;
+    const gcard = this.add.graphics();
+    drawFrame(gcard, gx, gy, gw, 52, UI.panel, UI.border);
+    this.ui(gcard);
+    this.goalsText = this.ui(text(this, gx + 10, gy + 16, t("goals.button", { done: "–", total: 3 }), 13, { origin: [0, 0.5], bold: true }));
+    this.goalsBar = this.ui(this.add.graphics());
+    const gz = this.ui(this.add.zone(gx, gy, gw, 52).setOrigin(0).setInteractive({ useHandCursor: true }));
+    gz.on("pointerup", () => { sound.play("click"); this.openGoalsPanel(); });
+    this.goalsBox = { x: gx + 10, y: gy + 34, w: gw - 20 };
+    // bottom bar
+    const items: [string, string, () => void][] = [
+      ["🗺", t("menu.adventure"), () => this.scene.start("Adventure")],
+      ["⚔", t("hud.duel"), () => this.scene.start("Battle", { mode: "online" })],
+      ["📖", t("hud.review"), () => this.openSpot(TOWN_SPOTS.find((s) => s.action === "review")!)],
+      ["🏆", t("menu.leaderboard"), () => this.scene.start("Leaderboard")],
+      ["🛒", t("menu.shop"), () => this.scene.start("Shop")],
+      ["👕", t("menu.avatar"), () => this.scene.start("Avatar", { fromMenu: true })],
+      ["💬", t("hud.chat"), () => this.openList(t("hud.chat"), [
+        [t("town.say"), () => this.openChatInput()],
+        [t("town.emotes"), () => this.openEmotes()],
+        [t("town.phrases"), () => this.openPhrases()],
+      ], 1)],
     ];
-    const bw = Math.min(170, (W - 50) / 4);
-    items.forEach(([label, fn], i) => {
-      const b = button(this, 10 + bw / 2 + i * (bw + 10), H - 28, bw, 38, label, fn, 15);
-      this.ui(b.container);
-      if (i === 3) this.friendsBtn = b;
+    const barH = portrait ? 70 : 62, n = items.length, gap = 6;
+    const bw = Math.min(110, (W - 16 - gap * (n - 1)) / n);
+    const bar = this.add.graphics();
+    bar.fillStyle(UI.bg, 0.8).fillRect(0, H - barH - 8, W, barH + 8);
+    this.ui(bar);
+    const x0 = (W - (n * bw + (n - 1) * gap)) / 2 + bw / 2;
+    items.forEach(([icon, label, fn], i) => {
+      this.iconButton(x0 + i * (bw + gap), H - barH / 2 - 4, bw, barH - 6, icon, label, fn, portrait ? 11 : 13);
     });
+  }
+
+  /** HUD button: a big icon above a small label (pixel-frame button). */
+  private iconButton(x: number, y: number, w: number, h: number, icon: string, label: string, fn: () => void, size: number): Button {
+    const b = button(this, x, y, w, h, label, fn, size);
+    b.label.setY(h / 2 - size + 1).setWordWrapWidth(w - 4);
+    const ic = text(this, 0, -size * 0.55, icon, Math.round(h * 0.36), { origin: 0.5 });
+    b.container.add(ic);
+    this.ui(b.container);
+    return b;
+  }
+
+  private hudCard: { name: Phaser.GameObjects.Text; line2: Phaser.GameObjects.Text; line3: Phaser.GameObjects.Text } | null = null;
+  private goalsText: Phaser.GameObjects.Text | null = null;
+  private goalsBar: Phaser.GameObjects.Graphics | null = null;
+  private goalsBox = { x: 0, y: 0, w: 0 };
+  private goals: Goals | null = null;
+  private goalsOverlay: Phaser.GameObjects.Container | null = null;
+
+  /** Player card and goals card from the profile (name, level, rating in the learning language, coins). */
+  private async loadProfile(): Promise<void> {
+    const p = await fetchProfile();
+    if (!p || !this.scene.isActive() || !this.hudCard) return;
+    const lang = state.learning!;
+    this.hudCard.name.setText(p.name);
+    this.hudCard.line2.setText(`${t("menu.level", { level: p.level })} · ${t("menu.rating", { rating: p.ratings[lang] ?? 1000 })}`);
+    this.hudCard.line3.setText(`🪙 ${t("menu.coins", { coins: p.coins })}`);
+    if (p.goals) this.setGoals(p.goals);
+  }
+
+  private setGoals(g: Goals): void {
+    this.goals = g;
+    const done = g.goals.filter((x) => x.progress >= x.target).length, ready = g.goals.some((x) => x.progress >= x.target && !x.claimed);
+    this.goalsText?.setText(`${ready ? "★ " : ""}${t("goals.button", { done, total: g.goals.length })}`);
+    const b = this.goalsBox;
+    this.goalsBar?.clear().fillStyle(0x2a2233, 1).fillRect(b.x, b.y, b.w, 6).fillStyle(done === g.goals.length ? 0x8cb33f : 0xf5b453, 1).fillRect(b.x, b.y, b.w * (done / Math.max(1, g.goals.length)), 6);
+  }
+
+  private openGoalsPanel(): void {
+    this.goalsOverlay?.destroy();
+    const close = () => { this.goalsOverlay?.destroy(); this.goalsOverlay = null; this.panel = null; };
+    this.goalsOverlay = this.ui(goalsPanel(this, this.goals, (g) => { this.setGoals(g); this.openGoalsPanel(); }, close));
+    this.panel = this.goalsOverlay;
   }
 
   private async connect(): Promise<void> {
@@ -328,6 +420,7 @@ export class TownScene extends Phaser.Scene {
     this.follow = this.world(this.add.zone(this.me.pos.x, this.me.pos.y, 1, 1));
     this.cameras.main.startFollow(this.follow, true, 0.2, 0.2);
     this.refreshFriendsButton();
+    void this.loadProfile(); // player card + goals (the account exists now)
     for (const r of this.requests) this.toast(t("town.friendRequest", { name: r.name }));
   }
 
@@ -487,7 +580,7 @@ export class TownScene extends Phaser.Scene {
     a.bubble?.destroy();
     // pixel speech bubble (art/bubble.ts): same pixel size as the characters, tail pointing down at the speaker
     const bt = bubbleTexture(this, content, !b.text && !!b.emote);
-    const img = this.add.image(0, 0, bt.key).setOrigin(bt.tailX / bt.w, 1).setScale(A_SCREEN_PX / this.cameras.main.zoom);
+    const img = this.add.image(0, 0, bt.key).setOrigin(bt.tailX / bt.w, 1).setScale(A_SCREEN_PX / this.cameras.main.zoom / bt.k);
     const c = this.world(this.add.container(a.pos.x, a.pos.y - a.sprite.displayHeight * 0.62, [img]).setDepth(10_000));
     c.setData("text", content); // what the bubble says (the picture is one image)
     if (motionOK()) this.tweens.add({ targets: img, scaleX: { from: img.scaleX * 0.6, to: img.scaleX }, scaleY: { from: img.scaleY * 0.6, to: img.scaleY }, duration: 120, ease: "Back.easeOut" });
@@ -650,6 +743,8 @@ export class TownScene extends Phaser.Scene {
     g.fillStyle(UI.bg, 0.5).fillRect(0, 0, W, H);
     drawFrame(g, px, py, pw, ph, UI.panel);
     const blocker = this.add.zone(0, 0, W, H).setOrigin(0).setInteractive();
+    // a tap outside the panel closes it
+    blocker.on("pointerup", (p: Phaser.Input.Pointer) => { if (p.x < px || p.x > px + pw || p.y < py || p.y > py + ph) this.closePanel(); });
     const objs: Phaser.GameObjects.GameObject[] = [blocker, g, text(this, W / 2, py + 22, title, 18, { origin: 0.5, color: UI.accentText, bold: true, wrap: pw - 30, align: "center" })];
     const bw = (pw - 30 - (cols - 1) * 10) / cols;
     rows.forEach(([label, fn], i) => {
@@ -663,6 +758,7 @@ export class TownScene extends Phaser.Scene {
   private closePanel(): void {
     this.panel?.destroy();
     this.panel = null;
+    this.goalsOverlay = null;
   }
 
   private toast(s: string, ms = 3500): void {

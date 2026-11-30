@@ -107,13 +107,17 @@ async function journey(tag, viewport) {
   await shot("3-town-lobby");
   assert(true, `${tag}: after the first-run steps the player lands in the town`);
 
-  // the full menu is one tap away (top right) and shows the new guest account right away
-  await tap(page, "☰ 選單");
-  await page.waitForFunction(() => window.__game.scene.isActive("Menu") && window.__game.scene.getScene("Menu").children.list.some((o) => o.type === "Text" && /金幣/.test(o.text)), null, { timeout: 15000 });
+  // lobby HUD (2026-11-30): the player card in the town shows the new guest account (coins, level)
+  await page.waitForFunction(() => window.__game.scene.getScene("Town").children.list.some((o) => o.type === "Text" && /金幣/.test(o.text)), null, { timeout: 15000 });
+  assert(true, `${tag}: the lobby's player card shows the guest account (coins, level)`);
+  // the full menu is one tap away (top right) and has a way back to the town
+  await tap(page, "☰");
+  await waitScene(page, "Menu", 15000);
   await shot("4-menu");
-  assert(true, `${tag}: the menu shortcut opens the menu with the guest account (coins, level)`);
-  await tap(page, "小鎮");
+  assert(true, `${tag}: the menu shortcut opens the menu`);
+  await tap(page, "← 返回小鎮");
   await waitScene(page, "Town", 20000);
+  assert(true, `${tag}: the menu's back button returns to the town`);
   await page.waitForFunction(() => !!window.__game.scene.getScene("Town").me, null, { timeout: 20000 });
 
   // adventure: tap the gate's sign in the town -> the character walks there and the gate opens

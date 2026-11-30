@@ -909,7 +909,8 @@
       "cell": 28.666666666666668,
       "ox": 0,
       "oy": 0,
-      "sway": "scenes/town-d.sway.png"
+      "sway": "scenes/town-d.sway.png",
+      "objects": "scenes/town-d.objects.json"
     },
     {
       "name": "town",

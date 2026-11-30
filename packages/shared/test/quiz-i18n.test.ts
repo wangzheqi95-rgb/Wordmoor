@@ -91,6 +91,10 @@ describe("i18n", () => {
   it("detects locale", () => {
     expect(detectNativeLang("zh-TW")).toBe("zh-Hant");
     expect(detectNativeLang("zh-CN")).toBe("zh-Hans");
+    expect(detectNativeLang("zh")).toBe("zh-Hant");
+    expect(detectNativeLang(["zh", "zh-TW", "en"])).toBe("zh-Hant");
+    expect(detectNativeLang(["zh-CN", "zh-TW"])).toBe("zh-Hant");
+    expect(detectNativeLang(["en-US", "zh-TW"])).toBe("en");
     expect(detectNativeLang("es-MX")).toBe("es");
     expect(detectNativeLang("fr")).toBe("en");
   });

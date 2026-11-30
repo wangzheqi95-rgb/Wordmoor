@@ -305,6 +305,10 @@ const en = {
   "spot.look": "Wardrobe (my look)",
   "spot.prompt": "Space / tap: {place}",
   "town.menu": "Menu",
+  "hud.duel": "Duel",
+  "hud.chat": "Chat",
+  "hud.toTown": "Back to town",
+  "hud.review": "Words",
   "result.town": "Back to town",
   "settings.townLobby": "Town as home screen",
   "save.recoveredBackup": "Your saved progress was damaged; the previous copy was restored.",
@@ -689,6 +693,10 @@ const zhHant: Dictionary = {
   "spot.look": "衣櫃（我的外觀）",
   "spot.prompt": "空白鍵／點這裡：{place}",
   "town.menu": "選單",
+  "hud.duel": "對決",
+  "hud.chat": "聊天",
+  "hud.toTown": "返回小鎮",
+  "hud.review": "單字",
   "result.town": "回小鎮",
   "settings.townLobby": "以小鎮為主畫面",
   "save.recoveredBackup": "這台裝置上的存檔讀不出來，已改用上一份備份。",
@@ -1070,6 +1078,10 @@ const zhHans: Dictionary = {
   "spot.look": "衣柜（我的外观）",
   "spot.prompt": "空格键／点这里：{place}",
   "town.menu": "菜单",
+  "hud.duel": "对决",
+  "hud.chat": "聊天",
+  "hud.toTown": "返回小镇",
+  "hud.review": "单词",
   "result.town": "回小镇",
   "settings.townLobby": "以小镇为主画面",
   "save.recoveredBackup": "这台设备上的存档读不出来，已改用上一份备份。",
@@ -1451,6 +1463,10 @@ const ja: Dictionary = {
   "spot.look": "衣装だな（見た目）",
   "spot.prompt": "スペース／タップ：{place}",
   "town.menu": "メニュー",
+  "hud.duel": "対決",
+  "hud.chat": "チャット",
+  "hud.toTown": "町に戻る",
+  "hud.review": "単語",
   "result.town": "町へ戻る",
   "settings.townLobby": "町をホーム画面にする",
   "save.recoveredBackup": "保存データが読めなかったため、ひとつ前のバックアップに戻しました。",
@@ -1832,6 +1848,10 @@ const es: Dictionary = {
   "spot.look": "Armario (mi aspecto)",
   "spot.prompt": "Espacio / toca: {place}",
   "town.menu": "Menú",
+  "hud.duel": "Duelo",
+  "hud.chat": "Chat",
+  "hud.toTown": "Volver al pueblo",
+  "hud.review": "Palabras",
   "result.town": "Volver al pueblo",
   "settings.townLobby": "El pueblo como inicio",
   "save.recoveredBackup": "El progreso guardado estaba dañado; se restauró la copia anterior.",
@@ -1941,11 +1961,20 @@ export function translate(lang: NativeLang, key: I18nKey, params?: Record<string
 }
 
 /** Best-effort pick of a UI language from a browser locale like "zh-TW". */
-export function detectNativeLang(locale: string | undefined): NativeLang {
-  const l = (locale ?? "").toLowerCase();
-  if (l.startsWith("zh")) {
-    return /hant|tw|hk|mo/.test(l) ? "zh-Hant" : "zh-Hans";
+/**
+ * UI language from the browser's language list (navigator.languages, most preferred first).
+ * Chinese: Traditional for zh-TW / zh-HK / zh-MO / zh-Hant and for a bare "zh" (our players are in Taiwan first;
+ * 小黑 saw Simplified on a fresh browser profile, 2026-11-30); Simplified only for zh-CN / zh-SG / zh-Hans.
+ * If any listed Chinese variant is Traditional, Traditional wins.
+ */
+export function detectNativeLang(locale: string | readonly string[] | undefined): NativeLang {
+  const list = (Array.isArray(locale) ? locale : [locale ?? ""]).map((x) => String(x).toLowerCase()).filter(Boolean);
+  const zh = list.filter((x) => x.startsWith("zh"));
+  if (zh.length && list[0].startsWith("zh")) {
+    if (zh.some((x) => /hant|tw|hk|mo/.test(x))) return "zh-Hant";
+    return /hans|cn|sg/.test(list[0]) ? "zh-Hans" : "zh-Hant";
   }
+  const l = list[0] ?? "";
   if (l.startsWith("ja")) return "ja";
   if (l.startsWith("es")) return "es";
   return "en";

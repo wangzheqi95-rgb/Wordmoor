@@ -26,6 +26,8 @@ export class MenuScene extends Phaser.Scene {
     this.drawBackdrop();
     text(this, W / 2, 46, t("app.title"), 40, { origin: 0.5, color: "#f5b453", bold: true });
     text(this, W / 2, 88, t("app.tagline"), 18, { origin: 0.5, color: "#a99bb5" });
+    // back to the town lobby (小黑 2026-11-30: the menu had no way back); under-13s and town-off players live here
+    if (state.settings.townLobby && state.ageGroup !== "child") button(this, 78, 30, 136, 40, `← ${t("hud.toTown")}`, () => this.scene.start("Town"), 15);
 
     // portrait is too narrow for both on one line: learning language above, account status below
     const narrow = H > W;
