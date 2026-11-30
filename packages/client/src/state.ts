@@ -48,10 +48,12 @@ export interface ClientSettings {
   townLobby: boolean;
   /** Adventure battles: dodge prompt (QTE) when a monster attacks; off = every attack does half damage (accessibility). */
   qte: boolean;
+  /** Scene light: follow the real time of day (default) or always daylight (art/timeLight.ts). */
+  lighting: "real" | "day";
 }
 
 const prefersReducedMotion = (): boolean => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
-const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5, listening: true, charStyle: "a", reduceMotion: prefersReducedMotion(), timeScale: 1, townLobby: true, qte: true };
+const DEFAULT_SETTINGS: ClientSettings = { sound: true, volume: 0.8, chatFreeText: true, showReading: true, music: true, musicVolume: 0.5, listening: true, charStyle: "a", reduceMotion: prefersReducedMotion(), timeScale: 1, townLobby: true, qte: true, lighting: "real" };
 
 /** Whether decorative motion (shake, blinking, drifting) may play (accessibility setting). */
 export const motionOK = (): boolean => !state.settings.reduceMotion;

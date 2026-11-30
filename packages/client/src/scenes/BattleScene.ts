@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { timeLight } from "../art/timeLight";
 import { goHome } from "../flow";
 import { music } from "../music";
 import { defaultAvatar } from "../avatar/defaults";
@@ -229,6 +230,8 @@ export class BattleScene extends Phaser.Scene {
     music.play(this.mode === "boss" ? "boss" : "battle");
     this.L = this.layout();
     this.platform = null;
+    // light by the real time of day on the field, the fighters and the platform (panels stay as they are)
+    this.light = timeLight(this, "battle", null);
     this.drawField();
     this.drawHud();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { this.driver?.dispose(); this.driver = null; });
@@ -342,7 +345,8 @@ export class BattleScene extends Phaser.Scene {
       const x0 = isPortrait(this) ? Math.round((src.width - fw) / 2) : 0;
       const crop = FIELD_CROP[fieldKey] ?? FIELD_CROP.bg_battle_meadow;
       const y0 = Math.min(src.height - fh, isPortrait(this) ? Math.max(0, crop.bottom - fh) : crop.top);
-      this.add.image(Math.round((W - fw) / 2), 0, fieldKey).setOrigin(0).setCrop(x0, y0, fw, fh).setPosition(Math.round((W - fw) / 2) - x0, -y0);
+      const field = this.add.image(Math.round((W - fw) / 2), 0, fieldKey).setOrigin(0).setCrop(x0, y0, fw, fh).setPosition(Math.round((W - fw) / 2) - x0, -y0);
+      this.light?.add(field);
       return;
     }
     if (this.textures.exists(BG_KEY)) {
@@ -483,6 +487,7 @@ export class BattleScene extends Phaser.Scene {
     }
     setPose(this.oppSprite, "idle");
     setPose(this.youSprite, "idle");
+    if (!resuming) { this.light?.add(this.oppSprite, true); this.light?.add(this.youSprite, true); }
     // Human opponents share the hero art: mirror it so they face the player.
     this.oppSprite.setFlipX(!m.opponent.isBot);
     this.oppName.setText(`${this.displayName(m.opponent)}${m.opponent.isBot ? "" : `  · ${m.opponent.rating}`}`);
@@ -757,6 +762,7 @@ export class BattleScene extends Phaser.Scene {
    * standing on an oval platform (crisp pixel ellipse, earth top with a darker rim) drawn under it.
    */
   private platform: Phaser.GameObjects.Image | null = null;
+  private light: ReturnType<typeof timeLight> | null = null;
   private placeMonster(): void {
     const o = this.oppSprite, L = this.L;
     let feet = L.oppSprite[1] + SPRITE_BOX / 2;
@@ -769,6 +775,7 @@ export class BattleScene extends Phaser.Scene {
     this.platform?.destroy();
     this.platform = this.add.image(L.oppSprite[0], feet + Math.round(w * 0.06), platformTexture(this, w)).setOrigin(0.5, 0.5);
     this.children.moveBelow(this.platform as never, o as never);
+    this.light?.add(this.platform);
   }
 
   private attack(from: Phaser.GameObjects.Image, to: Phaser.GameObjects.Image, dmg: number, after: () => void, delay: number): void {

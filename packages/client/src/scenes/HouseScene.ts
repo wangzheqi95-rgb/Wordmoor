@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { music } from "../music";
 import { EMOTES, HOUSE_VISITS, itemById, PRESET_PHRASES, tierOf, newHouse, sellBackPrice, type GuestNote, type HouseState, type HouseVisits, type I18nKey, type NoteSend, type OwnedItem } from "@lingo/shared";
 import { goHome } from "../flow";
+import { addTimeGlows, timeLight } from "../art/timeLight";
 import { loadBackdrop, sceneEntry } from "../art/backdrop";
 import { paintRoom } from "../art/interior";
 import { addShadow, sunOverlay } from "../art/lighting";
@@ -54,6 +55,7 @@ export class HouseScene extends Phaser.Scene {
   private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
   /** A quick key tap between steps (released before the next step was allowed) still moves once. */
   private queuedDir: Cell | null = null;
+  private light: ReturnType<typeof timeLight> | null = null;
   /** Which way the hero faces at rest (keeps the last walking direction) and which foot leads the next step. */
   private heroFacing: "idleDown" | "idleUp" | "idleSide" = "idleDown";
   private heroFoot: 0 | 1 = 0;
@@ -92,6 +94,7 @@ export class HouseScene extends Phaser.Scene {
 
   create(): void {
     music.play("house");
+    this.light = timeLight(this, "interior", null);
     if (this.input.keyboard) {
       this.keys = this.input.keyboard.addKeys("UP,DOWN,LEFT,RIGHT,W,A,S,D", false) as Record<string, Phaser.Input.Keyboard.Key>;
       const dirs: Record<string, Cell> = { ArrowUp: { x: 0, y: -1 }, w: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, s: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, a: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, d: { x: 1, y: 0 } };
@@ -121,6 +124,7 @@ export class HouseScene extends Phaser.Scene {
 
   private draw(): void {
     this.children.removeAll(true);
+    this.light?.clear();
     const W = this.scale.width, H = this.scale.height;
     const portrait = isPortrait(this);
     const tier = tierOf(this.house);
@@ -141,7 +145,9 @@ export class HouseScene extends Phaser.Scene {
       cz = Math.min(areaW / (cx1 - cx0), areaH / (cy1 - cy0));
       gw = (cx1 - cx0) * cz; gh = (cy1 - cy0) * cz;
       ox = portrait ? (W - gw) / 2 : 24 + (areaW - gw) / 2;
-      this.add.image(ox, oy, `scene_${e.name}`).setOrigin(0).setScale(cz);
+      const room = this.add.image(ox, oy, `scene_${e.name}`).setOrigin(0).setScale(cz);
+      this.light?.add(room);
+      if (this.light) addTimeGlows(this, e.name, this.light.weights(), (x, y, r) => ({ x: ox + x * cz, y: oy + y * cz, r: r * cz }), 1.6);
       const P = (q: [number, number]): Pt => ({ x: ox + q[0] * cz, y: oy + q[1] * cz });
       this.iso = { top: P(quad.top), right: P(quad.right), left: P(quad.left), near: P(quad.near), door: quad.door, heroH: quad.heroH * cz };
       const tl = this.iso.top, tr = this.iso.right;
@@ -197,6 +203,7 @@ export class HouseScene extends Phaser.Scene {
       // C art is drawn at the backdrop's own scale; older 16px-grid art is scaled to the cell width
       const img = this.add.image(x, bottom, cKey ?? `furn_${it.itemId}`).setOrigin(0.5, 1).setScale(cKey ? cz : G.cw / TILE)
         .setDepth(WALK_OVER.test(it.itemId) ? 2 : this.depthAt(bottom));
+      this.light?.add(img);
       if (this.edit) {
         img.setInteractive({ useHandCursor: true }).on("pointerup", () => { this.selected = it; this.toast = ""; this.draw(); });
         if (this.selected?.uid === it.uid) img.setTint(0xf5b453);
@@ -359,6 +366,7 @@ export class HouseScene extends Phaser.Scene {
       this.heroImg = this.heroAv.image;
     } else this.heroImg = this.add.image(pos.x, pos.y, "hero_town").setOrigin(0.5, 1).setScale(Math.max(1, G.cw / TILE / 2));
     this.heroImg.setDepth(this.depthAt(pos.y));
+    this.light?.add(this.heroImg, true);
     // hint between the title and the room (inside the room it covered the bed / wall)
     text(this, this.iso ? (this.iso.left.x + this.iso.right.x) / 2 : G.x + (g.w * G.cw) / 2, 72, t("house.walkHint"), 12, { origin: 0.5, color: "#c9bcd6" }).setDepth(4);
   }

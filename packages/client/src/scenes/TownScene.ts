@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { bubbleTexture } from "../art/bubble";
+import { addTimeGlows, timeLight } from "../art/timeLight";
 import { music } from "../music";
 import {
   CHAT, dueCount, EMOTES, findPath, PRESET_PHRASES, TOWN_GRID, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, isWalkable,
@@ -86,6 +87,8 @@ export class TownScene extends Phaser.Scene {
   private chatInput: HTMLInputElement | null = null;
   private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
   private diagonal = false;
+  private glowCam!: Phaser.Cameras.Scene2D.Camera;
+  private light: ReturnType<typeof timeLight> | null = null;
   private diagToggle = false;
   /** Camera target: the player's feet without the walking bob (so the view does not shake). */
   private follow: Phaser.GameObjects.Zone | null = null;
@@ -121,6 +124,9 @@ export class TownScene extends Phaser.Scene {
     this.path = [];
     this.panel = null;
     const W = this.scale.width, H = this.scale.height;
+    // lamp / window glows: their own camera that follows the world camera but is not colour-graded (a glow graded to
+    // night blue turned grey); drawn between the world and the UI
+    this.glowCam = this.cameras.add(0, 0, W, H);
     this.uiCam = this.cameras.add(0, 0, W, H);
     const e = sceneEntry(this, "town");
     CELL = e?.cell ?? CELL;
@@ -128,6 +134,10 @@ export class TownScene extends Phaser.Scene {
     // tall phone screens: zoom in enough that the map fills the screen (no empty band under it)
     this.cameras.main.setZoom(Math.max(ZOOM, H / mapH, W / mapW)).setBounds(0, 0, mapW, mapH).setBackgroundColor(UI.bg);
     this.drawMap();
+    // light by the real time of day: the world camera is graded (the UI has its own camera), lamps glow at night
+    this.light = timeLight(this, "outdoor", this.cameras.main);
+    const te = sceneEntry(this, "town");
+    if (te) for (const g of addTimeGlows(this, te.name, this.light.weights(), (x, y, r) => ({ x, y, r }), 5500)) this.glow(g);
     this.toastText = this.ui(text(this, W / 2, 64, "", 16, { origin: 0.5, color: UI.accentText, wrap: W - 40, align: "center" })).setDepth(60);
     this.drawHud();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
@@ -148,8 +158,12 @@ export class TownScene extends Phaser.Scene {
   }
 
   /** Objects drawn in world space (zoomed camera) vs. screen space (UI camera). */
-  private world<T extends Phaser.GameObjects.GameObject>(o: T): T { this.worldObjs.push(o); this.uiCam.ignore(o); return o; }
-  private ui<T extends Phaser.GameObjects.GameObject>(o: T): T { this.uiObjs.push(o); this.cameras.main.ignore(o); return o; }
+  private world<T extends Phaser.GameObjects.GameObject>(o: T): T { this.worldObjs.push(o); this.uiCam.ignore(o); this.glowCam.ignore(o); return o; }
+  private ui<T extends Phaser.GameObjects.GameObject>(o: T): T { this.uiObjs.push(o); this.cameras.main.ignore(o); this.glowCam.ignore(o); return o; }
+  /** Glows: only the glow camera draws them. */
+  private glow<T extends Phaser.GameObjects.GameObject>(o: T): T { this.cameras.main.ignore(o); this.uiCam.ignore(o); this.glows.add(o); return o; }
+  private glows = new WeakSet<Phaser.GameObjects.GameObject>();
+  private glowSeen = new WeakSet<Phaser.GameObjects.GameObject>();
 
   /** A floating sign over each place you can use (data: town/spots.ts); tap it to walk there and open it. */
   private drawSpots(): void {
@@ -327,6 +341,7 @@ export class TownScene extends Phaser.Scene {
       if (!isMe) sprite.setTint(0xf29bb8);
     }
     if (!isMe) sprite.setInteractive({ useHandCursor: true }).on("pointerup", () => this.openPlayerMenu(p.id));
+    this.light?.add(sprite, true); // soft rim light at night
     const label = this.world(text(this, 0, 0, p.name, 9, { origin: [0.5, 0], color: isMe ? UI.accentText : "#ffffff", bold: true }).setResolution(4).setStroke("#1a1423", 3));
     const shadow = this.world(addShadow(this, 0, 0, 16, 1.6));
     const a: Avatar = { p: { ...p }, pos: { x: 0, y: 0 }, facing: "down", flip: false, step: null, foot: 0, restSince: 0, sprite, av, shadow, label, bubble: null, lastBubbleId: null, lastText: null };
@@ -403,6 +418,12 @@ export class TownScene extends Phaser.Scene {
   }
 
   update(time: number): void {
+    const mc = this.cameras.main;
+    if (this.glowCam) {
+      this.glowCam.setZoom(mc.zoom).setScroll(mc.scrollX, mc.scrollY);
+      // the glow camera draws glows only: hide everything else from it (objects added anywhere, any time)
+      for (const o of this.children.list) if (!this.glowSeen.has(o)) { this.glowSeen.add(o); if (!this.glows.has(o)) this.glowCam.ignore(o); }
+    }
     for (const a of [this.me, ...this.others.values()]) {
       if (!a) continue;
       this.placeAvatar(a, time);
