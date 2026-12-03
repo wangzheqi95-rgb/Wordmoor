@@ -54,8 +54,30 @@ export function drawFrame(g: Phaser.GameObjects.Graphics, x: number, y: number, 
   g.fillStyle(border, 1); cutRect(g, x - 2, y - 2, w + 4, h + 4, 2);
   g.fillStyle(shade(border, -0.35), 1).fillRect(x - 2, y + h, w + 4, 2); // trim shadow
   g.fillStyle(fill, 1).fillRect(x, y, w, h);
+  // wood grain (review 2026-12-03: "looks like a dark web card"): planks every ~12 px with a 2-px seam, and short
+  // broken grain streaks in one darker step; deterministic per size so a frame never flickers when redrawn
+  const seam = shade(fill, -0.16), grain = shade(fill, -0.08), lit = shade(fill, 0.07);
+  const xi = Math.round(x), yi = Math.round(y), wi = Math.round(w), hi = Math.round(h);
+  let seed = (wi * 73856093) ^ (hi * 19349663);
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  for (let py = yi + 12; py < yi + hi - 6; py += 12) {
+    g.fillStyle(seam, 1).fillRect(xi, py, wi, 2);
+    g.fillStyle(lit, 1).fillRect(xi, py + 2, wi, 1);
+  }
+  for (let py = yi + 5; py < yi + hi - 5; py += 4) {
+    if (rnd() < 0.45) continue;
+    const len = 6 + Math.floor(rnd() * Math.min(28, wi / 3)), px = xi + 2 + Math.floor(rnd() * Math.max(1, wi - len - 4));
+    g.fillStyle(grain, 1).fillRect(px, py, len, 1);
+  }
   g.fillStyle(shade(fill, 0.14), 1).fillRect(x, y, w, 2);
   g.fillStyle(shade(fill, -0.22), 1).fillRect(x, y + h - 3, w, 3);
+  // pixel nails in the corners of anything big enough to be a sign
+  if (w >= 60 && h >= 30) {
+    g.fillStyle(shade(border, -0.45), 1);
+    for (const [nx, ny] of [[x + 3, y + 3], [x + w - 5, y + 3], [x + 3, y + h - 7], [x + w - 5, y + h - 7]]) g.fillRect(nx, ny, 2, 2);
+    g.fillStyle(shade(border, 0.3), 1);
+    for (const [nx, ny] of [[x + 3, y + 3], [x + w - 5, y + 3], [x + 3, y + h - 7], [x + w - 5, y + h - 7]]) g.fillRect(nx, ny, 1, 1);
+  }
 }
 
 export interface Button {
