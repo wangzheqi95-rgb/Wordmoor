@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>字原鎮世界觀</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Pixelify+Sans:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a storyteller's pitch to the owner: warm, short, concrete
+   IDEA: a worn travel journal: three possible worlds, each a journal page with the same questions answered
+   PICTURE: a map strip of the journey (town -> five regions -> the sea), drawn in inline SVG
+   COLOUR and TYPE: parchment, ink brown, a soft mist blue for the "forgetting" mist; Noto Sans TC + pixel numbers
+   LAYOUT: map strip, then the recommended world in full, then the two alternatives side by side, then the choice */
+:root{color-scheme:light dark;--bg:light-dark(#f4ead6,#1d1510);--paper:light-dark(#fffaf0,#2a1f17);--ink:light-dark(#2b1d14,#f6ecd9);--dim:light-dark(#6e5a47,#c9b496);--line:light-dark(#d9c7a8,#4a3828);--wood:light-dark(#5a3b26,#6a4630);--mist:#9fb6c9;--gold:#e6a23c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.08;margin:0 0 8px;font-weight:900;text-wrap:balance}
+h2{font-size:clamp(22px,3vw,28px);line-height:1.2;margin:0 0 12px;font-weight:900}
+h3{font-size:17px;margin:16px 0 4px}
+p{margin:0 0 10px;max-width:70ch}
+.hero{background:var(--wood);color:#fbf0dc}.hero p{color:#e8d6b8}
+.map{background:#e9dcc0;border:3px solid #1d120b;border-radius:3px;padding:8px}
+.map svg{width:100%;height:auto;display:block}
+.page{background:var(--paper);border:3px solid #1d120b;outline:2px solid #c89a5a;outline-offset:-7px;border-radius:3px;padding:20px 22px;margin:18px 0}
+.rec{font-size:13px;background:#6f9a3e;color:#fff;border-radius:3px;padding:1px 8px;margin-left:8px;vertical-align:middle}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}@media(max-width:780px){.two{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:15px}
+th{width:8.5em;color:var(--dim);font-weight:700}
+@media(max-width:600px){th{width:auto;display:block;padding-bottom:0;border:0}td{display:block;padding-top:2px}}
+.n{font-family:"Pixelify Sans",monospace;color:var(--gold);font-size:24px}
+.ask{background:var(--paper);border:2px solid var(--line);padding:14px 16px;margin:10px 0}
+.note{font-size:14px;color:var(--dim)}
+</style></head>
+<body>
+<header class="band hero"><div class="wrap">
+  <h1>先定世界觀：字原鎮是個什麼樣的世界？</h1>
+  <p>世界觀決定每一章為什麼長那樣、怪物從哪裡來、為什麼要用單字戰鬥、玩家是誰。下面先給一個我推薦的版本寫完整，再給兩個替代方案，你選一個（或混搭），章節和大廳再照它畫。</p>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <div class="map" role="img" aria-label="旅程示意：從字原鎮出發，經過市集、學園、車站、四季之丘，到港口出海">
+    <svg viewBox="0 0 900 200">
+      <rect width="900" height="200" fill="#e9dcc0"/>
+      <path d="M0 160 Q120 120 200 140 T420 120 T640 140 T900 110 V200 H0Z" fill="#d6c6a0"/>
+      <path d="M760 0 H900 V200 H800 Q760 120 760 0Z" fill="#7fb3d5"/>
+      <path d="M60 150 C160 60, 240 170, 330 100 S 520 40, 600 110 S 740 150, 800 80" stroke="#8a5a3c" stroke-width="5" stroke-dasharray="10 8" fill="none"/>
+      <g fill="#c8b8d8" opacity=".55"><ellipse cx="450" cy="30" rx="160" ry="22"/><ellipse cx="300" cy="185" rx="120" ry="14"/></g>
+      <g font-family="sans-serif" font-size="15" fill="#2b1d14" font-weight="700">
+        <circle cx="60" cy="150" r="12" fill="#e2b35c" stroke="#2b1d14" stroke-width="3"/><text x="30" y="185">字原鎮</text>
+        <circle cx="200" cy="112" r="10" fill="#d0604a" stroke="#2b1d14" stroke-width="3"/><text x="160" y="96">1 晨光市集</text>
+        <circle cx="330" cy="100" r="10" fill="#a95a46" stroke="#2b1d14" stroke-width="3"/><text x="300" y="138">2 鐘聲學園</text>
+        <circle cx="470" cy="64" r="10" fill="#8b8e95" stroke="#2b1d14" stroke-width="3"/><text x="440" y="100">3 車站街</text>
+        <circle cx="600" cy="110" r="10" fill="#6fae4f" stroke="#2b1d14" stroke-width="3"/><text x="565" y="146">4 四季之丘</text>
+        <circle cx="800" cy="80" r="12" fill="#3f7fb0" stroke="#2b1d14" stroke-width="3"/><text x="740" y="60">5 海風港口 →</text>
+      </g>
+      <text x="380" y="34" font-family="sans-serif" font-size="13" fill="#5a5a6e">失語霧</text>
+    </svg>
+  </div>
+  <p class="note">示意：一條旅程，從家鄉字原鎮出發，一路往外走，最後在港口出海。紫灰色是「失語霧」（推薦方案 A 的設定）。</p>
+
+  <div class="page">
+    <h2><span class="n">A</span> 拾字人與失語霧 <span class="rec">推薦</span></h2>
+    <table>
+      <tr><th>一句話</th><td>這個世界的萬物都靠「名字」活著；一陣從荒原飄來的「失語霧」讓東西忘了自己的名字、變成迷糊的小怪物。你是拾字人，用正確的字把它們的名字喚回來。</td></tr>
+      <tr><th>為什麼用單字戰鬥</th><td>說出（選出）正確的字＝把名字還給它。答對就是喚名，怪物被喚醒後變回原本的東西，或跟著你當夥伴。答錯不是被打，而是霧更濃了一點。</td></tr>
+      <tr><th>怪物從哪來</th><td>每一區被霧吞掉的「日常東西」：市集的麵包和茶壺、學校的粉筆和書包、車站的車票和路燈、山上的雲和雪。所以怪物一定跟那一章的單字有關，第 1 章自然就是食物小怪。</td></tr>
+      <tr><th>頭目</th><td>每一區的「守護者」被霧纏住、忘了自己要守護什麼。打敗它＝喚回它的名字，它會把那一區的「名字之鑰」交給你，下一區的路就打開（＝章節解鎖）。</td></tr>
+      <tr><th>玩家是誰</th><td>剛搬到字原鎮的新拾字人。導師「老墨水」是退休的老拾字人，教你第一場喚名。</td></tr>
+      <tr><th>其他玩家、對決</th><td>拾字人之間的「字比試」是鎮上的傳統運動，像比賽而不是打架；排位就是拾字人公會的段位。</td></tr>
+      <tr><th>大廳與小屋</th><td>每一區有一個被你喚醒的聚落（＝該章大廳），越往外越有異地感。小屋是你在字原鎮的家，旅途中隨時能回家（＝每個大廳都通到同一間小屋）。</td></tr>
+      <tr><th>學不同語言</th><td>每種語言是霧另一頭的一片大陸；第 5 章港口出海，就是通往下一片大陸、下一段旅程。</td></tr>
+      <tr><th>情緒</th><td>溫柔、療癒、有點冒險感，沒有血腥；適合小孩也適合大人。</td></tr>
+      <tr><th>對現在的影響</th><td>第 1 章怪物改成食物系最順；頭目可叫「市集守護者」或「早餐大廚」；第 2～4 章現有怪物都能沿用；「答錯扣血」的說法改成「霧變濃」（數值不變）。</td></tr>
+    </table>
+  </div>
+
+  <div class="two">
+    <div class="page">
+      <h2><span class="n">B</span> 會走路的字典</h2>
+      <table>
+        <tr><th>一句話</th><td>整個世界是一本巨大字典裡面的世界，字從書頁逃出來亂跑。你是圖書館的小管理員，把字收回書裡。</td></tr>
+        <tr><th>怪物</th><td>從書頁跑出來的字與文具：紙蝙蝠、魔法書、羽毛筆貓頭鷹（第 1 章現有的怪物就很合）。</td></tr>
+        <tr><th>章節</th><td>字典的一個個「章」，每章是一個主題的書中世界。</td></tr>
+        <tr><th>優點</th><td>第 1 章怪物不用改。</td></tr>
+        <tr><th>缺點</th><td>每章都會很「書本味」，市集、車站、港口要另外解釋為什麼在書裡；怪物跟單字的關係比較弱。</td></tr>
+      </table>
+    </div>
+    <div class="page">
+      <h2><span class="n">C</span> 旅行學院的校外教學</h2>
+      <table>
+        <tr><th>一句話</th><td>你是旅行學院的新生，每一章是一趟校外教學：到市集、學校、車站、山上、港口實地學字。</td></tr>
+        <tr><th>怪物</th><td>各地的「調皮精靈」，考你當地的字。</td></tr>
+        <tr><th>章節</th><td>每次校外教學的地點。</td></tr>
+        <tr><th>優點</th><td>最好懂、最貼近學習。</td></tr>
+        <tr><th>缺點</th><td>比較像學校，冒險感和「為什麼要打怪」比較弱。</td></tr>
+      </table>
+    </div>
+  </div>
+
+
+  <div class="page">
+    <h2><span class="n">★</span> 更好玩的架空版：五個不可思議的地方 <span class="rec">配合 A</span></h2>
+    <p>既然是架空世界，每一章不必是普通的市集、學校、車站。主題（要學的字）不變，但地方本身要奇幻、好玩，而且每個地方的「奇怪規則」剛好就是那一章的字。</p>
+    <table>
+      <tr><th>1 早餐浮島</th><td>一群飄在晨霧上的小島，島是烤麵包做的，河裡流著牛奶和茶，蛋殼是房子，蘋果樹長在雲上。失語霧讓早餐們忘了自己是什麼，到處亂跑。怪物：麵包怪、蛋殼雛鳥、茶壺精、飯糰怪。頭目：「早餐大廚」，用平底鍋把島煎成一塊。</td></tr>
+      <tr><th>2 龜背學園</th><td>一所蓋在巨大陸龜背上、慢慢行走的學校；書會飛、鉛筆像竹林一樣長、黑板是天空。龜一停下，學生就忘了要學的字。怪物：粉筆精、橡皮擦史萊姆、鉛筆鳥、書包寶箱怪。頭目：鐘樓守衛，鐘一響全校換教室（題型換）。</td></tr>
+      <tr><th>3 彩虹軌道城</th><td>一座吊在天上的城市，電車開在彩虹做的軌道上，橋會自己走路，地圖攤開就變成真的路，硬幣是街燈。怪物：車票蛾、地圖卷軸怪、公車蝸牛、錢包怪。頭目：車站站長，會讓軌道打結（時限忽長忽短）。</td></tr>
+      <tr><th>4 天氣工坊山</th><td>一座專門「製造天氣」的山：山腳釀春雨、山腰烤夏陽、山肩吹秋風、山頂冷凍冬雪；雲是用大鍋煮出來的。工坊亂掉了，四季同時出現。怪物：雨雲、風箏、向日葵小鬼、雪兔。頭目：四季守護者，三階段換季。</td></tr>
+      <tr><th>5 鯨背港</th><td>一座蓋在巨鯨背上的港口，動物們開船、貓當船長、鴨子當郵差；鯨魚一噴水就漲潮。出海就是去下一片大陸。怪物：寄居蟹、海鷗、章魚、救生圈精。頭目：霧笛船長，起霧時只能用聽的。</td></tr>
+    </table>
+    <p class="note">這樣每一章的大廳自然完全不同：浮島（一塊塊島＋小橋）、龜背（圓弧形的殼上有校舍）、吊空城（軌道交錯的高架）、工坊山（四層四季）、鯨背（圓滾滾的鯨背＋碼頭），一眼就分得出來。</p>
+  </div>
+  <h2>要你選的</h2>
+  <div class="ask"><b>1. 世界觀</b>　A 拾字人與失語霧（推薦）／B 會走路的字典／C 旅行學院／D 混搭（直接說哪些）</div>
+  <div class="ask"><b>2. 章節地點</b>　F1 用「更好玩的架空版」五個地方（推薦）／F2 用比較寫實的市集、學校、車站、山丘、港口</div>
+  <div class="ask"><b>3. 「答錯扣血」要不要改說法</b>　保留遊戲數值，只是畫面上的說法：E1 改成「霧變濃」（配合 A）／E2 維持「扣血」</div>
+  <p class="note">選好之後：我把世界觀寫進企劃書，再回頭改章節設計（每章的故事、怪物、頭目、大廳都照世界觀），最後才產大廳圖。</p>
+</div></section>
+</body>
+</html>

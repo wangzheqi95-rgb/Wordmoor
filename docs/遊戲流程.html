@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>字原鎮遊戲流程</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Pixelify+Sans:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly game guide for the owner, plain and complete
+   IDEA: the game's own wooden notice board: each step a little wooden sign
+   PICTURE: the first-run path as a row of signs joined by a dirt path, the town hub below
+   COLOUR and TYPE: dark wood, parchment, grass green, lamp gold; Noto Sans TC + a pixel display face for numbers
+   LAYOUT: flow at the top, then the town hub, the daily loop, each mode, then what is not built yet */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4ead6,#1d1510);--paper:light-dark(#fffaf0,#2a1f17);--ink:light-dark(#2b1d14,#f6ecd9);--dim:light-dark(#6e5a47,#c9b496);
+--wood:light-dark(#5a3b26,#6a4630);--trim:#c89a5a;--grass:light-dark(#6f9a3e,#86b04c);--gold:#e6a23c;--line:light-dark(#d9c7a8,#4a3828)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.08;margin:0 0 8px;font-weight:900;text-wrap:balance}
+h2{font-size:clamp(22px,3vw,28px);line-height:1.2;margin:0 0 14px;font-weight:900}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+.lead{color:var(--dim);font-size:17px}
+.hero{background:var(--wood);color:#fbf0dc;border-bottom:4px solid #2b1a10}
+.hero .lead{color:#e8d6b8}
+.nav{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:var(--paper);border-bottom:1px solid var(--line)}
+.nav a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:6px 12px;border:2px solid var(--line);border-radius:4px}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:72px}
+/* sign = little wooden board */
+.sign{background:var(--paper);border:3px solid #1d120b;outline:2px solid var(--trim);outline-offset:-6px;border-radius:3px;padding:14px 16px;box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.n{font-family:"Pixelify Sans",monospace;color:var(--gold);font-size:22px;line-height:1}
+.path{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;position:relative;margin-top:18px}
+.path::before{content:"";position:absolute;left:4%;right:4%;top:50%;height:10px;background:repeating-linear-gradient(90deg,#b98a55 0 10px,#a67646 10px 20px);border-radius:5px;z-index:0}
+.path .sign{position:relative;z-index:1}
+.path .sign small{display:block;color:var(--dim);font-size:13px;line-height:1.45;margin-top:4px}
+.skip{display:inline-block;font-size:12px;background:var(--grass);color:#fff;border-radius:3px;padding:0 6px;margin-left:4px}
+@media(max-width:860px){.path{grid-template-columns:repeat(2,minmax(0,1fr))}.path::before{display:none}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.spot b{display:block;font-size:16px}
+.spot span{color:var(--dim);font-size:14px}
+.loop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 16px}
+.loop .sign{padding:8px 12px;font-size:15px}
+.arrow{font-family:"Pixelify Sans",monospace;color:var(--gold);font-size:20px}
+table{width:100%;border-collapse:collapse;background:var(--paper);border:2px solid var(--line)}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--wood);color:#fbf0dc;font-weight:700}
+td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+ul{margin:0 0 10px;padding-left:1.2em}li{margin:2px 0}
+.todo li::marker{content:"○  "}
+.done li::marker{content:"✓  "}
+.note{font-size:14px;color:var(--dim)}
+.alt{background:var(--paper)}
+.st{white-space:nowrap;font-weight:700}.ok{color:var(--grass)}.part{color:var(--gold)}.no{color:#c0573c}
+.legend span{margin-right:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--dim)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header class="band hero"><div class="wrap">
+  <h1>字原鎮：目前的遊戲流程</h1>
+  <p class="lead">玩家第一次打開遊戲後會經過哪些畫面，每天大概玩些什麼，每個玩法怎麼進行。依 2026-12-03 遊戲裡已經做好的內容整理；還沒做的放在最後一段。</p>
+</div></header>
+<nav class="nav" aria-label="段落">
+  <a href="#design">照你的設計：做到哪</a><a href="#first">第一次進遊戲</a><a href="#town">小鎮大廳</a><a href="#daily">每天的循環</a><a href="#adventure">冒險</a><a href="#duel">對決</a><a href="#round">一回合怎麼打</a><a href="#review">複習</a><a href="#growth">金幣與成長</a><a href="#social">朋友與聊天</a><a href="#todo">還沒做的</a>
+</nav>
+
+<section class="band" id="design"><div class="wrap">
+  <h2>0. 照你之前定的設計：每一步做到哪裡</h2>
+  <p>依企劃書（docs/企劃書.md）裡你定的流程和試玩回饋整理，逐項標出現在的狀態。</p>
+  <p class="legend note"><span class="ok">✓ 已做</span><span class="part">△ 做了一部分</span><span class="no">○ 還沒做</span></p>
+  <table class="stack"><thead><tr><th>設計</th><th>狀態</th><th>說明</th></tr></thead><tbody><tr><th colspan="3" style="background:var(--paper);color:var(--ink)">新手流程（你定的順序：登入主頁 → 外觀 → 程度測驗 → 小鎮）</th></tr><tr><td>登入主頁：訪客開始、問出生年月、未滿 13 歲分流</td><td class="st ok">✓ 已做</td><td>已做</td></tr><tr><td>形塑外觀，可一鍵略過</td><td class="st part">△ 部分</td><td>可略過已做；換裝部件在 D 版主角接上後暫時只換顏色</td></tr><tr><td>程度測驗最多 8 題、不計時、可略過</td><td class="st ok">✓ 已做</td><td>已做（另外多了一步「選學習語言」）</td></tr><tr><td>第一場戰鬥：導師「老墨水」帶打練習怪＋新字卡</td><td class="st no">○ 未做</td><td>還沒做：現在測完直接進小鎮</td></tr><tr><td>小鎮新手任務清單（領鑰匙、擺第一件家具…）</td><td class="st part">△ 部分</td><td>目前只有每日 3 個目標</td></tr><tr><th colspan="3" style="background:var(--paper);color:var(--ink)">小鎮（開放世界大廳）</th></tr><tr><td>小鎮當大廳，功能變成走過去就能用的地點</td><td class="st ok">✓ 已做</td><td>已做（8 個地點）</td></tr><tr><td>依真實時間的光影、路燈和窗戶晚上亮燈</td><td class="st ok">✓ 已做</td><td>已做</td></tr><tr><td>點物件學單字（招牌、路燈、水井…）</td><td class="st no">○ 未做</td><td>還沒做</td></tr><tr><td>鎮民 NPC 每天一題聽力、流浪商人尋字任務、每週探索事件</td><td class="st no">○ 未做</td><td>還沒做</td></tr><tr><td>名牌只顯示附近和好友、分流 15 人才開新的</td><td class="st no">○ 未做</td><td>還沒做</td></tr><tr><th colspan="3" style="background:var(--paper);color:var(--ink)">戰鬥</th></tr><tr><td>判定 B：答對攻擊、答錯落空，怪物反擊＋閃避；小怪／中怪／頭目</td><td class="st ok">✓ 已做</td><td>已做</td></tr><tr><td>頭目三階段（聽音護盾、拼字封印）</td><td class="st ok">✓ 已做</td><td>已做</td></tr><tr><td>題型 8 種</td><td class="st part">△ 部分</td><td>已做 4 種：看字選義、聽音選義、句子填空、拼字</td></tr><tr><td>輔助卡（護盾、強擊、刪去，每場各一次）</td><td class="st ok">✓ 已做</td><td>已做</td></tr><tr><td>戰鬥構圖：主角左下背面、怪物右上地台</td><td class="st ok">✓ 已做</td><td>已做</td></tr><tr><th colspan="3" style="background:var(--paper);color:var(--ink)">玩法</th></tr><tr><td>冒險：章節＋章節頭目</td><td class="st part">△ 部分</td><td>第 1～4 章已做；第 5 章還沒做</td></tr><tr><td>排位：配對、積分</td><td class="st part">△ 部分</td><td>配對和積分已做；段位、賽季、季末獎勵還沒做</td></tr><tr><td>友誼戰</td><td class="st part">△ 部分</td><td>小鎮邀請已做；房間碼還沒做</td></tr><tr><td>複習館與錯題本</td><td class="st ok">✓ 已做</td><td>已做（字之池）</td></tr><tr><td>每日挑戰</td><td class="st no">○ 未做</td><td>還沒做</td></tr><tr><th colspan="3" style="background:var(--paper);color:var(--ink)">成長與留存</th></tr><tr><td>帳號等級、每日目標、連續天數</td><td class="st ok">✓ 已做</td><td>已做</td></tr><tr><td>程度自動調整（正確率高就問要不要升級）</td><td class="st no">○ 未做</td><td>還沒做</td></tr><tr><td>單字圖鑑、怪物夥伴、每週任務</td><td class="st no">○ 未做</td><td>還沒做</td></tr><tr><th colspan="3" style="background:var(--paper);color:var(--ink)">小屋</th></tr><tr><td>小屋可以走動、家具擋路、門口走回小鎮、擺家具</td><td class="st ok">✓ 已做</td><td>已做</td></tr><tr><td>互動家具（床、書架、書桌、鏡子）</td><td class="st no">○ 未做</td><td>還沒做</td></tr><tr><td>拜訪朋友小屋、按讚</td><td class="st ok">✓ 已做</td><td>已做</td></tr><tr><td>留言簿、一起複習、季節小屋展</td><td class="st no">○ 未做</td><td>還沒做</td></tr></tbody></table>
+</div></section>
+
+<section class="band alt" id="first"><div class="wrap">
+  <h2>1. 第一次進遊戲（約 2～3 分鐘就能開打）</h2>
+  <div class="path">
+    <div class="sign"><div class="n">1</div><h3>標題畫面</h3><small>按「開始」，以訪客身分玩，不用註冊。</small></div>
+    <div class="sign"><div class="n">2</div><h3>出生年月</h3><small>只問年月。未滿 13 歲只能離線練習，首頁改成選單。</small></div>
+    <div class="sign"><div class="n">3</div><h3>選學習語言</h3><small>介面語言自動照系統（繁中、簡中、英、日、西）。</small></div>
+    <div class="sign"><div class="n">4</div><h3>做外觀 <span class="skip">可略過</span></h3><small>選髮型、衣服等；略過就先用預設，之後在衣櫃改。</small></div>
+    <div class="sign"><div class="n">5</div><h3>程度測驗 <span class="skip">可略過</span></h3><small>最多 8 題、不計時；略過從 A1 開始。</small></div>
+    <div class="sign"><div class="n">6</div><h3>進入小鎮</h3><small>小鎮就是大廳。之後每次打開遊戲都直接回到小鎮，並站在上次離開的位置。</small></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="town"><div class="wrap">
+  <h2>2. 小鎮大廳：走過去或按按鈕都可以</h2>
+  <p>用方向鍵、WASD 或點地面走路。走到地點旁邊會出現提示，按空白鍵或點提示就進去；點遠處地點的招牌，角色會自己走過去再打開。畫面四角的按鈕也能直接進入同樣的功能。</p>
+  <div class="grid">
+    <div class="sign spot"><b>🗺 冒險出口（北邊石階）</b><span>進入冒險章節地圖</span></div>
+    <div class="sign spot"><b>⚔ 對決長椅（大樹下）</b><span>線上配對對戰</span></div>
+    <div class="sign spot"><b>📖 字之池（池塘碼頭）</b><span>複習到期的字</span></div>
+    <div class="sign spot"><b>🎯 今日目標（告示牌旁）</b><span>看今天 3 個目標、領金幣</span></div>
+    <div class="sign spot"><b>🏆 排行告示牌</b><span>排行榜、好友週榜</span></div>
+    <div class="sign spot"><b>🛒 市集攤位</b><span>家具店、升級房屋</span></div>
+    <div class="sign spot"><b>🏠 我的房子（主屋門口）</b><span>進小屋擺家具，從門口走出來回到小鎮</span></div>
+    <div class="sign spot"><b>👕 衣櫃（左邊房子）</b><span>改外觀</span></div>
+  </div>
+  <p class="note" style="margin-top:12px">畫面四角：左上是名片（名字、等級、積分、金幣）；右上是排行、商店、外觀、好友、選單、設定；工具列下方是今日目標卡；左下是時鐘；下方中間是冒險、對決、單字、我的房子；右下是聊天。小鎮的光影跟著真實時間變化（早上、中午、傍晚、晚上）。</p>
+</div></section>
+
+<section class="band" id="daily"><div class="wrap">
+  <h2>3. 每天的循環（約 10 分鐘）</h2>
+  <div class="loop">
+    <div class="sign">看今日目標（3 項）</div><span class="arrow">→</span>
+    <div class="sign">冒險／對決／複習</div><span class="arrow">→</span>
+    <div class="sign">回告示牌領金幣</div><span class="arrow">→</span>
+    <div class="sign">商店買家具、外觀</div><span class="arrow">→</span>
+    <div class="sign">回小屋擺設</div>
+  </div>
+  <p>今日目標每天從 4 種裡抽 3 個（同一人同一天固定）：打一場對戰、對戰中答對 15 個字、複習 5 個字、在小鎮打招呼或按讚。每項領 40 金幣；當天第一次領取會讓「連續天數」加 1，漏掉一天就歸零。</p>
+</div></section>
+
+<section class="band alt" id="adventure"><div class="wrap">
+  <h2>4. 冒險（一個人玩，按自己的步調）</h2>
+  <div class="two">
+    <div>
+      <p>目前有 4 章，每章一個生活主題、12 個字；每章 6 關加 1 個章節頭目，打倒頭目才開下一章。</p>
+      <div class="loop">
+        <div class="sign">選關卡</div><span class="arrow">→</span>
+        <div class="sign">新字卡（前 4 關每關 3 張）</div><span class="arrow">→</span>
+        <div class="sign">戰鬥</div><span class="arrow">→</span>
+        <div class="sign">結果：星星、金幣</div><span class="arrow">→</span>
+        <div class="sign">下一關或回小鎮</div>
+      </div>
+      <ul>
+        <li>星星：贏了、答對 80% 以上、沒有超時，各 1 顆。</li>
+        <li>第一次過關給 50 金幣；打倒頭目給 200 金幣加章節家具。</li>
+        <li>冒險裡怪物會反擊：怪物出手前角色周圍出現縮小的圓圈，在圈內按空白鍵或點一下就能閃開。</li>
+        <li>冒險不用卡片，比的是速度。</li>
+      </ul>
+    </div>
+    <table class="stack">
+      <thead><tr><th>章</th><th>主題</th><th>頭目</th></tr></thead>
+      <tbody>
+        <tr><td>1 我的日常生活</td><td>食物、飲料</td><td>字原守門人</td></tr>
+        <tr><td>2 上學去</td><td>學校</td><td>鐘樓守衛</td></tr>
+        <tr><td>3 城鎮小旅行</td><td>交通與地點</td><td>車站站長</td></tr>
+        <tr><td>4 四季與天氣</td><td>天氣、季節</td><td>四季守護者</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div></section>
+
+<section class="band" id="duel"><div class="wrap">
+  <h2>5. 對決（跟其他玩家比）</h2>
+  <div class="loop">
+    <div class="sign">對決長椅或下方「對決」</div><span class="arrow">→</span>
+    <div class="sign">配對（同學習語言）</div><span class="arrow">→</span>
+    <div class="sign">10 回合</div><span class="arrow">→</span>
+    <div class="sign">結果：積分 ± 、金幣</div><span class="arrow">→</span>
+    <div class="sign">再來一場或回小鎮</div>
+  </div>
+  <ul>
+    <li>配不到人時，約 10 秒後自動改成 AI 練習對手。</li>
+    <li>友誼戰：在小鎮點其他玩家，選「邀請對戰」，對方接受就直接開打。</li>
+    <li>離線時只能打 AI 練習，不給金幣也不計積分。</li>
+  </ul>
+</div></section>
+
+<section class="band alt" id="round"><div class="wrap">
+  <h2>6. 一回合怎麼打</h2>
+  <div class="loop">
+    <div class="sign">出題（一個字）</div><span class="arrow">→</span>
+    <div class="sign">限時作答（看字選義 7 秒、聽音 8 秒、填空 10 秒）</div><span class="arrow">→</span>
+    <div class="sign">揭曉：正確答案亮起、播發音</div><span class="arrow">→</span>
+    <div class="sign">結算：扣血、連擊</div>
+  </div>
+  <ul>
+    <li>雙方血量 120，最多 10 回合，血先歸零或回合打完時血少的一方輸。</li>
+    <li>答得又對又快，造成的傷害越高；答錯、超時、亂按都會扣自己的血，畫面會跳出原因。</li>
+    <li>「不知道」：少扣一點血，這個字自動加進複習清單。</li>
+    <li>對決有 3 張卡片：護盾、強擊、刪去（刪掉一個錯誤選項），每場各用一次，快捷鍵 Q／W／E。</li>
+    <li>全部可以只用鍵盤玩（1～4 選答案）。</li>
+  </ul>
+</div></section>
+
+<section class="band" id="review"><div class="wrap">
+  <h2>7. 複習（字之池）</h2>
+  <p>答錯或按「不知道」的字會進複習清單，依記憶曲線排到期日。到字之池時：有到期的字，就直接開一場只出這些字的練習戰；沒有到期的字，就打開複習清單，可以播放發音、做拼字練習。複習答對的字也算進「今日目標：複習 5 個字」。</p>
+</div></section>
+
+<section class="band alt" id="growth"><div class="wrap">
+  <h2>8. 金幣與成長</h2>
+  <div class="two">
+    <table class="stack">
+      <thead><tr><th>金幣從哪裡來</th><th class="num">數量</th></tr></thead>
+      <tbody>
+        <tr><td>今日目標，每項</td><td class="num">40</td></tr>
+        <tr><td>冒險第一次過關</td><td class="num">50</td></tr>
+        <tr><td>打倒章節頭目</td><td class="num">200</td></tr>
+        <tr><td>線上對戰（每日有上限）</td><td class="num">依勝負</td></tr>
+      </tbody>
+    </table>
+    <div>
+      <p>金幣只能買外觀、家具和升級房屋（小屋 → 木屋 → 石屋 → 莊園），不會讓戰鬥變強。</p>
+      <p>等級跟著經驗升；積分只看線上對戰；每種學習語言的程度（A1、A2…）分開計算。</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="social"><div class="wrap">
+  <h2>9. 朋友與聊天</h2>
+  <ul>
+    <li>小鎮裡看得到其他在線玩家，可以打招呼、表情、常用句；自由打字預設關閉，會過濾髒話和網址。</li>
+    <li>點其他玩家：加好友、邀請友誼戰、參觀他的小屋並按讚、封鎖或檢舉。</li>
+    <li>好友有週排行榜，也可以互送小禮物。</li>
+  </ul>
+</div></section>
+
+<section class="band alt" id="todo"><div class="wrap">
+  <h2>10. 還沒做、或等你決定的</h2>
+  <div class="two">
+    <ul class="todo">
+      <li>第 5 章內容（主題草案：港口與動物）</li>
+      <li>第 1 章怪物要不要改成食物系、第 1 章頭目</li>
+      <li>登入（Email、Google 等）與正式上線的伺服器</li>
+      <li>每日挑戰、每週任務、季賽段位與季末獎勵</li>
+      <li>NPC 委託與故事、怪物夥伴收藏</li>
+    </ul>
+    <ul class="todo">
+      <li>冒險地圖上的機關（聽音鎖、拼字石板等其他題型）</li>
+      <li>主角走路動畫重畫（等你打「下載」那包素材當骨架）</li>
+      <li>5280 開機自動啟動（等你打「設定自動啟動」）</li>
+      <li>市集棚布被風吹動、小動物</li>
+    </ul>
+  </div>
+  <p class="note">依專案裡的企劃書（docs/企劃書.md）和遊戲程式整理。企劃書裡寫了但遊戲還沒做的，都放在這一段。</p>
+</div></section>
+</body>
+</html>

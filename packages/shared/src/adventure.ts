@@ -16,6 +16,12 @@ export interface StageSpec {
   bot: BotProfile;
   /** Indexes into the chapter's word list introduced (with new-word cards) before this stage. */
   newWords: number[];
+  /**
+   * The monster's own words (小黑 2026-12-03: "每章打怪的時候都是喊跟那個怪物相關的單字"): the battle asks mostly these,
+   * and the hero shouts each one it gets right. Stages 1-4: the words it brings (= newWords); mixed stages: two earlier
+   * monsters' words.
+   */
+  ownWords?: number[];
 }
 
 export interface ChapterSpec {
@@ -68,12 +74,12 @@ export const CHAPTERS: ChapterSpec[] = [
       zh: ["学校", "老师", "学生", "书", "铅笔", "作业", "读", "写", "学习", "问题", "朋友", "图书馆"],
     },
     stages: [
-      { id: "2-1", monster: "chalkSprite", hp: 70, bot: { rating: 950, accuracy: 0.45, meanMs: 4700 }, newWords: [0, 1, 2] },
-      { id: "2-2", monster: "eraserSlime", hp: 80, bot: { rating: 980, accuracy: 0.47, meanMs: 4500 }, newWords: [3, 4, 5] },
-      { id: "2-3", monster: "pencilBird", hp: 90, bot: { rating: 1000, accuracy: 0.5, meanMs: 4300 }, newWords: [6, 7, 8] },
-      { id: "2-4", monster: "schoolbagMimic", hp: 100, bot: { rating: 1030, accuracy: 0.52, meanMs: 4200 }, newWords: [9, 10, 11] },
-      { id: "2-5", monster: "abacusCrab", hp: 110, bot: { rating: 1060, accuracy: 0.54, meanMs: 4100 }, newWords: [] },
-      { id: "2-6", monster: "bellGolem", hp: 120, bot: { rating: 1100, accuracy: 0.56, meanMs: 4000 }, newWords: [] },
+      { id: "2-1", monster: "chalkSprite", hp: 70, bot: { rating: 950, accuracy: 0.45, meanMs: 4700 }, newWords: [1, 7, 9] },
+      { id: "2-2", monster: "eraserSlime", hp: 80, bot: { rating: 980, accuracy: 0.47, meanMs: 4500 }, newWords: [5, 8, 2] },
+      { id: "2-3", monster: "pencilBird", hp: 90, bot: { rating: 1000, accuracy: 0.5, meanMs: 4300 }, newWords: [4, 6, 10] },
+      { id: "2-4", monster: "schoolbagMimic", hp: 100, bot: { rating: 1030, accuracy: 0.52, meanMs: 4200 }, newWords: [3, 11, 0] },
+      { id: "2-5", monster: "abacusCrab", hp: 110, bot: { rating: 1060, accuracy: 0.54, meanMs: 4100 }, newWords: [], ownWords: [1, 7, 9, 5, 8, 2] },
+      { id: "2-6", monster: "bellGolem", hp: 120, bot: { rating: 1100, accuracy: 0.56, meanMs: 4000 }, newWords: [], ownWords: [4, 6, 10, 3, 11, 0] },
     ],
     boss: "clockkeeper",
     rewardItem: "school_bell",
@@ -91,12 +97,12 @@ export const CHAPTERS: ChapterSpec[] = [
       zh: ["火车", "公共汽车", "票", "地图", "路", "桥", "公园", "医院", "商店", "钱", "城市", "机场"],
     },
     stages: [
-      { id: "3-1", monster: "ticketMoth", hp: 80, bot: { rating: 1000, accuracy: 0.48, meanMs: 4500 }, newWords: [0, 1, 2] },
-      { id: "3-2", monster: "mapScroll", hp: 90, bot: { rating: 1030, accuracy: 0.5, meanMs: 4400 }, newWords: [3, 4, 5] },
-      { id: "3-3", monster: "busSnail", hp: 100, bot: { rating: 1060, accuracy: 0.52, meanMs: 4300 }, newWords: [6, 7, 8] },
-      { id: "3-4", monster: "coinPurse", hp: 110, bot: { rating: 1090, accuracy: 0.54, meanMs: 4200 }, newWords: [9, 10, 11] },
-      { id: "3-5", monster: "lampSprite", hp: 120, bot: { rating: 1120, accuracy: 0.56, meanMs: 4100 }, newWords: [] },
-      { id: "3-6", monster: "bridgeTurtle", hp: 130, bot: { rating: 1150, accuracy: 0.58, meanMs: 4000 }, newWords: [] },
+      { id: "3-1", monster: "ticketMoth", hp: 80, bot: { rating: 1000, accuracy: 0.48, meanMs: 4500 }, newWords: [2, 0, 11] },
+      { id: "3-2", monster: "mapScroll", hp: 90, bot: { rating: 1030, accuracy: 0.5, meanMs: 4400 }, newWords: [3, 4, 10] },
+      { id: "3-3", monster: "busSnail", hp: 100, bot: { rating: 1060, accuracy: 0.52, meanMs: 4300 }, newWords: [1, 5, 6] },
+      { id: "3-4", monster: "coinPurse", hp: 110, bot: { rating: 1090, accuracy: 0.54, meanMs: 4200 }, newWords: [9, 8, 7] },
+      { id: "3-5", monster: "lampSprite", hp: 120, bot: { rating: 1120, accuracy: 0.56, meanMs: 4100 }, newWords: [], ownWords: [3, 4, 10, 1, 5, 6] },
+      { id: "3-6", monster: "bridgeTurtle", hp: 130, bot: { rating: 1150, accuracy: 0.58, meanMs: 4000 }, newWords: [], ownWords: [1, 5, 6, 9, 8, 7] },
     ],
     boss: "stationmaster",
     rewardItem: "travel_trunk",
@@ -114,12 +120,12 @@ export const CHAPTERS: ChapterSpec[] = [
       zh: ["太阳", "雨", "雪", "风", "云", "天气", "热", "冷", "春天", "夏天", "秋天", "冬天"],
     },
     stages: [
-      { id: "4-1", monster: "rainCloud", hp: 90, bot: { rating: 1050, accuracy: 0.5, meanMs: 4400 }, newWords: [0, 1, 2] },
-      { id: "4-2", monster: "windKite", hp: 100, bot: { rating: 1080, accuracy: 0.52, meanMs: 4300 }, newWords: [3, 4, 5] },
-      { id: "4-3", monster: "sunflowerImp", hp: 110, bot: { rating: 1110, accuracy: 0.54, meanMs: 4200 }, newWords: [6, 7, 8] },
-      { id: "4-4", monster: "leafFox", hp: 120, bot: { rating: 1140, accuracy: 0.56, meanMs: 4100 }, newWords: [9, 10, 11] },
-      { id: "4-5", monster: "snowBunny", hp: 130, bot: { rating: 1170, accuracy: 0.58, meanMs: 4000 }, newWords: [] },
-      { id: "4-6", monster: "thunderDrum", hp: 140, bot: { rating: 1200, accuracy: 0.6, meanMs: 3900 }, newWords: [] },
+      { id: "4-1", monster: "rainCloud", hp: 90, bot: { rating: 1050, accuracy: 0.5, meanMs: 4400 }, newWords: [1, 4, 2] },
+      { id: "4-2", monster: "windKite", hp: 100, bot: { rating: 1080, accuracy: 0.52, meanMs: 4300 }, newWords: [3, 8, 5] },
+      { id: "4-3", monster: "sunflowerImp", hp: 110, bot: { rating: 1110, accuracy: 0.54, meanMs: 4200 }, newWords: [0, 9, 6] },
+      { id: "4-4", monster: "leafFox", hp: 120, bot: { rating: 1140, accuracy: 0.56, meanMs: 4100 }, newWords: [10, 11, 7] },
+      { id: "4-5", monster: "snowBunny", hp: 130, bot: { rating: 1170, accuracy: 0.58, meanMs: 4000 }, newWords: [], ownWords: [1, 4, 2, 10, 11, 7] },
+      { id: "4-6", monster: "thunderDrum", hp: 140, bot: { rating: 1200, accuracy: 0.6, meanMs: 3900 }, newWords: [], ownWords: [3, 8, 5, 0, 9, 6] },
     ],
     boss: "seasonKeeper",
     rewardItem: "weather_vane",
@@ -136,6 +142,8 @@ export function chapterUnlocked(chapter: ChapterSpec, stars: Readonly<Record<str
 export const STAGE_ROUNDS = 10;
 /** New words of the stage are asked this much more often than the chapter's other words. */
 export const NEW_WORD_WEIGHT = 5;
+/** How much more often a stage's monster's own words come up (about 3 in 4 questions). */
+export const OWN_WORD_WEIGHT = 8;
 
 /** Stars for a finished stage: win, 80%+ of rounds right, no timeouts. */
 export function stageStars(win: boolean, stats: BattleStats): number {

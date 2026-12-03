@@ -16,6 +16,7 @@ import { OnlineDriver } from "../net/onlineDriver";
 import { motionOK, state } from "../state";
 import { sound } from "../sound";
 import { canSpeak, speak, speakAlways } from "../speech";
+import { bubbleTexture } from "../art/bubble";
 import { button, drawFrame, fitSprite, isPortrait, panel, text, type Button } from "../ui";
 
 const SPRITE_BOX = 128;
@@ -263,7 +264,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Adventure: the stage's monster and words, or (chapter boss) the chapter's words. */
-  private adventureWords(lang: LearningLang): { spec?: StageSpec; wordIds: string[]; newIds: string[]; levels: Cefr[] } | undefined {
+  private adventureWords(lang: LearningLang): { spec?: StageSpec; wordIds: string[]; newIds: string[]; ownIds?: string[]; levels: Cefr[] } | undefined {
     const found = this.stageId ? findStage(this.stageId) : null;
     const chapter = found?.chapter ?? (this.chapterId ? chapterById(this.chapterId) : undefined);
     if (!chapter) return undefined;
@@ -272,6 +273,8 @@ export class BattleScene extends Phaser.Scene {
       ...(found ? { spec: found.stage } : {}),
       wordIds: words.map((e) => e.id),
       newIds: (found?.stage.newWords ?? []).map((i) => words[i]?.id).filter((x): x is string => !!x),
+      // the monster's own words: most questions (and what the hero shouts)
+      ownIds: (found?.stage.ownWords ?? found?.stage.newWords ?? []).map((i) => words[i]?.id).filter((x): x is string => !!x),
       levels: chapter.levels,
     };
   }
@@ -617,6 +620,17 @@ export class BattleScene extends Phaser.Scene {
     if (m.card === "remove" && m.removed !== undefined) { this.buttons[m.removed].setTint("bad"); this.buttons[m.removed].setEnabled(false); }
   }
 
+  /** A pixel speech bubble over the hero with the word, popping in and fading (the word is spoken too). */
+  private shout(word: string): void {
+    const bt = bubbleTexture(this, `${word}!`);
+    const scale = 2 / bt.k;
+    const x = this.youSprite.x + 30, y = this.youSprite.y - this.youSprite.displayHeight * 0.85;
+    const img = this.add.image(x, y, bt.key).setOrigin(bt.tailX / bt.w, 1).setScale(scale * 0.6).setDepth(50);
+    if (motionOK()) this.tweens.add({ targets: img, scale, duration: 140, ease: "Back.easeOut" });
+    else img.setScale(scale);
+    this.time.delayedCall(1400, () => this.tweens.add({ targets: img, alpha: 0, duration: 250, onComplete: () => img.destroy() }));
+  }
+
   private onRoundResult(m: RoundResultMsg): void {
     this.answered = true;
     this.timerTween?.stop();
@@ -658,6 +672,8 @@ export class BattleScene extends Phaser.Scene {
         speak(q.lemma, state.learning!);
       }
     }
+    // adventure: the hero shouts the word it got right (小黑 2026-12-03: calling the monster's words makes them stick)
+    if (this.pve && m.you.outcome === "correct" && q) this.shout(q.lemma);
     if (this.pve) {
       // adventure: the hero's hit (monster flashes white), then the monster may wind up and strike (dodge window)
       this.attack(this.youSprite, this.oppSprite, m.you.damageDealt, () => { this.oppHp.set(m.hp.opponent); this.flashWhite(this.oppSprite); }, 0);

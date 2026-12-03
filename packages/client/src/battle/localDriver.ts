@@ -1,5 +1,5 @@
 import {
-  BattleSession, botProfileFor, createRng, MSG, NEW_WORD_WEIGHT, pveRules, reviewPriorityWeights, tierForStage, type BattleEndMsg, type BossSpec, type Cefr, type LearningLang, type StageSpec,
+  BattleSession, botProfileFor, createRng, MSG, NEW_WORD_WEIGHT, OWN_WORD_WEIGHT, pveRules, reviewPriorityWeights, tierForStage, type BattleEndMsg, type BossSpec, type Cefr, type LearningLang, type StageSpec,
   type NativeLang, type WordEntry, type Card } from "@lingo/shared";
 import { MONSTERS } from "../art/sprites";
 import { t } from "../i18n";
@@ -23,7 +23,7 @@ export class LocalDriver implements BattleDriver {
     /** Chapter boss instead of a random monster. */
     private boss?: BossSpec,
     /** Adventure: the stage's monster, the chapter's words (entry ids) and the stage's new words (entry ids). */
-    private stage?: { spec?: StageSpec; wordIds: string[]; newIds: string[]; levels: Cefr[] },
+    private stage?: { spec?: StageSpec; wordIds: string[]; newIds: string[]; ownIds?: string[]; levels: Cefr[] },
   ) {}
 
   start(h: BattleHandlers): void {
@@ -99,6 +99,8 @@ export class LocalDriver implements BattleDriver {
     if (this.focusReview) for (const [k, v] of w) w.set(k, v * 1e6);
     // adventure: this stage's new words come up more often
     for (const id of this.stage?.newIds ?? []) w.set(id, Math.max(w.get(id) ?? 1, NEW_WORD_WEIGHT));
+    // the monster's own words come up most (about 3 in 4 questions)
+    for (const id of this.stage?.ownIds ?? []) w.set(id, Math.max(w.get(id) ?? 1, OWN_WORD_WEIGHT));
     return w;
   }
 
