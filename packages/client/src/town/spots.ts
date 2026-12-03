@@ -38,10 +38,17 @@ export const TOWN_SPOTS: readonly TownSpot[] = [
   { id: "tailor", action: "look", labelKey: "spot.look", icon: "👕", at: { x: 230, y: 235 }, stand: { x: 8, y: 13 }, reach: 2 },
 ];
 
+/**
+ * Places per chapter lobby (design doc §24: every lobby has the same places, each where its own map puts them).
+ * Lobbies whose art is not in yet have none.
+ */
+export const LOBBY_SPOTS: Readonly<Record<string, readonly TownSpot[]>> = { ch1: TOWN_SPOTS };
+export function spotsFor(lobby: string): readonly TownSpot[] { return LOBBY_SPOTS[lobby] ?? []; }
+
 /** The spot within reach of a cell (nearest first), if any. */
-export function spotNear(cell: { x: number; y: number }): TownSpot | null {
+export function spotNear(cell: { x: number; y: number }, spots: readonly TownSpot[] = TOWN_SPOTS): TownSpot | null {
   let best: TownSpot | null = null, bd = Infinity;
-  for (const s of TOWN_SPOTS) {
+  for (const s of spots) {
     const d = Math.max(Math.abs(s.stand.x - cell.x), Math.abs(s.stand.y - cell.y));
     if (d <= s.reach && d < bd) { best = s; bd = d; }
   }

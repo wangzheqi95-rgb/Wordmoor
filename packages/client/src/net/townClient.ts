@@ -8,9 +8,10 @@ export class TownClient {
   readonly client = new Client(serverWsUrl());
   room: Room | null = null;
 
-  async join(learning: LearningLang, native: NativeLang, at?: string, pos?: { x: number; y: number; px?: number; py?: number }): Promise<Room> {
+  async join(learning: LearningLang, native: NativeLang, at?: string, pos?: { x: number; y: number; px?: number; py?: number }, lobby = "ch1"): Promise<Room> {
     const account = await ensureAccount(native);
-    this.room = await this.client.joinOrCreate("town", { token: account.token, learning, native, ...(at ? { at } : {}), ...(pos ? { pos } : {}) });
+    // one room per chapter lobby (the server filters by `lobby`)
+    this.room = await this.client.joinOrCreate("town", { token: account.token, learning, native, lobby, ...(at ? { at } : {}), ...(pos ? { pos } : {}) });
     return this.room;
   }
 

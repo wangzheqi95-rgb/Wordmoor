@@ -1,7 +1,7 @@
 import { Room, type Client } from "colyseus";
 import {
-  CHAT, EMOTES, utcDayKey, isLearningLang, isNativeLang, isNearby, isWalkable, PRESET_PHRASES, takeToken, TOWN, TOWN_MSG,
-  townSpawn, feetInCell, questionLevels, cefrCompatible, validateChatText, type Bucket, type ChatBubble, type ChatModeration,
+  CHAT, EMOTES, utcDayKey, isLearningLang, isNativeLang, isNearby, PRESET_PHRASES, takeToken, TOWN, TOWN_MSG,
+  feetInCell, DEFAULT_LOBBY, lobbyOrDefault, lobbySpawn, lobbyWalkable, questionLevels, cefrCompatible, validateChatText, type Bucket, type ChatBubble, type ChatModeration,
   type ChatSend, type FriendAction, type InviteAnswer, type LearningLang, type NativeLang, type TownPlayer,
 } from "@lingo/shared";
 import { randomUUID } from "node:crypto";
@@ -35,7 +35,11 @@ const pendingInvites = new Map<string, { fromId: string; at: number }>(); // key
  * friends, block/report, and duel invitations. Server validates everything.
  */
 export class TownRoom extends Room {
-  onCreate(): void {
+  /** Which lobby this room is (each chapter has its own; unbuilt ones fall back to chapter 1's). */
+  lobby = DEFAULT_LOBBY;
+
+  onCreate(options?: { lobby?: unknown }): void {
+    this.lobby = lobbyOrDefault(options?.lobby).id;
     this.maxClients = TOWN.maxPlayersPerRoom;
     this.autoDispose = true;
     this.onMessage(TOWN_MSG.move, (c, m: { x: number; y: number; px?: number; py?: number }) => this.move(c, m));
@@ -58,7 +62,7 @@ export class TownRoom extends Room {
     // One presence per account: a second tab replaces the first.
     const old = online.get(user.id);
     if (old) old.client.leave(4001);
-    const player: TownPlayer = { id: user.id, name: user.name, ...townSpawn(options?.at, options?.pos), sprite: "hero_town", learning, native };
+    const player: TownPlayer = { id: user.id, name: user.name, ...lobbySpawn(this.lobby, options?.at, options?.pos), sprite: "hero_town", learning, native };
     const me: Present = { player, client, room: this, lastStep: 0, blocked: new Set(user.social.blocked), chatFreeText: user.settings.chatFreeText };
     client.userData = { userId: user.id };
     online.set(user.id, me);
@@ -109,7 +113,7 @@ export class TownRoom extends Room {
     if (!me || !Number.isInteger(m?.x) || !Number.isInteger(m?.y)) return;
     const now = Date.now();
     const dx = Math.abs(m.x - me.player.x), dy = Math.abs(m.y - me.player.y);
-    if (dx > 1 || dy > 1 || !isWalkable(m.x, m.y) || now - me.lastStep < TOWN.minStepMs) {
+    if (dx > 1 || dy > 1 || !lobbyWalkable(this.lobby, m.x, m.y) || now - me.lastStep < TOWN.minStepMs) {
       c.send(TOWN_MSG.moveRejected, { x: me.player.x, y: me.player.y, px: me.player.px, py: me.player.py });
       return;
     }

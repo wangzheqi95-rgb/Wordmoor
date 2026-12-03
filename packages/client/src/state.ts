@@ -24,6 +24,8 @@ export interface LocalState {
   learned?: Partial<Record<LearningLang, string[]>>;
   /** Offline adventure battles not yet sent to the friends' weekly board (sent when next online). */
   pendingWeekly?: OfflineBattleEntry[];
+  /** The chapter lobby the player is in (design doc §24; "ch1" when unset). */
+  lobby?: string;
 }
 
 export interface ClientSettings {
@@ -112,6 +114,7 @@ function parse(raw: string | null): LocalState | null {
     if (!isLearningLang(k) || !Array.isArray(list)) { delete s.review[k as LearningLang]; continue; }
     s.review[k as LearningLang] = list.filter((r: ReviewItem) => isObj(r) && typeof r.entryId === "string" && Number.isFinite(r.box) && Number.isFinite(r.dueAt));
   }
+  if (s.lobby !== undefined && (typeof s.lobby !== "string" || !/^ch\d+$/.test(s.lobby))) delete s.lobby;
   // adventure stars: 1-3 per stage / boss id
   if (s.adventure !== undefined) {
     if (!isObj(s.adventure)) delete s.adventure;

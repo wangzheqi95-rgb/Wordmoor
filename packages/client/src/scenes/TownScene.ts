@@ -7,7 +7,7 @@ import { addShade, buildLampPool, buildShafts, shadeAt, sunVector } from "../art
 import { WalkMask, type FineGrid } from "../town/walkMask";
 import { music } from "../music";
 import {
-  CHAT, dueCount, EMOTES, PRESET_PHRASES, TOWN_GRID, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, isWalkable,
+  CHAT, dueCount, EMOTES, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, LOBBIES, lobbyOrDefault, lobbyReady, lobbyUnlocked, lobbyWalkable, type LobbyDef,
   type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer,
 } from "@lingo/shared";
 import { buildObjectOcclusion, buildOcclusion, gridToBools, loadBackdrop, sceneEntry, type CellGrid } from "../art/backdrop";
@@ -20,9 +20,9 @@ import { t } from "../i18n";
 import { EMOTE_GLYPHS, TownClient } from "../net/townClient";
 import { fetchProfile } from "../net/api";
 import { sound } from "../sound";
-import { reviewList, motionOK, state } from "../state";
+import { reviewList, motionOK, save, state } from "../state";
 import { button, drawFrame, fitSprite, isPortrait, text, type Button } from "../ui";
-import { spotNear, TOWN_SPOTS, type TownSpot } from "../town/spots";
+import { spotNear, spotsFor, type TownSpot } from "../town/spots";
 import { goalsPanel, type Goals } from "../panels/goalsPanel";
 
 /**
@@ -40,7 +40,9 @@ let CELL = 1376 / 48;
 type Facing = "down" | "up" | "side";
 
 /** Where you stood in town (and which way you faced), so coming back from a building / battle / menu puts you there. */
-const TOWN_POS_KEY = "wordmoor.townPos.v1";
+/** Per chapter lobby (chapter 1 keeps the old key, so nobody loses their place). */
+let TOWN_POS_KEY = "wordmoor.townPos.v1";
+const townPosKey = (lobby: string) => (lobby === "ch1" ? "wordmoor.townPos.v1" : `wordmoor.townPos.v1.${lobby}`);
 interface TownPos { x: number; y: number; px?: number; py?: number; facing: Facing; flip: boolean }
 function loadTownPos(): TownPos | null {
   try { const v = JSON.parse(localStorage.getItem(TOWN_POS_KEY) ?? "null") as TownPos | null; return v && Number.isInteger(v.x) && Number.isInteger(v.y) ? v : null; } catch { return null; }
@@ -132,15 +134,24 @@ export class TownScene extends Phaser.Scene {
 
   constructor() { super("Town"); }
 
-  init(data?: { at?: string }): void {
+  /** The chapter lobby shown (design doc §24). */
+  private lobby: LobbyDef = lobbyOrDefault("ch1");
+  private spots: readonly TownSpot[] = [];
+
+  init(data?: { at?: string; lobby?: string }): void {
     this.enterAt = data?.at;
+    // switching lobby (from the adventure gate): remember it; the house is the same everywhere
+    if (data?.lobby && lobbyReady(data.lobby)) { state.lobby = data.lobby; save(); }
+    this.lobby = lobbyOrDefault(state.lobby);
+    this.spots = spotsFor(this.lobby.id);
+    TOWN_POS_KEY = townPosKey(this.lobby.id);
     // Phaser hands a scene its last start data again when it is started without any: use the entrance once only
     // (else coming back from the shop after leaving the house put you at the house door again)
     this.sys.settings.data = {};
   }
 
   preload(): void {
-    const e = sceneEntry(this, "town");
+    const e = sceneEntry(this, this.lobby.scene);
     if (e) loadBackdrop(this, e);
   }
 
@@ -161,7 +172,7 @@ export class TownScene extends Phaser.Scene {
     // night blue turned grey); drawn between the world and the UI
     this.glowCam = this.cameras.add(0, 0, W, H);
     this.uiCam = this.cameras.add(0, 0, W, H);
-    const e = sceneEntry(this, "town");
+    const e = sceneEntry(this, this.lobby.scene);
     CELL = e?.cell ?? CELL;
     const mapW = e?.width ?? TOWN_W * CELL, mapH = e?.height ?? TOWN_H * CELL;
     // tall phone screens: zoom in enough that the map fills the screen (no empty band under it)
@@ -169,7 +180,7 @@ export class TownScene extends Phaser.Scene {
     this.drawMap();
     // light by the real time of day: the world camera is graded (the UI has its own camera), lamps glow at night
     this.light = timeLight(this, "outdoor", this.cameras.main);
-    const te = sceneEntry(this, "town");
+    const te = sceneEntry(this, this.lobby.scene);
     // light and shadow over the painting (cast shadows along the sun of the hour, contact shadows, lamp pool),
     // rebuilt every few minutes as the sun moves
     const lf = te ? (this.cache.json.get(`scene_${te.name}_layers`) as LayersFile | undefined) : undefined;
@@ -246,7 +257,7 @@ export class TownScene extends Phaser.Scene {
 
   /** A floating sign over each place you can use (data: town/spots.ts); tap it to walk there and open it. */
   private drawSpots(): void {
-    for (const sp of TOWN_SPOTS) {
+    for (const sp of this.spots) {
       const label = text(this, 7, 0, t(sp.labelKey), 11, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2b1d33", 4);
       const ic = pixelIcon(this, -label.width / 2, 0, sp.icon, 1);
       const parts: Phaser.GameObjects.GameObject[] = ic ? [ic.setOrigin(0.5), label] : [label.setX(0).setText(`${sp.icon} ${t(sp.labelKey)}`)];
@@ -260,23 +271,39 @@ export class TownScene extends Phaser.Scene {
 
   /** Walk to a place by its id and open it on arrival (sign taps; also used by tests). */
   walkToSpot(id: string): void {
-    const sp = TOWN_SPOTS.find((x) => x.id === id);
+    const sp = this.spots.find((x) => x.id === id);
     if (sp) this.onSpotTap(sp);
   }
 
   private onSpotTap(sp: TownSpot): void {
     if (!this.me || this.panel) return;
-    if (spotNear(this.me.p)?.id === sp.id) { this.openSpot(sp); return; }
+    if (spotNear(this.me.p, this.spots)?.id === sp.id) { this.openSpot(sp); return; }
     this.pendingSpot = sp;
     this.path = this.walk.path(this.me.pos, this.cellPos(sp.stand.x, sp.stand.y));
   }
 
-  /** What each place does (TOWN_SPOTS action). */
+  /**
+   * The adventure gate: the adventure map, and the other chapter lobbies you have unlocked (design doc §24). Lobbies
+   * whose art is not in yet are listed as coming soon.
+   */
+  private openGate(): void {
+    const stars = state.adventure?.[state.learning!] ?? {};
+    const others = LOBBIES.filter((l) => l.id !== this.lobby.id && lobbyUnlocked(l.id, stars));
+    if (!others.length) { this.scene.start("Adventure"); return; }
+    const rows: [string, () => void][] = [[t("lobby.adventure"), () => this.scene.start("Adventure")]];
+    for (const l of others) {
+      const name = t(`adv.ch${l.chapter}` as I18nKey);
+      rows.push(lobbyReady(l.id) ? [t("lobby.go", { name }), () => this.scene.start("Town", { lobby: l.id })] : [t("lobby.soon", { name }), () => this.toast(t("lobby.soon", { name }))]);
+    }
+    this.openList(t("spot.adventure"), rows, 1);
+  }
+
+  /** What each place does (spot action). */
   openSpot(sp: TownSpot): void {
     sound.play("click");
     this.pendingSpot = null;
     switch (sp.action) {
-      case "adventure": this.scene.start("Adventure"); break;
+      case "adventure": this.openGate(); break;
       case "duel": this.scene.start("Battle", { mode: "online" }); break;
       case "shop": this.scene.start("Shop"); break;
       case "house": this.scene.start("House"); break;
@@ -298,7 +325,7 @@ export class TownScene extends Phaser.Scene {
 
   /** "Space: <place>" prompt at the bottom while standing at a spot (also a button for touch screens). */
   private updatePrompt(): void {
-    const sp = this.me ? spotNear(this.me.p) : null;
+    const sp = this.me ? spotNear(this.me.p, this.spots) : null;
     if (sp?.id === this.nearSpot?.id) return;
     this.nearSpot = sp;
     this.prompt?.box.destroy();
@@ -315,9 +342,9 @@ export class TownScene extends Phaser.Scene {
 
   private drawMap(): void {
     this.drawSpots();
-    const e = sceneEntry(this, "town"), key = e ? `scene_${e.name}` : "scene_town";
+    const e = sceneEntry(this, this.lobby.scene), key = e ? `scene_${e.name}` : "scene_town";
     const fine = this.cache.json.get(`${key}_walkfine`) as FineGrid | undefined;
-    this.walk = fine ? WalkMask.fromFine(fine) : WalkMask.fromCoarse(TOWN_GRID, CELL);
+    this.walk = fine ? WalkMask.fromFine(fine) : WalkMask.fromCoarse(this.lobby.grid ?? [], CELL);
     const layers = this.cache.json.get(`${key}_layers`) as LayersFile | undefined;
     if (this.textures.exists(key) && layers && this.textures.exists(`${key}_atlas`)) {
       // every object on its own layer (tools/townLayers.ts): the picture without the moving things, still objects in
@@ -347,7 +374,7 @@ export class TownScene extends Phaser.Scene {
     // no backdrop (should not happen in a build): show the walkable grid so the town still works
     const g = this.add.graphics();
     for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) {
-      g.fillStyle(TOWN_GRID[y][x] === "1" ? 0xd9c38a : 0x5f9a4a, 1).fillRect(x * CELL, y * CELL, CELL, CELL);
+      g.fillStyle(lobbyWalkable(this.lobby.id, x, y) ? 0xd9c38a : 0x5f9a4a, 1).fillRect(x * CELL, y * CELL, CELL, CELL);
     }
     this.world(g.setDepth(-1));
   }
@@ -443,7 +470,7 @@ export class TownScene extends Phaser.Scene {
     const actions: [string, string, () => void][] = [
       ["🗺", t("menu.adventure"), () => this.scene.start("Adventure")],
       ["⚔", t("hud.duel"), () => this.scene.start("Battle", { mode: "online" })],
-      ["📖", t("hud.review"), () => this.openSpot(TOWN_SPOTS.find((s) => s.action === "review")!)],
+      ["📖", t("hud.review"), () => { const r = this.spots.find((s) => s.action === "review"); if (r) this.openSpot(r); else this.scene.start("Review"); }],
       ["🏠", t("menu.room"), () => this.scene.start("House")],
     ];
     const aw = portrait ? 66 : 84, gap = portrait ? 6 : 8, barW = actions.length * aw + (actions.length - 1) * gap + 16;
@@ -515,7 +542,7 @@ export class TownScene extends Phaser.Scene {
   }
 
   /** Walkable town cell (tests and tools). */
-  isWalkableCell(x: number, y: number): boolean { return isWalkable(x, y); }
+  isWalkableCell(x: number, y: number): boolean { return lobbyWalkable(this.lobby.id, x, y); }
   /** Stand me at these feet (tests: the walk-around check). */
   placeFeet(x: number, y: number): void {
     if (!this.me) return;
@@ -524,7 +551,7 @@ export class TownScene extends Phaser.Scene {
   }
   /** Layer boxes (tests): name, kind, box, depth line. */
   layerBoxes(): { name: string; kind: string; x: number; y: number; w: number; h: number; base: number }[] {
-    const e = sceneEntry(this, "town"), L = e ? (this.cache.json.get(`scene_${e.name}_layers`) as LayersFile | undefined) : undefined;
+    const e = sceneEntry(this, this.lobby.scene), L = e ? (this.cache.json.get(`scene_${e.name}_layers`) as LayersFile | undefined) : undefined;
     return (L?.layers ?? []).map((l) => ({ name: l.name, kind: l.kind, x: l.x, y: l.y, w: l.w, h: l.h, base: l.base ?? l.y + l.h }));
   }
   /** Feet fit at this world point (fine walk mask; tests and tools). */
@@ -593,7 +620,7 @@ export class TownScene extends Phaser.Scene {
     try {
       const net = new TownClient();
       this.net = net;
-      const room = await net.join(state.learning!, state.native, this.enterAt, this.enterAt ? undefined : loadTownPos() ?? undefined);
+      const room = await net.join(state.learning!, state.native, this.enterAt, this.enterAt ? undefined : loadTownPos() ?? undefined, this.lobby.id);
       // left the town while still connecting (e.g. straight to the menu): leave the room now, or a ghost of us
       // stays in town for everyone else
       if (this.net !== net || !this.scene.isActive()) { void room.leave(); return; }
@@ -792,11 +819,11 @@ export class TownScene extends Phaser.Scene {
     const newCell = cx !== this.lastSent.x || cy !== this.lastSent.y;
     const nudged = Math.hypot(me.pos.x - this.lastSent.px, me.pos.y - this.lastSent.py) > 2 && me.speed === 0;
     if (!newCell && !nudged) return;
-    if (!isWalkable(cx, cy)) return; // a sliver of fine ground in a cell the server does not take: report it later
+    if (!lobbyWalkable(this.lobby.id, cx, cy)) return; // a sliver of fine ground in a cell the server does not take: report it later
     // more than one cell away (a long frame): go through a neighbour first
     const sx = this.lastSent.x < 0 ? cx : this.lastSent.x + Math.sign(cx - this.lastSent.x), sy = this.lastSent.y < 0 ? cy : this.lastSent.y + Math.sign(cy - this.lastSent.y);
     const exact = sx === cx && sy === cy;
-    if (!exact && !isWalkable(sx, sy)) return;
+    if (!exact && !lobbyWalkable(this.lobby.id, sx, sy)) return;
     this.net?.move(sx, sy, exact ? me.pos.x : undefined, exact ? me.pos.y : undefined);
     this.lastSent = { x: sx, y: sy, px: exact ? me.pos.x : this.lastSent.px, py: exact ? me.pos.y : this.lastSent.py, at: now };
     me.p.x = sx; me.p.y = sy;
@@ -864,7 +891,7 @@ export class TownScene extends Phaser.Scene {
       this.sendMe(time);
       this.updatePrompt();
       // tapped a place from afar: open it once we get there
-      if (this.pendingSpot && this.path.length === 0 && this.me.speed === 0 && spotNear(this.me.p)?.id === this.pendingSpot.id && !this.panel) this.openSpot(this.pendingSpot);
+      if (this.pendingSpot && this.path.length === 0 && this.me.speed === 0 && spotNear(this.me.p, this.spots)?.id === this.pendingSpot.id && !this.panel) this.openSpot(this.pendingSpot);
     }
   }
 

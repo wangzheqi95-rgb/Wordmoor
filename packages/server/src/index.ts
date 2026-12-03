@@ -31,7 +31,8 @@ export async function startGameServer(overrides: Partial<ServerConfig> = {}, rep
   const gameServer = new Server({ transport: new WebSocketTransport({ server: http }), greet: false });
   gameServer.define("queue", QueueRoom);
   gameServer.define("battle", BattleRoom);
-  gameServer.define("town", TownRoom);
+  // one town room per lobby (every chapter has its own lobby, design doc §24)
+  gameServer.define("town", TownRoom).filterBy(["lobby"]);
   await gameServer.listen(config.port, config.host);
   const addr = http.address();
   const port = typeof addr === "object" && addr ? addr.port : config.port;
