@@ -95,6 +95,9 @@ export class TownScene extends Phaser.Scene {
   private sways: SwayLayer[] = [];
   private shadeImg: Phaser.GameObjects.Image | null = null;
   private poolImg: Phaser.GameObjects.Image | null = null;
+  private shaftImg: Phaser.GameObjects.Image | null = null;
+  private shadeA: Uint8Array | null = null;
+  private shadeW = 0;
   /** Sun shadow vector (per px of height) for character shadows. */
   private sunV: [number, number] = [0.35, 0.22];
   private shapes: StaticShape[] = [];
@@ -177,6 +180,18 @@ export class TownScene extends Phaser.Scene {
         this.shadeImg?.destroy();
         this.shadeImg = img;
         this.sunV = sunVector(light.weights());
+        // where the ground is in shadow (the character darkens a little standing in it)
+        const src = img.texture.getSourceImage() as HTMLCanvasElement, sd = src.getContext("2d")!.getImageData(0, 0, src.width, src.height).data;
+        this.shadeW = src.width; this.shadeA = new Uint8Array(src.width * src.height);
+        for (let i = 0; i < this.shadeA.length; i++) this.shadeA[i] = sd[i * 4 + 3];
+        // light shafts by day
+        this.shaftImg?.destroy(); this.shaftImg = null;
+        const sh = buildShafts(te.name, te.width, te.height, light.weights());
+        if (sh) {
+          const k2 = `shafts_${te.name}_${Date.now()}`;
+          this.textures.addCanvas(k2, sh);
+          this.shaftImg = this.world(this.add.image(0, 0, k2).setOrigin(0).setDepth(5150).setBlendMode(Phaser.BlendModes.ADD));
+        }
         // lamp pools: on the ground under the characters (additive, strong enough to show through the night grade)
         this.poolImg?.destroy(); this.poolImg = null;
         const pool = buildLampPool(te.name, te.width, te.height, light.weights());
@@ -404,8 +419,17 @@ export class TownScene extends Phaser.Scene {
     this.goalsBox = { x: gx + 12, y: gy + 28, w: gw - 24, rows: portrait ? 0 : 3 };
     // bottom: clock (left), main actions (middle), chat (right)
     const bh = portrait ? 50 : 54, by = H - bh - 14;
-    const clock = this.ui(text(this, 16, portrait ? by - 18 : H - 12, "", portrait ? 26 : 40, { origin: [0, 1], bold: true, color: "#ffffff" }).setStroke("#141a17", 5).setShadow(0, 2, "#000000", 6, true, true));
-    const tick = () => { const d = new Date(); clock.setText(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`); };
+    // clock in the same wooden frame as the rest of the HUD (review 2026-12-03: the bare white numbers were the only
+    // unframed piece), with a sun / moon mark for the time of day
+    const clw = portrait ? 92 : 108, clh = portrait ? 32 : 36, clx = 12, cly = portrait ? by - 52 : by + (bh - clh) / 2;
+    glass(clx, cly, clw, clh);
+    const clockIcon = this.ui(text(this, clx + 12, cly + clh / 2, "☀", portrait ? 14 : 16, { origin: [0, 0.5] }));
+    const clock = this.ui(text(this, clx + clw - 12, cly + clh / 2, "", portrait ? 16 : 19, { origin: [1, 0.5], bold: true, color: UI.accentText }));
+    const tick = () => {
+      const d = new Date(), h = d.getHours();
+      clockIcon.setText(h >= 6 && h < 18 ? "☀" : "🌙");
+      clock.setText(`${String(h).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
+    };
     tick();
     this.time.addEvent({ delay: 10_000, loop: true, callback: tick });
     const actions: [string, string, () => void][] = [
@@ -803,6 +827,12 @@ export class TownScene extends Phaser.Scene {
       if (!a) continue;
       const moved = a === this.me ? this.walkMe(a, dt) : this.glide(a, dt);
       this.placeAvatar(a, time, moved);
+      // standing in a cast shadow: a little darker (art direction P3)
+      if (this.shadeA) {
+        const v = this.shadeA[Math.round(a.pos.y) * this.shadeW + Math.round(a.pos.x)] ?? 0;
+        const inShade = v > 60;
+        if (a.sprite.getData("shade") !== inShade) { a.sprite.setData("shade", inShade); if (inShade) a.sprite.setTint(0xc8c4d4); else a.sprite.clearTint(); }
+      }
       // name tags and chat bubbles always on top (a roof / bush in front of you must not hide them)
       a.label.setPosition(a.sprite.x, a.sprite.y + 2).setDepth(6000 + a.sprite.depth / 1000);
       // shadow leans away from the sun (a little: the character is short)

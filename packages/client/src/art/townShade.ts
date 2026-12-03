@@ -37,6 +37,10 @@ const HOUSES: Record<string, { poly: Pt[]; foot: [Pt, Pt]; cast: [number, number
   ],
 };
 const HOUSE_LEN = 120;
+/** Window panes (x, y, w, h): lit warm from dusk (art direction P1). */
+const WINDOWS: Record<string, [number, number, number, number][]> = {
+  "town-d": [[214, 170, 18, 30], [78, 292, 20, 32], [168, 306, 18, 28], [576, 62, 28, 30], [436, 120, 28, 32]],
+};
 /** Lamp bases (ground light pool at night). */
 const LAMPS: Record<string, Pt[]> = { "town-d": [[905, 334]] };
 /** Layers that cast no shadow (flat ground cover) or whose base is the given line instead of their lowest pixels. */
@@ -261,6 +265,12 @@ export function buildLampPool(name: string, W: number, H: number, w: Record<Phas
   if (glow < 0.05) return null;
   const out = document.createElement("canvas"); out.width = W; out.height = H;
   const g = out.getContext("2d")!;
+  // windows: flat warm panes with a 2-ring halo
+  for (const [x, y, ww, hh] of WINDOWS[name] ?? []) {
+    g.fillStyle = `rgba(255,207,122,${0.12 * glow})`; g.fillRect(x - 8, y - 8, ww + 16, hh + 16);
+    g.fillStyle = `rgba(255,207,122,${0.18 * glow})`; g.fillRect(x - 4, y - 4, ww + 8, hh + 8);
+    g.fillStyle = `rgba(255,214,140,${0.55 * glow})`; g.fillRect(x, y, ww, hh);
+  }
   for (const [lx, ly] of LAMPS[name] ?? []) {
     ([[60, 30, 0.2], [45, 22, 0.4], [30, 15, 0.6]] as [number, number, number][]).forEach(([rx, ry, a], k) => {
       g.fillStyle = `rgba(255,207,122,${a * glow})`;
@@ -270,6 +280,35 @@ export function buildLampPool(name: string, W: number, H: number, w: Record<Phas
         g.fillRect(((lx + xx) >> 1) << 1, ((ly + yy) >> 1) << 1, 2, 2);
       }
     });
+  }
+  return out;
+}
+
+/**
+ * Light shafts by day (art direction P2): a few long diagonal bands of warm light falling along the sun's direction,
+ * hard-edged with a 1-step dithered border, in the open top-left and through gaps of the big tree. Null at night.
+ */
+export function buildShafts(name: string, W: number, H: number, w: Record<Phase, number>): HTMLCanvasElement | null {
+  const tot = Math.max(1e-6, w.dawn + w.day + w.dusk + w.night);
+  const sunUp = 1 - w.night / tot;
+  if (sunUp < 0.3 || name !== "town-d") return null;
+  const [vx] = blendSun(w).v;
+  // light travels down the screen and away from the sun side: the same horizontal lean as the shadows
+  const dx = Math.max(-0.9, Math.min(0.9, vx * 0.7));
+  const out = document.createElement("canvas"); out.width = W; out.height = H;
+  const g = out.getContext("2d")!;
+  const warm = w.dusk / tot > 0.4 ? "255,190,120" : "255,241,200";
+  const bands: [number, number, number, number][] = [[60, 0, 34, 360], [150, 0, 22, 300], [230, 0, 28, 260], [980, 40, 18, 230], [1120, 60, 26, 240], [1250, 30, 16, 200]];
+  for (const [x0, y0, bw, len] of bands) {
+    for (let t = 0; t < len; t += 2) {
+      const cx = x0 + dx * t, y = y0 + t;
+      for (let k = 0; k < bw; k += 2) {
+        const edge = k < 2 || k >= bw - 2, a = (edge ? 0.04 : 0.08) * sunUp * (1 - t / len * 0.5);
+        if (edge && ((t + k) >> 1) & 1) continue;
+        g.fillStyle = `rgba(${warm},${a})`;
+        g.fillRect((Math.round(cx + k) >> 1) << 1, (y >> 1) << 1, 2, 2);
+      }
+    }
   }
   return out;
 }

@@ -422,8 +422,14 @@ export class BattleScene extends Phaser.Scene {
     CARDS.forEach((card, i) => {
       const cw = portrait ? 104 : 96;
       // landscape: centred under the field (clear of the HP panels); portrait: right-aligned
-      const x = portrait ? W - 24 - cw / 2 - (CARDS.length - 1 - i) * (cw + 8) : W / 2 + (i - 1) * (cw + 8);
-      const b = button(this, x, L.promptY - 24, cw, 32, `${t(`card.${card}` as never)} ${"QWE"[i]}`, () => this.playCard(card), 14);
+      // (centred unless that row would run into your HP plate: then it starts right of the plate, 2026-12-03)
+      const rowY0 = L.promptY - 24, plateHit = rowY0 + 16 > L.youInfo[1] && rowY0 - 16 < L.youInfo[1] + 58 + 4;
+      // phone: the row goes just above your plate instead
+      const rowY = portrait && plateHit ? L.youInfo[1] - 26 : rowY0;
+      const centred = W / 2 + (i - 1) * (cw + 8), leftEdge = W / 2 - 1.5 * cw - 8;
+      const x = portrait ? W - 24 - cw / 2 - (CARDS.length - 1 - i) * (cw + 8)
+        : plateHit && leftEdge < L.youInfo[0] + L.infoW + 8 ? L.youInfo[0] + L.infoW + 18 + cw / 2 + i * (cw + 8) : centred;
+      const b = button(this, x, rowY, cw, 32, `${t(`card.${card}` as never)} ${"QWE"[i]}`, () => this.playCard(card), 14);
       b.setEnabled(false);
       if (this.pve) b.container.setVisible(false); // adventure rules: no cards (speed is the power)
       this.cardButtons.set(card, b);
