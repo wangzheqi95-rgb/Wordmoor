@@ -415,7 +415,8 @@ export class TownScene extends Phaser.Scene {
     });
     // today's goals card
     const gw = portrait ? 172 : 214, gx = W - gw - 14, gy = 16 + tb + 18;
-    const gh = portrait ? 44 : 100;
+    // one line on every screen (review 2026-12-03: the open card hid the duel bench sign); tap opens the full list
+    const gh = 44;
     glass(gx, gy, gw, gh);
     this.goalsText = this.ui(text(this, gx + 12, gy + 14, t("goals.button", { done: "–", total: 3 }), 13, { origin: [0, 0.5], bold: true, color: UI.accentText }));
     this.ui(text(this, gx + gw - 12, gy + 14, "›", 16, { origin: [1, 0.5], color: UI.textDim }));
@@ -423,7 +424,7 @@ export class TownScene extends Phaser.Scene {
     this.goalsRows = [];
     const gz = this.ui(this.add.zone(gx, gy, gw, gh).setOrigin(0).setInteractive({ useHandCursor: true }));
     gz.on("pointerup", () => { sound.play("click"); this.openGoalsPanel(); });
-    this.goalsBox = { x: gx + 12, y: gy + 28, w: gw - 24, rows: portrait ? 0 : 3 };
+    this.goalsBox = { x: gx + 12, y: gy + 28, w: gw - 24, rows: 0 };
     // bottom: clock (left), main actions (middle), chat (right)
     const bh = portrait ? 50 : 54, by = H - bh - 14;
     // clock in the same wooden frame as the rest of the HUD (review 2026-12-03: the bare white numbers were the only
