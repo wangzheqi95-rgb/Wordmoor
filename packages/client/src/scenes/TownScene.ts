@@ -3,7 +3,7 @@ import { bubbleTexture } from "../art/bubble";
 import { addTimeGlows, nightAmount, timeLight } from "../art/timeLight";
 import { addAmbient, addParticles, addSway, flicker } from "../art/sceneMotion";
 import { buildLayers, type LayersFile, type StaticShape, type SwayLayer } from "../art/townLayers";
-import { addShade, buildLampPool, shadeAt, sunVector } from "../art/townShade";
+import { addShade, buildLampPool, buildShafts, shadeAt, sunVector } from "../art/townShade";
 import { WalkMask, type FineGrid } from "../town/walkMask";
 import { music } from "../music";
 import {
@@ -96,8 +96,6 @@ export class TownScene extends Phaser.Scene {
   private shadeImg: Phaser.GameObjects.Image | null = null;
   private poolImg: Phaser.GameObjects.Image | null = null;
   private shaftImg: Phaser.GameObjects.Image | null = null;
-  private shadeA: Uint8Array | null = null;
-  private shadeW = 0;
   /** Sun shadow vector (per px of height) for character shadows. */
   private sunV: [number, number] = [0.35, 0.22];
   private shapes: StaticShape[] = [];
@@ -180,10 +178,6 @@ export class TownScene extends Phaser.Scene {
         this.shadeImg?.destroy();
         this.shadeImg = img;
         this.sunV = sunVector(light.weights());
-        // where the ground is in shadow (the character darkens a little standing in it)
-        const src = img.texture.getSourceImage() as HTMLCanvasElement, sd = src.getContext("2d")!.getImageData(0, 0, src.width, src.height).data;
-        this.shadeW = src.width; this.shadeA = new Uint8Array(src.width * src.height);
-        for (let i = 0; i < this.shadeA.length; i++) this.shadeA[i] = sd[i * 4 + 3];
         // light shafts by day
         this.shaftImg?.destroy(); this.shaftImg = null;
         const sh = buildShafts(te.name, te.width, te.height, light.weights());
@@ -393,7 +387,8 @@ export class TownScene extends Phaser.Scene {
     // top right toolbar
     const tools: [string, string, () => void][] = [
       ["🏆", t("menu.leaderboard"), () => this.scene.start("Leaderboard")],
-      ["🛒", t("menu.shop"), () => this.scene.start("Shop")],
+      // (🛒 drew grey in the system emoji font and read as a disabled button, 2026-12-03)
+      ["🏪", t("menu.shop"), () => this.scene.start("Shop")],
       ["👕", t("menu.avatar"), () => this.scene.start("Avatar", { fromMenu: true })],
       ["👥", t("town.friends", { n: 0 }), () => this.openFriends()],
       ["☰", t("town.menu"), () => this.scene.start("Menu")],
@@ -827,12 +822,6 @@ export class TownScene extends Phaser.Scene {
       if (!a) continue;
       const moved = a === this.me ? this.walkMe(a, dt) : this.glide(a, dt);
       this.placeAvatar(a, time, moved);
-      // standing in a cast shadow: a little darker (art direction P3)
-      if (this.shadeA) {
-        const v = this.shadeA[Math.round(a.pos.y) * this.shadeW + Math.round(a.pos.x)] ?? 0;
-        const inShade = v > 60;
-        if (a.sprite.getData("shade") !== inShade) { a.sprite.setData("shade", inShade); if (inShade) a.sprite.setTint(0xc8c4d4); else a.sprite.clearTint(); }
-      }
       // name tags and chat bubbles always on top (a roof / bush in front of you must not hide them)
       a.label.setPosition(a.sprite.x, a.sprite.y + 2).setDepth(6000 + a.sprite.depth / 1000);
       // shadow leans away from the sun (a little: the character is short)
