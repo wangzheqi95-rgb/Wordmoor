@@ -145,3 +145,89 @@ export function flicker(scene: Phaser.Scene, glows: Phaser.GameObjects.Image[]):
   });
   for (const g of glows) g.setData("s0", g.scaleX);
 }
+
+/** Chimney tops, ripple areas (water) and flower areas per scene (picture pixels). */
+const CHIMNEYS: Record<string, { x: number; y: number }[]> = { "town-d": [{ x: 30, y: 118 }] };
+const RIPPLE_AREAS: Record<string, { x0: number; x1: number; y0: number; y1: number }[]> = {
+  "town-d": [{ x0: 1000, x1: 1330, y0: 590, y1: 740 }, { x0: 880, x1: 990, y0: 700, y1: 760 }],
+};
+const FLOWER_AREAS: Record<string, { x0: number; x1: number; y0: number; y1: number }[]> = {
+  "town-d": [{ x0: 1160, x1: 1370, y0: 280, y1: 380 }, { x0: 1100, x1: 1260, y0: 440, y1: 540 }, { x0: 380, x1: 760, y0: 150, y1: 270 }, { x0: 740, x1: 880, y0: 580, y1: 700 }],
+};
+
+function ringTexture(scene: Phaser.Scene): string {
+  const key = "fx_ripple";
+  if (scene.textures.exists(key)) return key;
+  // a pixel ellipse ring (wider than tall: water seen from above at an angle)
+  const w = 24, h = 10, c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#e9fff6";
+  for (let a = 0; a < Math.PI * 2; a += 0.05) g.fillRect(Math.round(w / 2 - 0.5 + Math.cos(a) * (w / 2 - 1)), Math.round(h / 2 - 0.5 + Math.sin(a) * (h / 2 - 1)), 1, 1);
+  scene.textures.addCanvas(key, c);
+  return key;
+}
+
+function butterflyTexture(scene: Phaser.Scene): string {
+  const key = "fx_butterfly";
+  if (scene.textures.exists(key)) return key;
+  // 2 frames (wings open / closed), 3 colours: white, yellow, pink
+  const cols = ["#fbf6ea", "#f5d36a", "#f2a7c3"], c = document.createElement("canvas");
+  c.width = 5 * 2 * cols.length; c.height = 4;
+  const g = c.getContext("2d")!;
+  cols.forEach((col, k) => {
+    const x0 = k * 10;
+    g.fillStyle = col; g.fillRect(x0, 0, 2, 3); g.fillRect(x0 + 3, 0, 2, 3); // open
+    g.fillStyle = "#3a2a2a"; g.fillRect(x0 + 2, 1, 1, 3);
+    g.fillStyle = col; g.fillRect(x0 + 6, 0, 1, 3); g.fillRect(x0 + 8, 0, 1, 3); // closed
+    g.fillStyle = "#3a2a2a"; g.fillRect(x0 + 7, 1, 1, 3);
+  });
+  scene.textures.addCanvas(key, c);
+  const t = scene.textures.get(key);
+  cols.forEach((_, k) => { t.add(`${k}a`, 0, k * 10, 0, 5, 4); t.add(`${k}b`, 0, k * 10 + 5, 0, 5, 4); });
+  return key;
+}
+
+/**
+ * Small life in the scene (小黑 2026-12-01): chimney smoke, ripples on the pond, butterflies over the flowers by day.
+ * Returns the objects (the caller puts them on the world camera).
+ */
+export function addAmbient(scene: Phaser.Scene, name: string, night: number): Phaser.GameObjects.GameObject[] {
+  const out: Phaser.GameObjects.GameObject[] = [];
+  if (!motionOK()) return out;
+  const smokeKey = dot(scene, "fx_smoke", ["#d8d2cc", "#c4bdb6", "#e8e3de"], 3);
+  for (const ch of CHIMNEYS[name] ?? []) {
+    out.push(scene.add.particles(ch.x, ch.y, smokeKey, {
+      frame: [0, 1, 2], lifespan: 4200, speedY: { min: -11, max: -7 }, speedX: { min: 2, max: 6 },
+      scale: { start: 1, end: 3.2 }, alpha: { start: 0.55, end: 0 }, frequency: 520, quantity: 1,
+      x: { min: -2, max: 2 },
+    }).setDepth(5150));
+  }
+  const ring = ringTexture(scene);
+  for (const a of RIPPLE_AREAS[name] ?? []) {
+    scene.time.addEvent({
+      delay: 1400, loop: true, callback: () => {
+        if (Math.random() < 0.35) return;
+        const r = scene.add.image(a.x0 + Math.random() * (a.x1 - a.x0), a.y0 + Math.random() * (a.y1 - a.y0), ring).setDepth(-0.4).setScale(0.3).setAlpha(0.7);
+        scene.events.emit("ambient-added", r);
+        scene.tweens.add({ targets: r, scale: 1.6, alpha: 0, duration: 2200, ease: "Sine.easeOut", onComplete: () => r.destroy() });
+      },
+    });
+  }
+  if (night < 0.5) {
+    const bf = butterflyTexture(scene);
+    for (const a of FLOWER_AREAS[name] ?? []) {
+      const k = Math.floor(Math.random() * 3);
+      const b = scene.add.sprite(a.x0 + Math.random() * (a.x1 - a.x0), a.y0 + Math.random() * (a.y1 - a.y0), bf, `${k}a`).setDepth(5180);
+      out.push(b);
+      let flap = false;
+      scene.time.addEvent({ delay: 140, loop: true, callback: () => { flap = !flap; b.setFrame(`${k}${flap ? "b" : "a"}`); } });
+      const hop = () => {
+        const tx = Phaser.Math.Clamp(b.x + (Math.random() - 0.5) * 70, a.x0, a.x1), ty = Phaser.Math.Clamp(b.y + (Math.random() - 0.5) * 40, a.y0, a.y1);
+        scene.tweens.add({ targets: b, x: tx, y: ty, duration: 1600 + Math.random() * 1600, ease: "Sine.easeInOut", onComplete: () => { if (b.active) scene.time.delayedCall(Math.random() * 1500, hop); } });
+      };
+      hop();
+    }
+  }
+  return out;
+}

@@ -127,14 +127,17 @@ export const LIGHT_POINTS: Record<string, { x: number; y: number; r: number }[]>
 
 /** A soft warm glow texture (radial), cached. */
 function glowTexture(scene: Phaser.Scene): string {
-  const key = "fx_timeglow";
+  const key = "fx_timeglow2";
   if (scene.textures.exists(key)) return key;
   const c = document.createElement("canvas");
   c.width = c.height = 128;
   const g = c.getContext("2d")!;
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, "rgba(255,214,140,0.95)"); grad.addColorStop(0.3, "rgba(255,190,110,0.45)"); grad.addColorStop(1, "rgba(255,170,90,0)");
-  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  // 3 warm hard rings in 2-px blocks (art direction 2026-12-02: a smooth blob read as fog; square blocks read as a box)
+  const rings: [number, number][] = [[64, 0.07], [44, 0.14], [24, 0.25]];
+  for (const [r, a] of rings) {
+    g.fillStyle = `rgba(255,207,122,${a})`;
+    for (let y = 0; y < 128; y += 2) for (let x = 0; x < 128; x += 2) if ((x + 1 - 64) ** 2 + (y + 1 - 64) ** 2 <= r * r) g.fillRect(x, y, 2, 2);
+  }
   scene.textures.addCanvas(key, c);
   return key;
 }
@@ -148,7 +151,7 @@ export function addTimeGlows(scene: Phaser.Scene, sceneName: string, w: Record<P
   if (n <= 0.02) return [];
   return (LIGHT_POINTS[sceneName] ?? []).map((p) => {
     const s = toScreen(p.x, p.y, p.r);
-    const img = scene.add.image(s.x, s.y, glowTexture(scene)).setDisplaySize(s.r * 2, s.r * 2).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.85 * n).setDepth(depth);
+    const img = scene.add.image(s.x, s.y, glowTexture(scene)).setDisplaySize(Math.min(s.r, 48) * 2, Math.min(s.r, 48) * 2).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.85 * n).setDepth(depth);
     scene.tweens.add({ targets: img, alpha: 0.7 * n, duration: 1400 + Math.random() * 600, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
     return img;
   });

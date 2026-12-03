@@ -40,9 +40,9 @@ try {
   await a.waitForTimeout(600);
   await a.screenshot({ path: `${outDir}town.png` });
 
-  // a walks 3 tiles left by tapping (path-finding); b sees the movement (right of the plaza is the notice board)
+  // a walks 3 cells left (smooth walking: waypoints are feet positions); b sees the movement
   const start = await townEval(a, "return { x: s.me.p.x, y: s.me.p.y };");
-  await townEval(a, "s.path = arg;", [1, 2, 3].map((d) => ({ x: start.x - d, y: start.y })));
+  await townEval(a, "s.path = arg.map((c) => s.cellPos(c.x, c.y));", [1, 2, 3].map((d) => ({ x: start.x - d, y: start.y })));
   await b.waitForFunction((x) => [...window.__game.scene.getScene("Town").others.values()][0].p.x === x, start.x - 3, { timeout: 5000 });
   assert(true, "movement replicated to the other player");
 

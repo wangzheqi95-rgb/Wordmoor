@@ -1,16 +1,14 @@
-// E2E: walk around every cut-out object in the town (notice board, street lamp, bench) and check the hero is
-// always visible: in front, beside, and behind (behind = the object fades, the hero still shows).
+// E2E: walk around every object layer in the town (fences, stall, board, lamp, bench, trunk, tree crowns, reeds, bush)
+// and check the hero is always visible: in front, beside, and behind (behind = the object fades or a see-through copy
+// of the hero shows).
 // For each walkable cell around an object: screenshot with the hero, again with the hero hidden; the difference in
-// the hero's box must be at least 80% of the hero's own pixels (its opaque frame pixels at screen size). Writes docs/screenshots/fb8-walkaround-<object>.png (red frame = failed).
+// the hero's box must be at least 80% of the hero's own pixels (its opaque frame pixels at screen size). Writes docs/screenshots/fb10-walkaround-<object>.png (red frame = failed).
 // Run: npm run build && node e2e/walkaround.mjs
 import { writeFileSync } from "node:fs";
 import { assert, launch, startProcess } from "./lib.mjs";
 
-const OBJECTS = [
-  { name: "board", cells: { x0: 26, x1: 33, y0: 9, y1: 17 } },
-  { name: "lamp", cells: { x0: 29, x1: 34, y0: 4, y1: 12 } },
-  { name: "bench", cells: { x0: 33, x1: 41, y0: 7, y1: 13 } },
-];
+// every object layer of the town (tools/townLayers.ts; 小黑 2026-11-30 "每個物件切出來"): feet positions all around it
+const ONLY = process.env.WALK_ONLY ? new RegExp(process.env.WALK_ONLY) : null;
 const server = await startProcess("npx", ["vite", "preview", "--port", "4327", "--strictPort", "--config", "packages/client/vite.config.ts", "packages/client"], "Local");
 const browser = await launch();
 let failed = false;
@@ -25,15 +23,33 @@ try {
   await page.evaluate(() => { for (const s of window.__game.scene.getScenes(true)) s.scene.stop(); window.__game.scene.start("Town", {}); });
   await page.waitForFunction(() => !!window.__game.scene.getScene("Town")?.me, null, { timeout: 20000 });
   await page.waitForTimeout(1500);
+  // this checks the town drawing only: hide the HUD (at the map's bottom edge the hero sits under the bottom bar)
+  await page.evaluate(() => window.__game.scene.getScene("Town").uiCam.setVisible(false));
   const { PNG } = await import("pngjs").catch(() => ({ PNG: null }));
+  const OBJECTS = (await page.evaluate(() => window.__game.scene.getScene("Town").layerBoxes())).filter((o) => !ONLY || ONLY.test(o.name));
   for (const ob of OBJECTS) {
+    // feet positions around the object (12-px grid over its box grown by 36 px), where feet fit; at most 32, spread out
+    const spots = await page.evaluate((ob) => {
+      const s = window.__game.scene.getScene("Town"), out = [];
+      for (let y = ob.y - 12; y <= ob.y + ob.h + 36; y += 12) for (let x = ob.x - 36; x <= ob.x + ob.w + 36; x += 12) if (s.feetOk(x, y)) out.push({ x, y });
+      if (out.length <= 32) return out;
+      const k = out.length / 32;
+      return Array.from({ length: 32 }, (_, i) => out[Math.floor(i * k)]);
+    }, ob);
+    const shotFile = `docs/screenshots/fb10-walkaround-${ob.name.replace(/[^a-z0-9]+/gi, "-").replace(/-$/, "")}.png`;
+    // no feet position round it (e.g. the trees behind the left house): say so in the report instead of writing an
+    // empty 0-byte picture and passing silently (review 2026-12-02)
+    if (spots.length === 0) {
+      const { rmSync } = await import("node:fs"); rmSync(shotFile, { force: true });
+      report.push({ object: ob.name, points: 0, hidden: 0, skipped: "no walkable point next to it" });
+      console.log(`  skip - ${ob.name}: no walkable point next to it`);
+      continue;
+    }
     const shots = [];
     let fails = 0, total = 0;
-    for (let y = ob.cells.y0; y <= ob.cells.y1; y++) for (let x = ob.cells.x0; x <= ob.cells.x1; x++) {
-      const ok = await page.evaluate(([x, y]) => window.__lingoWalkable ? window.__lingoWalkable(x, y) : window.__game.scene.getScene("Town").isWalkableCell?.(x, y), [x, y]);
-      if (!ok) continue;
+    for (const { x, y } of spots) {
       // client-side placement (the server is not asked: this only checks drawing)
-      await page.evaluate(([x, y]) => { const s = window.__game.scene.getScene("Town"); s.moveAvatar(s.me, x, y, true); s.me.label.setVisible(false); }, [x, y]);
+      await page.evaluate(([x, y]) => { const s = window.__game.scene.getScene("Town"); s.placeFeet(x, y); s.me.label.setVisible(false); }, [x, y]);
       await page.waitForTimeout(260);
       const area = await page.evaluate(() => {
         const s = window.__game.scene.getScene("Town"), sp = s.me.sprite, f = sp.frame, src = f.source.image;
@@ -79,7 +95,9 @@ try {
       });
       return c.toDataURL("image/png").split(",")[1];
     }, shots.map((s) => ({ x: s.x, y: s.y, png: s.png, visible: s.visible, share: s.share })));
-    writeFileSync(`docs/screenshots/fb8-walkaround-${ob.name}.png`, Buffer.from(sheet, "base64"));
+    const png = Buffer.from(sheet, "base64");
+    assert(png.length > 1000, `${ob.name}: contact sheet written (${png.length} bytes)`);
+    writeFileSync(shotFile, png);
     report.push({ object: ob.name, points: total, hidden: fails, minVisible: Math.min(...shots.map((s) => s.share)), hiddenAt: shots.filter((s) => !s.visible).map((s) => `(${s.x},${s.y}) ${s.share}%`) });
     assert(fails === 0, `${ob.name}: hero visible at all ${total} points around it${fails ? ` - hidden at ${shots.filter((s) => !s.visible).map((s) => `(${s.x},${s.y})`).join(" ")}` : ""}`);
   }
@@ -88,7 +106,7 @@ try {
   failed = true;
   console.error(e);
 } finally {
-  writeFileSync("docs/screenshots/fb8-walkaround-report.json", JSON.stringify(report, null, 1) + "\n");
+  writeFileSync("docs/screenshots/fb10-walkaround-report.json", JSON.stringify(report, null, 1) + "\n");
   await browser.close();
   server.kill();
 }

@@ -1,10 +1,13 @@
 import Phaser from "phaser";
 import { bubbleTexture } from "../art/bubble";
 import { addTimeGlows, nightAmount, timeLight } from "../art/timeLight";
-import { addParticles, addSway, flicker } from "../art/sceneMotion";
+import { addAmbient, addParticles, addSway, flicker } from "../art/sceneMotion";
+import { buildLayers, type LayersFile, type StaticShape, type SwayLayer } from "../art/townLayers";
+import { addShade, buildLampPool, shadeAt, sunVector } from "../art/townShade";
+import { WalkMask, type FineGrid } from "../town/walkMask";
 import { music } from "../music";
 import {
-  CHAT, dueCount, EMOTES, findPath, PRESET_PHRASES, TOWN_GRID, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, isWalkable,
+  CHAT, dueCount, EMOTES, PRESET_PHRASES, TOWN_GRID, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, isWalkable,
   type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer,
 } from "@lingo/shared";
 import { buildObjectOcclusion, buildOcclusion, gridToBools, loadBackdrop, sceneEntry, type CellGrid } from "../art/backdrop";
@@ -37,20 +40,22 @@ type Facing = "down" | "up" | "side";
 
 /** Where you stood in town (and which way you faced), so coming back from a building / battle / menu puts you there. */
 const TOWN_POS_KEY = "wordmoor.townPos.v1";
-interface TownPos { x: number; y: number; facing: Facing; flip: boolean }
+interface TownPos { x: number; y: number; px?: number; py?: number; facing: Facing; flip: boolean }
 function loadTownPos(): TownPos | null {
   try { const v = JSON.parse(localStorage.getItem(TOWN_POS_KEY) ?? "null") as TownPos | null; return v && Number.isInteger(v.x) && Number.isInteger(v.y) ? v : null; } catch { return null; }
 }
 function saveTownPos(p: TownPos): void { try { localStorage.setItem(TOWN_POS_KEY, JSON.stringify(p)); } catch { /* private mode: plaza next time */ } }
-/** One step of a walk: from/to in world px, start time and length (ms), which foot leads, how it eases. */
-interface Step { fx: number; fy: number; tx: number; ty: number; t0: number; dur: number; foot: 0 | 1; ease: "in" | "linear" | "out"; turn: boolean }
-
 /**
- * Walking feel (小黑 2026-11-29 "走路動畫還是偏僵硬"): the walk frames follow the steps instead of a free-running timer
- * (two frames per step, so the feet never slide), a 1-art-pixel bob on the passing frame, the first step eases in and
- * the last eases out, a quick side glance when turning around, and the character keeps facing where it walked.
+ * Walking (小黑 2026-11-29 "走路動畫還是偏僵硬", 2026-11-30 "沒辦法很靠近物件邊緣"): smooth movement on the fine walk mask
+ * (town/walkMask.ts) at the old pace (one 28.7-px cell per 150 ms), easing in and out; the walk frames follow the
+ * distance walked (two frames per step, so the feet never slide), a 1-art-pixel bob on the passing frame, and the
+ * character keeps facing where it walked. Others glide to the feet position the server relays.
  */
-const STEP_MS = 150, START_MS = 200, STOP_MS = 190;
+const STEP_MS = 150;
+/** Accel / decel time constant (ms). */
+const EASE_MS = 70;
+/** How often the cell / feet are reported to the server (ms; the server takes one report per 90 ms). */
+const SEND_MS = 100;
 
 interface Avatar {
   p: TownPlayer;
@@ -58,9 +63,14 @@ interface Avatar {
   pos: { x: number; y: number };
   facing: Facing;
   flip: boolean;
-  step: Step | null;
-  foot: 0 | 1;
-  /** When the last step ended (for "starting from rest" and going idle). */
+  /** Current speed (px/s) and the direction of the last movement. */
+  speed: number;
+  dir: { x: number; y: number };
+  /** Distance walked (drives the walk frames). */
+  dist: number;
+  /** Where another player is gliding to (their relayed feet). */
+  target: { x: number; y: number } | null;
+  /** When it stopped (for going idle). */
   restSince: number;
   sprite: Phaser.GameObjects.Image;
   /** Style A character (animated); absent for the classic hero image. */
@@ -79,8 +89,18 @@ export class TownScene extends Phaser.Scene {
   private worldObjs: Phaser.GameObjects.GameObject[] = [];
   private uiObjs: Phaser.GameObjects.GameObject[] = [];
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
+  /** Waypoints (feet, world px) of a tapped walk. */
   private path: { x: number; y: number }[] = [];
-  private stepAt = 0;
+  private walk!: WalkMask;
+  private sways: SwayLayer[] = [];
+  private shadeImg: Phaser.GameObjects.Image | null = null;
+  private poolImg: Phaser.GameObjects.Image | null = null;
+  /** Sun shadow vector (per px of height) for character shadows. */
+  private sunV: [number, number] = [0.35, 0.22];
+  private shapes: StaticShape[] = [];
+  /** See-through copy of the player, shown while a big layer (a tree crown) covers them. */
+  private ghost: Phaser.GameObjects.Image | null = null;
+  private lastSent = { x: -1, y: -1, px: 0, py: 0, at: 0 };
   private panel: Phaser.GameObjects.Container | null = null;
   private toastText!: Phaser.GameObjects.Text;
   private friends: TownInitMsg["friends"] = [];
@@ -89,7 +109,6 @@ export class TownScene extends Phaser.Scene {
   private friendsBtn: Button | null = null;
   private chatInput: HTMLInputElement | null = null;
   private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
-  private diagonal = false;
   /** Cut-out objects (board, lamp, bench): faded while the player stands behind one, so you always see yourself. */
   private objectPieces: Phaser.GameObjects.Image[] = [];
   private objectFaded = new Set<number>();
@@ -97,7 +116,6 @@ export class TownScene extends Phaser.Scene {
   private spotSigns: Phaser.GameObjects.Container[] = [];
   private glowCam!: Phaser.Cameras.Scene2D.Camera;
   private light: ReturnType<typeof timeLight> | null = null;
-  private diagToggle = false;
   /** Camera target: the player's feet without the walking bob (so the view does not shake). */
   private follow: Phaser.GameObjects.Zone | null = null;
   /** The spot the player is standing at (prompt shown), and one they tapped from afar (opened on arrival). */
@@ -148,6 +166,29 @@ export class TownScene extends Phaser.Scene {
     // light by the real time of day: the world camera is graded (the UI has its own camera), lamps glow at night
     this.light = timeLight(this, "outdoor", this.cameras.main);
     const te = sceneEntry(this, "town");
+    // light and shadow over the painting (cast shadows along the sun of the hour, contact shadows, lamp pool),
+    // rebuilt every few minutes as the sun moves
+    const lf = te ? (this.cache.json.get(`scene_${te.name}_layers`) as LayersFile | undefined) : undefined;
+    if (te && lf && this.textures.exists(`scene_${te.name}_atlas`)) {
+      const light = this.light;
+      const shade = () => {
+        const img = addShade(this, te.name, lf, `scene_${te.name}_atlas`, te.width, te.height, light.weights(), `shade_${te.name}_${Date.now()}`);
+        this.world(img);
+        this.shadeImg?.destroy();
+        this.shadeImg = img;
+        this.sunV = sunVector(light.weights());
+        // lamp pools: on the ground under the characters (additive, strong enough to show through the night grade)
+        this.poolImg?.destroy(); this.poolImg = null;
+        const pool = buildLampPool(te.name, te.width, te.height, light.weights());
+        if (pool) {
+          const k = `pool_${te.name}_${Date.now()}`;
+          this.textures.addCanvas(k, pool);
+          this.poolImg = this.world(this.add.image(0, 0, k).setOrigin(0).setDepth(-0.3).setBlendMode(Phaser.BlendModes.ADD));
+        }
+      };
+      shade();
+      this.time.addEvent({ delay: 5 * 60_000, loop: true, callback: shade });
+    }
     if (te) {
       const glows = addTimeGlows(this, te.name, this.light.weights(), (x, y, r) => ({ x, y, r }), 5500);
       for (const g of glows) this.glow(g);
@@ -157,6 +198,11 @@ export class TownScene extends Phaser.Scene {
       const pts = addParticles(this, te.name, nightAmount(this.light.weights()));
       for (const e of pts.leaves) this.world(e);
       for (const e of pts.fireflies) this.glow(e);
+      // chimney smoke, pond ripples, butterflies (小黑 2026-12-01)
+      const onAmbient = (o: Phaser.GameObjects.GameObject) => { this.uiCam.ignore(o); this.glowCam.ignore(o); };
+      this.events.on("ambient-added", onAmbient);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off("ambient-added", onAmbient));
+      for (const o of addAmbient(this, te.name, nightAmount(this.light.weights()))) this.world(o);
     }
     this.toastText = this.ui(text(this, W / 2, 64, "", 16, { origin: 0.5, color: UI.accentText, wrap: W - 40, align: "center" })).setDepth(60);
     this.drawHud();
@@ -173,7 +219,7 @@ export class TownScene extends Phaser.Scene {
     this.input.on("pointerup", (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length || this.panel || !this.me) return;
       const wp = this.cameras.main.getWorldPoint(p.x, p.y);
-      this.path = findPath(this.me.p, { x: Math.floor(wp.x / CELL), y: Math.floor(wp.y / CELL) });
+      this.path = this.walk.path(this.me.pos, wp);
     });
     void this.connect();
   }
@@ -208,7 +254,7 @@ export class TownScene extends Phaser.Scene {
     if (!this.me || this.panel) return;
     if (spotNear(this.me.p)?.id === sp.id) { this.openSpot(sp); return; }
     this.pendingSpot = sp;
-    this.path = findPath(this.me.p, sp.stand);
+    this.path = this.walk.path(this.me.pos, this.cellPos(sp.stand.x, sp.stand.y));
   }
 
   /** What each place does (TOWN_SPOTS action). */
@@ -245,7 +291,7 @@ export class TownScene extends Phaser.Scene {
     this.prompt = null;
     if (!sp) return;
     const W = this.scale.width, H = this.scale.height;
-    const b = button(this, W / 2, H - 84, Math.min(320, W - 40), 40, t("spot.prompt", { place: `${sp.icon} ${t(sp.labelKey)}` }), () => this.openSpot(sp), 16);
+    const b = button(this, W / 2, (this.dockTop || H - 64) - 30, Math.min(320, W - 40), 36, t("spot.prompt", { place: `${sp.icon} ${t(sp.labelKey)}` }), () => this.openSpot(sp), 16);
     this.ui(b.container);
     b.container.setDepth(60);
     this.prompt = { box: b.container, label: b.label };
@@ -254,6 +300,22 @@ export class TownScene extends Phaser.Scene {
   private drawMap(): void {
     this.drawSpots();
     const e = sceneEntry(this, "town"), key = e ? `scene_${e.name}` : "scene_town";
+    const fine = this.cache.json.get(`${key}_walkfine`) as FineGrid | undefined;
+    this.walk = fine ? WalkMask.fromFine(fine) : WalkMask.fromCoarse(TOWN_GRID, CELL);
+    const layers = this.cache.json.get(`${key}_layers`) as LayersFile | undefined;
+    if (this.textures.exists(key) && layers && this.textures.exists(`${key}_atlas`)) {
+      // every object on its own layer (tools/townLayers.ts): the picture without the moving things, still objects in
+      // 2-px columns (depth = their lowest pixel), moving ones (crowns, reeds, bush) swaying by themselves
+      this.world(this.add.image(0, 0, key).setOrigin(0).setDepth(-1));
+      const L = buildLayers(this, layers, `${key}_atlas`);
+      this.objectPieces = L.pieces;
+      for (const img of L.pieces) this.world(img);
+      this.sways = L.sways;
+      this.shapes = L.shapes;
+      for (const sl of L.sways) this.world(sl.image);
+      if (new URLSearchParams(location.search).get("debug") === "depth") this.drawDepthDebug(layers.layers.map((l) => ({ name: l.name, poly: [[l.x, l.y], [l.x + l.w, l.y], [l.x + l.w, l.y + l.h], [l.x, l.y + l.h]] as [number, number][], base: l.base })));
+      return;
+    }
     if (this.textures.exists(key)) {
       this.world(this.add.image(0, 0, key).setOrigin(0).setDepth(-1));
       // roofs, tree crowns and cliff tops cover a character standing behind them
@@ -275,72 +337,102 @@ export class TownScene extends Phaser.Scene {
   }
 
   /**
-   * Lobby HUD (小黑 2026-11-30, like a mobile game lobby): the town itself is the menu.
-   * Top left: the player card (head, name, level, rating, coins; tap = your look). Top right: settings, full menu.
-   * Left column: my house, friends. Right: today's goals card. Bottom bar: adventure, duel, words (review),
-   * leaderboard, shop, look, chat. Every panel it opens has a back button (and a tap outside closes it).
+   * Lobby HUD (小黑 2026-11-30 like a mobile game lobby; re-laid out 2026-12-02 after 小黑's reference "像這樣"):
+   * small dark see-through pills at the edges, the town in the middle stays clear.
+   * Top left: player pill (head, name, level, rating), under it the place and coins. Top right: a toolbar of icons
+   * (leaderboard, shop, look, friends, menu, settings), today's goals under it. Bottom left: the clock (the town's light
+   * follows real time). Bottom middle: the main actions (adventure, duel, words, my house). Bottom right: chat.
+   * Every panel it opens has a back button (and a tap outside closes it).
    */
   private drawHud(): void {
     const W = this.scale.width, H = this.scale.height, portrait = isPortrait(this);
-    // player card
-    const cw = portrait ? 250 : 270, ch = 66;
-    const card = this.add.graphics();
-    drawFrame(card, 8, 8, cw, ch, UI.panel, UI.border);
-    this.ui(card);
+    // our own wooden pixel frames (the reference was for where things go)
+    const glass = (x: number, y: number, w: number, h: number, fill = UI.panel) => { const g = this.add.graphics(); drawFrame(g, x, y, w, h, fill); return this.ui(g); };
+    // player pill
+    const cw = portrait ? 184 : 214, ch = 50;
+    glass(12, 12, cw, ch);
+    const ring = this.ui(this.add.graphics());
+    ring.fillStyle(0xc89a5a, 1).fillRect(18, 18, 38, 38).fillStyle(0x2a1b12, 1).fillRect(20, 20, 34, 34);
     if (AvatarRenderer.useA(this)) {
-      // the head of the style-A sheet (crop of the 44-px frame), placed so the crop sits inside the card
-      const hs = 2.2, cx0 = 7, cy0 = 11;
-      const head = this.add.image(14 - cx0 * hs, 14 - cy0 * hs, new AvatarRenderer(this, "a").poseA("frontStand", "soft")).setOrigin(0).setScale(hs).setCrop(cx0, cy0, 32, 24);
-      this.ui(head);
+      const hs = 1.45, cx0 = 8, cy0 = 9;
+      const head = this.add.image(37 - 11 * hs, 37 - 12 * hs, new AvatarRenderer(this, "a").poseA("frontStand", "soft")).setOrigin(0).setScale(hs).setCrop(cx0, cy0, 22, 24);
+      const m = this.add.graphics().fillRect(20, 20, 34, 34).setVisible(false);
+      head.setMask(m.createGeometryMask());
+      this.ui(m); this.ui(head);
+      head.setPosition(37 - (cx0 + 11) * hs, 37 - (cy0 + 12) * hs);
     }
-    const name = this.ui(text(this, 98, 22, state.account?.name ?? "", 16, { origin: [0, 0.5], bold: true, color: UI.accentText }));
-    const line2 = this.ui(text(this, 98, 42, "", 12, { origin: [0, 0.5], color: UI.text }));
-    const line3 = this.ui(text(this, 98, 60, "", 12, { origin: [0, 0.5], color: "#f5d36a" }));
-    this.hudCard = { name, line2, line3 };
-    const cardZone = this.ui(this.add.zone(8, 8, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true }));
+    const name = this.ui(text(this, 64, 27, state.account?.name ?? "", 14, { origin: [0, 0.5], bold: true }));
+    const level = this.ui(text(this, 64, 46, "Lv –", 11, { origin: [0, 0.5], color: UI.textDim }));
+    const cardZone = this.ui(this.add.zone(12, 12, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true }));
     cardZone.on("pointerup", () => { sound.play("click"); this.scene.start("Avatar", { fromMenu: true }); });
-    // top right: settings + the full menu (everything is also on the HUD; the menu page has a back button)
-    this.ui(button(this, W - 30, 28, 44, 40, "⚙", () => this.scene.start("Settings"), 20).container);
-    this.ui(button(this, W - 82, 28, 44, 40, "☰", () => this.scene.start("Menu"), 20).container);
-    // left column
-    const lx = 46, ly = ch + 52;
-    this.iconButton(lx, ly, 72, 60, "🏠", t("menu.room"), () => this.scene.start("House"), 11);
-    const fb = this.iconButton(lx, ly + 68, 72, 60, "👥", t("town.friends", { n: 0 }), () => this.openFriends(), 11);
-    this.friendsBtn = fb;
-    // right: today's goals card
-    const gw = portrait ? 170 : 200, gx = W - gw - 8, gy = 58;
-    const gcard = this.add.graphics();
-    drawFrame(gcard, gx, gy, gw, 52, UI.panel, UI.border);
-    this.ui(gcard);
-    this.goalsText = this.ui(text(this, gx + 10, gy + 16, t("goals.button", { done: "–", total: 3 }), 13, { origin: [0, 0.5], bold: true }));
-    this.goalsBar = this.ui(this.add.graphics());
-    const gz = this.ui(this.add.zone(gx, gy, gw, 52).setOrigin(0).setInteractive({ useHandCursor: true }));
-    gz.on("pointerup", () => { sound.play("click"); this.openGoalsPanel(); });
-    this.goalsBox = { x: gx + 10, y: gy + 34, w: gw - 20 };
-    // bottom bar
-    const items: [string, string, () => void][] = [
-      ["🗺", t("menu.adventure"), () => this.scene.start("Adventure")],
-      ["⚔", t("hud.duel"), () => this.scene.start("Battle", { mode: "online" })],
-      ["📖", t("hud.review"), () => this.openSpot(TOWN_SPOTS.find((s) => s.action === "review")!)],
+    // place + coins pills
+    const small = (x: number, y: number, w: number) => glass(x, y, w, 24, 0x2e1f16);
+    small(12, 70, portrait ? 84 : 96);
+    this.ui(text(this, 22, 82, `📍 ${t("app.title")}`, 12, { origin: [0, 0.5] }));
+    const cx = 12 + (portrait ? 84 : 96) + 8;
+    small(cx, 70, 82);
+    const coinG = this.ui(this.add.graphics());
+    coinG.fillStyle(0x8a5a14, 1).fillCircle(cx + 14, 82, 7).fillStyle(0xf5c84a, 1).fillCircle(cx + 14, 82, 6).fillStyle(0xfff0a0, 1).fillRect(cx + 11, 78, 2, 4);
+    const coins = this.ui(text(this, cx + 74, 82, "–", 12, { origin: [1, 0.5], bold: true, color: "#f5d36a" }));
+    this.hudCard = { name, level, coins, rating: level };
+    // top right toolbar
+    const tools: [string, string, () => void][] = [
       ["🏆", t("menu.leaderboard"), () => this.scene.start("Leaderboard")],
       ["🛒", t("menu.shop"), () => this.scene.start("Shop")],
       ["👕", t("menu.avatar"), () => this.scene.start("Avatar", { fromMenu: true })],
-      ["💬", t("hud.chat"), () => this.openList(t("hud.chat"), [
-        [t("town.say"), () => this.openChatInput()],
-        [t("town.emotes"), () => this.openEmotes()],
-        [t("town.phrases"), () => this.openPhrases()],
-      ], 1)],
+      ["👥", t("town.friends", { n: 0 }), () => this.openFriends()],
+      ["☰", t("town.menu"), () => this.scene.start("Menu")],
+      ["⚙", t("menu.settings"), () => this.scene.start("Settings")],
     ];
-    const barH = portrait ? 70 : 62, n = items.length, gap = 6;
-    const bw = Math.min(110, (W - 16 - gap * (n - 1)) / n);
-    const bar = this.add.graphics();
-    bar.fillStyle(UI.bg, 0.8).fillRect(0, H - barH - 8, W, barH + 8);
-    this.ui(bar);
-    const x0 = (W - (n * bw + (n - 1) * gap)) / 2 + bw / 2;
-    items.forEach(([icon, label, fn], i) => {
-      this.iconButton(x0 + i * (bw + gap), H - barH / 2 - 4, bw, barH - 6, icon, label, fn, portrait ? 11 : 13);
+    const tb = portrait ? 34 : 38, tg = portrait ? 8 : 10, tw = tools.length * tb + (tools.length - 1) * tg, tx = W - tw - 14;
+    tools.forEach(([icon, , fn], i) => {
+      const x = tx + i * (tb + tg) + tb / 2, y = 16 + tb / 2;
+      const bt = button(this, x, y, tb, tb, icon, fn, portrait ? 15 : 17);
+      this.ui(bt.container);
+      if (icon === "👥") this.friendsBadge = this.ui(text(this, x + tb / 2 - 2, y - tb / 2 + 2, "", 14, { origin: 0.5, bold: true, color: "#ff7a5c" }));
     });
+    // today's goals card
+    const gw = portrait ? 172 : 214, gx = W - gw - 14, gy = 16 + tb + 18;
+    const gh = portrait ? 44 : 100;
+    glass(gx, gy, gw, gh);
+    this.goalsText = this.ui(text(this, gx + 12, gy + 14, t("goals.button", { done: "–", total: 3 }), 13, { origin: [0, 0.5], bold: true, color: UI.accentText }));
+    this.ui(text(this, gx + gw - 12, gy + 14, "›", 16, { origin: [1, 0.5], color: UI.textDim }));
+    this.goalsBar = this.ui(this.add.graphics());
+    this.goalsRows = [];
+    const gz = this.ui(this.add.zone(gx, gy, gw, gh).setOrigin(0).setInteractive({ useHandCursor: true }));
+    gz.on("pointerup", () => { sound.play("click"); this.openGoalsPanel(); });
+    this.goalsBox = { x: gx + 12, y: gy + 28, w: gw - 24, rows: portrait ? 0 : 3 };
+    // bottom: clock (left), main actions (middle), chat (right)
+    const bh = portrait ? 50 : 54, by = H - bh - 14;
+    const clock = this.ui(text(this, 16, portrait ? by - 18 : H - 12, "", portrait ? 26 : 40, { origin: [0, 1], bold: true, color: "#ffffff" }).setStroke("#141a17", 5).setShadow(0, 2, "#000000", 6, true, true));
+    const tick = () => { const d = new Date(); clock.setText(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`); };
+    tick();
+    this.time.addEvent({ delay: 10_000, loop: true, callback: tick });
+    const actions: [string, string, () => void][] = [
+      ["🗺", t("menu.adventure"), () => this.scene.start("Adventure")],
+      ["⚔", t("hud.duel"), () => this.scene.start("Battle", { mode: "online" })],
+      ["📖", t("hud.review"), () => this.openSpot(TOWN_SPOTS.find((s) => s.action === "review")!)],
+      ["🏠", t("menu.room"), () => this.scene.start("House")],
+    ];
+    const aw = portrait ? 66 : 84, gap = portrait ? 6 : 8, barW = actions.length * aw + (actions.length - 1) * gap + 16;
+    const barX = (W - barW) / 2;
+    glass(barX, by - 6, barW, bh + 12, 0x2e1f16);
+    actions.forEach(([icon, label, fn], i) => {
+      this.iconButton(barX + 8 + i * (aw + gap) + aw / 2, by + bh / 2, aw, bh, icon, label, fn, portrait ? 10 : 11);
+    });
+    // chat (bottom right; above the action bar on phones)
+    const chw = portrait ? 78 : 96, chy = portrait ? by - 52 : by + (bh - 36) / 2;
+    this.ui(button(this, W - chw / 2 - 14, chy + 18, chw, 36, `💬 ${t("hud.chat")}`, () => this.openList(t("hud.chat"), [
+      [t("town.say"), () => this.openChatInput()],
+      [t("town.emotes"), () => this.openEmotes()],
+      [t("town.phrases"), () => this.openPhrases()],
+    ], 1), 13).container);
+    this.dockTop = portrait ? chy : by;
   }
+
+  private friendsBadge: Phaser.GameObjects.Text | null = null;
+  private dockTop = 0;
+  private goalsRows: Phaser.GameObjects.Text[] = [];
 
   /**
    * The player behind a cut-out object (the object is drawn in front and overlaps the character): that whole object
@@ -352,7 +444,9 @@ export class TownScene extends Phaser.Scene {
       const w = c.width / 2, h = c.height / 2, over = !(c.x + w < hb0.x || c.x - w > hb0.right || c.y + h < hb0.y || c.y - h > hb0.bottom);
       c.setAlpha(over ? 0.35 : 1);
     }
-    if (!this.objectPieces.length) return;
+    // object layers: the object stays solid and a see-through copy of the hero shows instead (updateGhost); fading
+    // showed the same object in the picture below, so it looked like standing on top of the stall (小黑 2026-12-01)
+    if (!this.objectPieces.length || this.shapes.length) return;
     const hb = hb0, feet = a.pos.y, front = new Set<number>();
     for (const p of this.objectPieces) {
       if (p.depth <= feet) continue;
@@ -368,12 +462,13 @@ export class TownScene extends Phaser.Scene {
   }
 
   /** ?debug=depth: each cut-out object's outline and the feet line that decides in front / behind; blocked cells. */
-  private drawDepthDebug(objects: { name: string; poly: [number, number][] }[]): void {
+  private drawDepthDebug(objects: { name: string; poly: [number, number][]; base?: number }[]): void {
     const g = this.world(this.add.graphics().setDepth(9000));
-    for (let y = 0; y < TOWN_H; y++) for (let x = 0; x < TOWN_W; x++) if (!isWalkable(x, y)) g.fillStyle(0xff0000, 0.12).fillRect(x * CELL, y * CELL, CELL, CELL);
+    // fine walk mask: where feet cannot go
+    for (let y = 0; y < this.walk.rows; y++) for (let x = 0; x < this.walk.cols; x++) if (!this.walk.cellOk(x, y)) g.fillStyle(0xff0000, 0.16).fillRect(x * this.walk.cell, y * this.walk.cell, this.walk.cell, this.walk.cell);
     for (const ob of objects) {
       g.lineStyle(1, 0x00ffff, 1).strokePoints(ob.poly.map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
-      const xs = ob.poly.map((p) => p[0]), base = Math.max(...ob.poly.map((p) => p[1]));
+      const xs = ob.poly.map((p) => p[0]), base = ob.base ?? Math.max(...ob.poly.map((p) => p[1]));
       g.lineStyle(1, 0xffff00, 1).lineBetween(Math.min(...xs), base, Math.max(...xs), base);
       this.world(text(this, Math.min(...xs), base + 2, `${ob.name} baseY ${base}`, 9, { color: "#ffff66" }).setDepth(9001).setResolution(3));
     }
@@ -381,6 +476,19 @@ export class TownScene extends Phaser.Scene {
 
   /** Walkable town cell (tests and tools). */
   isWalkableCell(x: number, y: number): boolean { return isWalkable(x, y); }
+  /** Stand me at these feet (tests: the walk-around check). */
+  placeFeet(x: number, y: number): void {
+    if (!this.me) return;
+    this.path = []; this.me.pos = { x, y }; this.me.speed = 0; this.me.target = null; this.me.restSince = this.time.now;
+    this.placeAvatar(this.me, this.time.now, 0);
+  }
+  /** Layer boxes (tests): name, kind, box, depth line. */
+  layerBoxes(): { name: string; kind: string; x: number; y: number; w: number; h: number; base: number }[] {
+    const e = sceneEntry(this, "town"), L = e ? (this.cache.json.get(`scene_${e.name}_layers`) as LayersFile | undefined) : undefined;
+    return (L?.layers ?? []).map((l) => ({ name: l.name, kind: l.kind, x: l.x, y: l.y, w: l.w, h: l.h, base: l.base ?? l.y + l.h }));
+  }
+  /** Feet fit at this world point (fine walk mask; tests and tools). */
+  feetOk(x: number, y: number): boolean { return this.walk.feetOk(x, y); }
 
   /** HUD button: a big icon above a small label (pixel-frame button). */
   private iconButton(x: number, y: number, w: number, h: number, icon: string, label: string, fn: () => void, size: number): Button {
@@ -392,10 +500,10 @@ export class TownScene extends Phaser.Scene {
     return b;
   }
 
-  private hudCard: { name: Phaser.GameObjects.Text; line2: Phaser.GameObjects.Text; line3: Phaser.GameObjects.Text } | null = null;
+  private hudCard: { name: Phaser.GameObjects.Text; level: Phaser.GameObjects.Text; coins: Phaser.GameObjects.Text; rating: Phaser.GameObjects.Text } | null = null;
   private goalsText: Phaser.GameObjects.Text | null = null;
   private goalsBar: Phaser.GameObjects.Graphics | null = null;
-  private goalsBox = { x: 0, y: 0, w: 0 };
+  private goalsBox = { x: 0, y: 0, w: 0, rows: 0 };
   private goals: Goals | null = null;
   private goalsOverlay: Phaser.GameObjects.Container | null = null;
 
@@ -405,8 +513,8 @@ export class TownScene extends Phaser.Scene {
     if (!p || !this.scene.isActive() || !this.hudCard) return;
     const lang = state.learning!;
     this.hudCard.name.setText(p.name);
-    this.hudCard.line2.setText(`${t("menu.level", { level: p.level })} · ${t("menu.rating", { rating: p.ratings[lang] ?? 1000 })}`);
-    this.hudCard.line3.setText(`🪙 ${t("menu.coins", { coins: p.coins })}`);
+    this.hudCard.level.setText(`${t("menu.level", { level: p.level })} · 🏅 ${p.ratings[lang] ?? 1000}`);
+    this.hudCard.coins.setText(String(p.coins));
     if (p.goals) this.setGoals(p.goals);
   }
 
@@ -414,8 +522,23 @@ export class TownScene extends Phaser.Scene {
     this.goals = g;
     const done = g.goals.filter((x) => x.progress >= x.target).length, ready = g.goals.some((x) => x.progress >= x.target && !x.claimed);
     this.goalsText?.setText(`${ready ? "★ " : ""}${t("goals.button", { done, total: g.goals.length })}`);
-    const b = this.goalsBox;
-    this.goalsBar?.clear().fillStyle(0x2a2233, 1).fillRect(b.x, b.y, b.w, 6).fillStyle(done === g.goals.length ? 0x8cb33f : 0xf5b453, 1).fillRect(b.x, b.y, b.w * (done / Math.max(1, g.goals.length)), 6);
+    const b = this.goalsBox, bar = this.goalsBar;
+    if (!bar) return;
+    bar.clear();
+    for (const r of this.goalsRows) r.destroy();
+    this.goalsRows = [];
+    if (!b.rows) {
+      // phone: one bar for all of today's goals
+      bar.fillStyle(0x24170f, 1).fillRect(b.x, b.y - 4, b.w, 6).fillStyle(done === g.goals.length ? 0x8cb33f : 0xf5b453, 1).fillRect(b.x, b.y - 4, b.w * (done / Math.max(1, g.goals.length)), 6);
+      return;
+    }
+    g.goals.slice(0, b.rows).forEach((goal, i) => {
+      const y = b.y + i * 24, ok = goal.progress >= goal.target;
+      const label = this.ui(text(this, b.x, y, `${ok ? "✓ " : ""}${t(`goals.kind.${goal.kind}` as never, { n: goal.target })}`, 11, { origin: [0, 0], color: ok ? UI.goodText : UI.text }));
+      while (label.width > b.w && label.text.length > 4) label.setText(`${label.text.slice(0, -2)}…`);
+      this.goalsRows.push(label);
+      bar.fillStyle(0x24170f, 1).fillRect(b.x, y + 15, b.w, 4).fillStyle(ok ? 0x8cb33f : 0xf5b453, 1).fillRect(b.x, y + 15, b.w * Math.min(1, goal.progress / Math.max(1, goal.target)), 4);
+    });
   }
 
   private openGoalsPanel(): void {
@@ -437,8 +560,13 @@ export class TownScene extends Phaser.Scene {
       room.onMessage(TOWN_MSG.init, (m: TownInitMsg) => this.onInit(m));
       room.onMessage(TOWN_MSG.joined, (p: TownPlayer) => this.addAvatar(p));
       room.onMessage(TOWN_MSG.left, (m: { id: string }) => this.removeAvatar(m.id));
-      room.onMessage(TOWN_MSG.moved, (m: { id: string; x: number; y: number }) => this.moveAvatar(this.others.get(m.id), m.x, m.y, false, true));
-      room.onMessage(TOWN_MSG.moveRejected, (m: { x: number; y: number }) => { this.path = []; if (this.me) this.moveAvatar(this.me, m.x, m.y, true); });
+      room.onMessage(TOWN_MSG.moved, (m: { id: string; x: number; y: number; px?: number; py?: number }) => this.moveAvatar(this.others.get(m.id), m.x, m.y, false, m.px, m.py));
+      room.onMessage(TOWN_MSG.moveRejected, (m: { x: number; y: number; px?: number; py?: number }) => {
+        this.path = [];
+        if (!this.me) return;
+        this.moveAvatar(this.me, m.x, m.y, true, m.px, m.py);
+        this.lastSent = { x: m.x, y: m.y, px: this.me.pos.x, py: this.me.pos.y, at: this.time.now };
+      });
       room.onMessage(TOWN_MSG.bubble, (b: ChatBubble) => this.onBubble(b));
       room.onMessage(TOWN_MSG.chatRejected, (m: { reason: string }) => this.onChatRejected(m.reason));
       room.onMessage(TOWN_MSG.friendUpdate, (m: { id: string; name: string; online?: boolean; friend?: boolean; request?: boolean }) => this.onFriendUpdate(m));
@@ -467,6 +595,7 @@ export class TownScene extends Phaser.Scene {
     // back where you left: also face the way you were facing (walking out of a door: facing down, toward the street)
     const saved = loadTownPos();
     if (saved && !this.enterAt && saved.x === m.you.x && saved.y === m.you.y) { this.me.facing = saved.facing; this.me.flip = saved.flip; }
+    this.lastSent = { x: this.me.p.x, y: this.me.p.y, px: this.me.pos.x, py: this.me.pos.y, at: 0 };
     for (const p of m.players) this.addAvatar(p);
     this.follow = this.world(this.add.zone(this.me.pos.x, this.me.pos.y, 1, 1));
     this.cameras.main.startFollow(this.follow, true, 0.2, 0.2);
@@ -498,8 +627,8 @@ export class TownScene extends Phaser.Scene {
     this.light?.add(sprite, true); // soft rim light at night
     const label = this.world(text(this, 0, 0, p.name, 9, { origin: [0.5, 0], color: isMe ? UI.accentText : "#ffffff", bold: true }).setResolution(4).setStroke("#1a1423", 3));
     const shadow = this.world(addShadow(this, 0, 0, 16, 1.6));
-    const a: Avatar = { p: { ...p }, pos: { x: 0, y: 0 }, facing: "down", flip: false, step: null, foot: 0, restSince: 0, sprite, av, shadow, label, bubble: null, lastBubbleId: null, lastText: null };
-    this.moveAvatar(a, p.x, p.y, true);
+    const a: Avatar = { p: { ...p }, pos: { x: 0, y: 0 }, facing: "down", flip: false, speed: 0, dir: { x: 0, y: 1 }, dist: 0, target: null, restSince: 0, sprite, av, shadow, label, bubble: null, lastBubbleId: null, lastText: null };
+    this.moveAvatar(a, p.x, p.y, true, p.px, p.py);
     if (!isMe) this.others.set(p.id, a);
     return a;
   }
@@ -516,53 +645,71 @@ export class TownScene extends Phaser.Scene {
   private cellPos(x: number, y: number): { x: number; y: number } { return { x: (x + 0.5) * CELL, y: (y + 0.85) * CELL }; }
 
   /**
-   * Start a step to cell (x, y) (or jump there when `instant`). `more`: another step follows right away (held key /
-   * path), so this one does not ease out.
+   * Put a character in cell (x, y) - at feet (px, py) when given and they fit, else the nearest spot that fits near
+   * the cell - jumping there when `instant` (joining, tests), else gliding there (other players).
    */
-  private moveAvatar(a: Avatar | undefined | null, x: number, y: number, instant = false, more = false): void {
+  private moveAvatar(a: Avatar | undefined | null, x: number, y: number, instant = false, px?: number, py?: number): void {
     if (!a) return;
-    const dx = x - a.p.x, dy = y - a.p.y;
     a.p.x = x; a.p.y = y;
-    const to = this.cellPos(x, y), now = this.time.now;
-    if (instant || Math.abs(dx) + Math.abs(dy) > 1) {
-      a.step = null; a.pos = to; a.restSince = now;
-      this.placeAvatar(a, now);
+    const want = px !== undefined && py !== undefined ? { x: px, y: py } : this.cellPos(x, y);
+    const to = this.walk?.nearest(want.x, want.y, 10) ?? want;
+    if (instant || !a.target && Math.hypot(to.x - a.pos.x, to.y - a.pos.y) > CELL * 4) {
+      a.pos = { ...to }; a.target = null; a.speed = 0; a.restSince = this.time.now;
+      this.placeAvatar(a, this.time.now, 0);
       return;
     }
-    if (!dx && !dy) return;
-    const facing: Facing = dy < 0 ? "up" : dy > 0 ? "down" : "side";
-    const turn = (a.facing === "up" && facing === "down") || (a.facing === "down" && facing === "up") || (facing === "side" && a.facing === "side" && a.flip !== dx < 0);
-    // keep facing sideways while zig-zagging diagonally (the horizontal part sets it)
-    if (!(this.diagonal && a === this.me && facing !== "side")) { a.facing = facing; if (dx) a.flip = dx < 0; }
-    const fromRest = !a.step && now - a.restSince > 60;
-    const ease: Step["ease"] = fromRest ? "in" : more ? "linear" : "out";
-    const dur = fromRest ? START_MS : more ? STEP_MS : STOP_MS;
-    const from = a.step ? { x: a.pos.x, y: a.pos.y } : a.pos;
-    a.foot = a.foot ? 0 : 1;
-    a.step = { fx: from.x, fy: from.y, tx: to.x, ty: to.y, t0: now, dur, foot: a.foot, ease, turn };
+    a.target = { ...to };
   }
 
-  /** Position, frame and bob of a character for this moment. */
-  private placeAvatar(a: Avatar, now: number): void {
-    const s = a.step;
+  /** Walking speed (px/s): the old pace of one cell per step. */
+  private get speedPx(): number { return (CELL * 1000) / STEP_MS; }
+
+  /**
+   * Move a character by (vx, vy) * speed * dt, sliding along edges (if the straight way is blocked: the free axis, or
+   * a small sidestep around a corner). Returns how far it actually went.
+   */
+  private stepFeet(a: Avatar, vx: number, vy: number, dist: number): number {
+    const w = this.walk, p = a.pos;
+    const tryAt = (x: number, y: number) => (w.feetOk(x, y) ? { x, y } : null);
+    let to = tryAt(p.x + vx * dist, p.y + vy * dist);
+    if (!to && vx && vy) to = tryAt(p.x + Math.sign(vx) * dist, p.y) ?? tryAt(p.x, p.y + Math.sign(vy) * dist);
+    if (!to) {
+      // round a corner: try going forward with a sidestep of up to 4 px either way
+      for (let k = 1; k <= 4 && !to; k++) {
+        for (const sgn of [1, -1]) {
+          const sx = -vy * k * sgn, sy = vx * k * sgn;
+          if (tryAt(p.x + sx, p.y + sy) && (to = tryAt(p.x + sx + vx * dist * 0.5, p.y + sy + vy * dist * 0.5))) break;
+        }
+      }
+    }
+    if (!to) return 0;
+    const d = Math.hypot(to.x - p.x, to.y - p.y);
+    a.pos = to;
+    return d;
+  }
+
+  /** Facing from a movement direction (mostly sideways when walking diagonally, like before). */
+  private faceToward(a: Avatar, vx: number, vy: number): void {
+    if (!vx && !vy) return;
+    if (Math.abs(vx) >= Math.abs(vy) * 0.7) { a.facing = "side"; a.flip = vx < 0; } else a.facing = vy < 0 ? "up" : "down";
+  }
+
+  /** Frame and bob for this moment (walk frames by distance walked), sprite at the feet. */
+  private placeAvatar(a: Avatar, now: number, moved: number): void {
     let bob = 0;
     const artPx = a.av ? a.av.image.scaleY : 1;
-    if (s) {
-      const f = Math.min(1, (now - s.t0) / s.dur);
-      // ease in / out with end speeds close to the steady walking speed (no jerk between steps)
-      const e = s.ease === "in" ? 0.5 * f + 0.5 * f * f : s.ease === "out" ? 1.5 * f - 0.5 * f * f : f;
-      a.pos = { x: s.fx + (s.tx - s.fx) * e, y: s.fy + (s.ty - s.fy) * e };
+    if (moved > 0) {
+      a.dist += moved;
+      a.restSince = now;
       if (a.av) {
         const walk = a.facing === "up" ? "walkUp" : a.facing === "down" ? "walkDown" : "walkSide";
-        // frames: [stepA, pass, stepB, pass] - contact frame in the first half of a step, passing frame (up 1 px) after
-        const idx = s.foot * 2 + (f < 0.5 ? 0 : 1);
-        if (s.turn && f < 0.3) a.av.showFrame("idleSide", 0);
-        else a.av.showFrame(walk, idx);
-        if (f >= 0.5) bob = -artPx;
+        // a step = one cell of distance; frames: [stepA, pass, stepB, pass] - contact frame in the first half of a
+        // step, passing frame (up 1 px) after
+        const stride = CELL, k = a.dist / stride, foot = Math.floor(k) % 2, half = k % 1 < 0.5 ? 0 : 1;
+        a.av.showFrame(walk, foot * 2 + half);
+        if (half) bob = -artPx;
       }
-      if (f >= 1) { a.step = null; a.pos = { x: s.tx, y: s.ty }; a.restSince = now; }
     } else if (a.av && now - a.restSince > 90) {
-      // at rest: face the way you walked
       const idle = a.facing === "up" ? "idleUp" : a.facing === "down" ? "idleDown" : "idleSide";
       a.av.showFrame(idle, 0);
     }
@@ -571,56 +718,114 @@ export class TownScene extends Phaser.Scene {
     if (a === this.me) this.follow?.setPosition(a.pos.x, a.pos.y);
   }
 
-  update(time: number): void {
-    const mc = this.cameras.main;
+  /** My walking for this frame: keys (8 directions) or the tapped path. Returns the distance moved. */
+  private walkMe(a: Avatar, dt: number): number {
+    const k = this.keys, blocked = !!(this.panel || this.chatInput);
+    const hx = blocked ? 0 : k.LEFT?.isDown || k.A?.isDown ? -1 : k.RIGHT?.isDown || k.D?.isDown ? 1 : 0;
+    const hy = blocked ? 0 : k.UP?.isDown || k.W?.isDown ? -1 : k.DOWN?.isDown || k.S?.isDown ? 1 : 0;
+    let vx = 0, vy = 0;
+    if (hx || hy) {
+      this.path = [];
+      const n = Math.hypot(hx, hy); vx = hx / n; vy = hy / n;
+    } else if (this.path.length && !blocked) {
+      const wp = this.path[0], dx = wp.x - a.pos.x, dy = wp.y - a.pos.y, d = Math.hypot(dx, dy);
+      if (d < 1.5) { this.path.shift(); if (!this.path.length) { a.speed = 0; return 0; } return this.walkMe(a, dt); }
+      vx = dx / d; vy = dy / d;
+      // slow down into the last waypoint
+      if (this.path.length === 1 && d < this.speedPx * 0.08) { const dd = Math.min(d, this.speedPx * dt); return this.stepFeet(a, vx, vy, dd); }
+    }
+    const want = vx || vy ? this.speedPx : 0;
+    a.speed += (want - a.speed) * Math.min(1, (dt * 1000) / EASE_MS);
+    if (vx || vy) { a.dir = { x: vx, y: vy }; this.faceToward(a, vx, vy); }
+    if (a.speed < 4) { a.speed = want ? a.speed : 0; if (!want) return 0; }
+    const moved = this.stepFeet(a, a.dir.x, a.dir.y, a.speed * dt);
+    if (!moved && (vx || vy)) a.speed = 0;
+    if (!moved && this.path.length) this.path = []; // walked into something: stop
+    return moved;
+  }
+
+  /** Report my cell and feet: on a new cell, and once after stopping (so others see where I really stand). */
+  private sendMe(now: number): void {
+    const me = this.me;
+    if (!me || now - this.lastSent.at < SEND_MS) return;
+    const cx = Math.floor(me.pos.x / CELL), cy = Math.floor(me.pos.y / CELL);
+    const newCell = cx !== this.lastSent.x || cy !== this.lastSent.y;
+    const nudged = Math.hypot(me.pos.x - this.lastSent.px, me.pos.y - this.lastSent.py) > 2 && me.speed === 0;
+    if (!newCell && !nudged) return;
+    if (!isWalkable(cx, cy)) return; // a sliver of fine ground in a cell the server does not take: report it later
+    // more than one cell away (a long frame): go through a neighbour first
+    const sx = this.lastSent.x < 0 ? cx : this.lastSent.x + Math.sign(cx - this.lastSent.x), sy = this.lastSent.y < 0 ? cy : this.lastSent.y + Math.sign(cy - this.lastSent.y);
+    const exact = sx === cx && sy === cy;
+    if (!exact && !isWalkable(sx, sy)) return;
+    this.net?.move(sx, sy, exact ? me.pos.x : undefined, exact ? me.pos.y : undefined);
+    this.lastSent = { x: sx, y: sy, px: exact ? me.pos.x : this.lastSent.px, py: exact ? me.pos.y : this.lastSent.py, at: now };
+    me.p.x = sx; me.p.y = sy;
+    saveTownPos({ x: sx, y: sy, ...(exact ? { px: me.pos.x, py: me.pos.y } : {}), facing: me.facing, flip: me.flip }); // also survives a page reload
+  }
+
+  /** Others glide to their relayed feet at walking pace (a little faster when behind). */
+  private glide(a: Avatar, dt: number): number {
+    const t = a.target;
+    if (!t) return 0;
+    const dx = t.x - a.pos.x, dy = t.y - a.pos.y, d = Math.hypot(dx, dy);
+    if (d < 0.5) { a.target = null; a.speed = 0; return 0; }
+    const sp = this.speedPx * (d > CELL * 1.5 ? 1.35 : 1.05), step = Math.min(d, sp * dt);
+    this.faceToward(a, dx, dy);
+    a.pos = { x: a.pos.x + (dx / d) * step, y: a.pos.y + (dy / d) * step };
+    return step;
+  }
+
+  /** While an object in front (tree crown, stall, fence, board...) covers part of me, a see-through copy of me is drawn on top. */
+  private updateGhost(a: Avatar): void {
+    const img = a.av?.image;
+    if (!img) return;
+    if (!img.visible) { this.ghost?.setVisible(false); return; }
+    const b = img.getBounds(), feet = a.pos.y;
+    let hit = 0;
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++) {
+      const x = b.x + b.width * (0.25 + i * 0.1), y = b.y + b.height * (0.1 + j * 0.11);
+      if (this.sways.some((sl) => (sl.entry.base ?? sl.entry.y + sl.entry.h) > feet && sl.covers(x, y)) || this.shapes.some((sh) => sh.covers(x, y, feet))) hit++;
+    }
+    if (hit < 3) { this.ghost?.setVisible(false); return; }
+    if (!this.ghost) this.ghost = this.world(this.add.image(0, 0, img.texture.key).setDepth(5900).setAlpha(0.55));
+    this.ghost.setVisible(true).setTexture(img.texture.key, img.frame.name).setOrigin(img.originX, img.originY).setScale(img.scaleX, img.scaleY).setFlipX(img.flipX).setPosition(img.x, img.y);
+  }
+
+  update(time: number, delta: number): void {
+    const mc = this.cameras.main, dt = Math.min(0.05, (delta || 16) / 1000);
     if (this.glowCam) {
       this.glowCam.setZoom(mc.zoom).setScroll(mc.scrollX, mc.scrollY);
       // the glow camera draws glows only: hide everything else from it (objects added anywhere, any time)
       for (const o of this.children.list) if (!this.glowSeen.has(o)) { this.glowSeen.add(o); if (!this.glows.has(o)) this.glowCam.ignore(o); }
     }
+    for (const sl of this.sways) sl.update(time / 1000);
     for (const a of [this.me, ...this.others.values()]) {
       if (!a) continue;
-      this.placeAvatar(a, time);
+      const moved = a === this.me ? this.walkMe(a, dt) : this.glide(a, dt);
+      this.placeAvatar(a, time, moved);
       // name tags and chat bubbles always on top (a roof / bush in front of you must not hide them)
       a.label.setPosition(a.sprite.x, a.sprite.y + 2).setDepth(6000 + a.sprite.depth / 1000);
-      a.shadow?.setPosition(Math.round(a.pos.x), Math.round(a.pos.y)).setDepth(a.sprite.depth - 0.5);
+      // shadow leans away from the sun (a little: the character is short)
+      a.shadow?.setPosition(Math.round(a.pos.x + this.sunV[0] * 6), Math.round(a.pos.y + Math.max(0, this.sunV[1]) * 3)).setDepth(a.sprite.depth - 0.5);
+      // walking into tree / house shade darkens the character a step (review 2026-12-02: "走進樹蔭也不會變暗")
+      {
+        const s = shadeAt(a.pos.x, a.pos.y) / 255; // 0..~0.55
+        const base = a === this.me ? 0xffffff : 0xf29bb8;
+        const k = 1 - Math.min(0.32, s * 0.75);
+        const ch = (v: number) => Math.round(((v * k) | 0));
+        const tint = (ch((base >> 16) & 255) << 16) | (ch((base >> 8) & 255) << 8) | ch(base & 255);
+        if (a.sprite.tintTopLeft !== tint) a.sprite.setTint(tint);
+      }
       a.bubble?.setPosition(Math.round(a.pos.x + 2), Math.round(a.pos.y - a.sprite.displayHeight * 0.62));
     }
-    if (this.me) this.fadeObjectsInFront(this.me);
     if (this.me) {
+      this.fadeObjectsInFront(this.me);
+      this.updateGhost(this.me);
+      this.sendMe(time);
       this.updatePrompt();
       // tapped a place from afar: open it once we get there
-      if (this.pendingSpot && this.path.length === 0 && spotNear(this.me.p)?.id === this.pendingSpot.id && !this.panel) this.openSpot(this.pendingSpot);
+      if (this.pendingSpot && this.path.length === 0 && this.me.speed === 0 && spotNear(this.me.p)?.id === this.pendingSpot.id && !this.panel) this.openSpot(this.pendingSpot);
     }
-    if (!this.me || this.panel || this.chatInput || time < this.stepAt) return;
-    const k = this.keys;
-    const hx = k.LEFT?.isDown || k.A?.isDown ? -1 : k.RIGHT?.isDown || k.D?.isDown ? 1 : 0;
-    const vy = k.UP?.isDown || k.W?.isDown ? -1 : k.DOWN?.isDown || k.S?.isDown ? 1 : 0;
-    // diagonal (two keys): zig-zag, alternating the axis each step; if one way is blocked, keep going the other
-    this.diagonal = !!(hx && vy);
-    let dx = 0, dy = 0;
-    if (this.diagonal) {
-      const tryX = this.diagToggle ? false : true;
-      const ax = { x: this.me.p.x + hx, y: this.me.p.y }, ay = { x: this.me.p.x, y: this.me.p.y + vy };
-      const okX = isWalkable(ax.x, ax.y), okY = isWalkable(ay.x, ay.y);
-      if ((tryX && okX) || !okY) dx = hx; else dy = vy;
-      this.diagToggle = !this.diagToggle;
-    } else { dx = hx; dy = hx ? 0 : vy; }
-    let next: { x: number; y: number } | undefined;
-    const keyed = !!(dx || dy);
-    if (keyed) { this.path = []; next = { x: this.me.p.x + dx, y: this.me.p.y + dy }; }
-    else next = this.path.shift();
-    if (!next || !isWalkable(next.x, next.y)) {
-      // bumped into something: turn to face it
-      if (keyed && this.me.av && !this.me.step) { this.me.facing = dy < 0 ? "up" : dy > 0 ? "down" : "side"; if (dx) this.me.flip = dx < 0; }
-      return;
-    }
-    const more = keyed || this.path.length > 0;
-    this.moveAvatar(this.me, next.x, next.y, false, more);
-    // the next step may start as this one ends (continuous walking, no stop between cells)
-    this.stepAt = time + (this.me.step?.dur ?? STEP_MS) - 8;
-    this.net?.move(next.x, next.y);
-    saveTownPos({ x: next.x, y: next.y, facing: this.me.facing, flip: this.me.flip }); // also survives a page reload
   }
 
   // ---- chat ---------------------------------------------------------------------
@@ -690,6 +895,8 @@ export class TownScene extends Phaser.Scene {
   // ---- friends & players ------------------------------------------------------
   private refreshFriendsButton(): void {
     this.friendsBtn?.setLabel(`${t("town.friends", { n: this.friends.length })}${this.requests.length ? " •" : ""}`);
+    // toolbar badge: friend requests waiting
+    this.friendsBadge?.setText(this.requests.length ? "•" : "").setColor("#ff7a5c");
   }
 
   private onFriendUpdate(m: { id: string; name: string; online?: boolean; friend?: boolean; request?: boolean }): void {

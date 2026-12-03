@@ -8,14 +8,16 @@ export function hex(key: string): number {
 
 /** Named UI colours, all taken from the palette. */
 export const UI = {
-  bg: hex("0"),
-  panel: hex("1"),
-  panelLight: hex("2"),
-  border: hex("3"),
-  text: "#f2ecf7",
-  textDim: "#a99bb5",
-  accent: hex("8"),
-  accentText: "#f5b453",
+  // warm wood + parchment pixel UI (小黑 2026-12-02: "改善一下版面配置跟框"; the reference was for where things go,
+  // not for a frosted-glass look)
+  bg: 0x22170f,
+  panel: 0x4a3123,
+  panelLight: 0x6a4630,
+  border: 0xc89a5a,
+  text: "#fbf0dc",
+  textDim: "#cdb796",
+  accent: 0xf0a640,
+  accentText: "#f5c25e",
   good: hex("c"),
   goodText: "#c9e07a",
   bad: hex("6"),

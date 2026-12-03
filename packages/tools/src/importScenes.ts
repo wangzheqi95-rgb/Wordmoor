@@ -28,7 +28,7 @@ const SRC = `${ROOT}art-source/scenes/`;
 const OUT = `${ROOT}packages/client/public/assets/scenes/`;
 
 export interface WalkGrid { cols: number; rows: number; cells: string[] }
-export interface SceneEntry { name: string; file: string; fg?: string; walk: string; occ?: string; quad?: string; sway?: string; objects?: string; width: number; height: number; cols: number; rows: number; cell: number; ox: number; oy: number; cw?: number; ch?: number }
+export interface SceneEntry { name: string; file: string; fg?: string; walk: string; occ?: string; quad?: string; sway?: string; objects?: string; base?: string; atlas?: string; layers?: string; walkfine?: string; width: number; height: number; cols: number; rows: number; cell: number; ox: number; oy: number; cw?: number; ch?: number }
 
 /**
  * Grid for a scene: square cells, never stretching the image.
@@ -125,7 +125,9 @@ export function run(dry = false): SceneEntry[] {
     const sway = existsSync(`${SRC}${name}.sway.png`);
     // objects that cover characters, outlined as polygons (pixel-accurate cut-outs)
     const objects = existsSync(`${SRC}${name}.objects.json`);
-    const entry: SceneEntry = { name, file: `scenes/${name}.png`, ...(sway ? { sway: `scenes/${name}.sway.png` } : {}), ...(objects ? { objects: `scenes/${name}.objects.json` } : {}), ...(quad ? { quad: `scenes/${name}.quad.json` } : {}), ...(hasFg ? { fg: `scenes/${name}.fg.png` } : {}), ...(occ ? { occ: `scenes/${name}.occ.json` } : {}), walk: `scenes/${name}.walk.json`, width: base.width, height: base.height, cols, rows, cell, ox, oy, ...(over ? { cw: over.cw, ch: over.ch } : {}) };
+    // object layers + fine walk mask (tools/townLayers.ts writes them straight into the assets)
+    const layered = existsSync(`${OUT}${name}.layers.json`) && existsSync(`${OUT}${name}.walkfine.json`);
+    const entry: SceneEntry = { name, file: `scenes/${name}.png`, ...(sway ? { sway: `scenes/${name}.sway.png` } : {}), ...(objects ? { objects: `scenes/${name}.objects.json` } : {}), ...(layered ? { base: `scenes/${name}.base.webp`, atlas: `scenes/${name}.layers.webp`, layers: `scenes/${name}.layers.json`, walkfine: `scenes/${name}.walkfine.json` } : {}), ...(quad ? { quad: `scenes/${name}.quad.json` } : {}), ...(hasFg ? { fg: `scenes/${name}.fg.png` } : {}), ...(occ ? { occ: `scenes/${name}.occ.json` } : {}), walk: `scenes/${name}.walk.json`, width: base.width, height: base.height, cols, rows, cell, ox, oy, ...(over ? { cw: over.cw, ch: over.ch } : {}) };
     out.push(entry);
     if (dry) continue;
     mkdirSync(OUT, { recursive: true });

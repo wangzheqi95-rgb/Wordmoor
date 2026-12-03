@@ -31,10 +31,31 @@ export function panel(scene: Phaser.Scene, x: number, y: number, w: number, h: n
   return g;
 }
 
+/** Lighter / darker version of a colour (0xRRGGBB), k in -1..1. */
+export function shade(c: number, k: number): number {
+  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k))));
+  return (ch((c >> 16) & 255) << 16) | (ch((c >> 8) & 255) << 8) | ch(c & 255);
+}
+
+/** A rectangle with its corners cut by `cut` px (a pixel-art rounded corner). */
+function cutRect(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, cut: number): void {
+  g.fillRect(x + cut, y, w - cut * 2, h);
+  g.fillRect(x, y + cut, w, h - cut * 2);
+  if (cut > 1) g.fillRect(x + 1, y + 1, w - 2, h - 2);
+}
+
+/**
+ * Pixel frame (2026-12-02 redesign): dark ink outline with stepped corners, a 2-px trim in the border colour, and a
+ * bevelled fill (light line along the top, shadow along the bottom), like a little wooden sign.
+ */
 export function drawFrame(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, fill: number, border = UI.border): void {
-  g.fillStyle(UI.bg, 1).fillRect(x - 4, y - 4, w + 8, h + 8);
-  g.fillStyle(border, 1).fillRect(x - 2, y - 2, w + 4, h + 4);
+  g.fillStyle(0x120b07, 0.35).fillRect(x - 2, y + h + 2, w + 4, 3); // drop shadow
+  g.fillStyle(0x140d08, 1); cutRect(g, x - 4, y - 4, w + 8, h + 8, 3);
+  g.fillStyle(border, 1); cutRect(g, x - 2, y - 2, w + 4, h + 4, 2);
+  g.fillStyle(shade(border, -0.35), 1).fillRect(x - 2, y + h, w + 4, 2); // trim shadow
   g.fillStyle(fill, 1).fillRect(x, y, w, h);
+  g.fillStyle(shade(fill, 0.14), 1).fillRect(x, y, w, 2);
+  g.fillStyle(shade(fill, -0.22), 1).fillRect(x, y + h - 3, w, 3);
 }
 
 export interface Button {

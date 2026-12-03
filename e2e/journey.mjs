@@ -107,8 +107,8 @@ async function journey(tag, viewport) {
   await shot("3-town-lobby");
   assert(true, `${tag}: after the first-run steps the player lands in the town`);
 
-  // lobby HUD (2026-11-30): the player card in the town shows the new guest account (coins, level)
-  await page.waitForFunction(() => window.__game.scene.getScene("Town").children.list.some((o) => o.type === "Text" && /金幣/.test(o.text)), null, { timeout: 15000 });
+  // lobby HUD (2026-11-30, re-laid out 2026-12-02): the player chip shows the new guest account (level, coins)
+  await page.waitForFunction(() => { const c = window.__game.scene.getScene("Town").hudCard; return c && /^Lv/.test(c.level.text) && /^\d+$/.test(c.coins.text); }, null, { timeout: 15000 });
   assert(true, `${tag}: the lobby's player card shows the guest account (coins, level)`);
   // the full menu is one tap away (top right) and has a way back to the town
   await tap(page, "☰");

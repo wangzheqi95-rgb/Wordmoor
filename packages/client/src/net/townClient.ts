@@ -8,13 +8,13 @@ export class TownClient {
   readonly client = new Client(serverWsUrl());
   room: Room | null = null;
 
-  async join(learning: LearningLang, native: NativeLang, at?: string, pos?: { x: number; y: number }): Promise<Room> {
+  async join(learning: LearningLang, native: NativeLang, at?: string, pos?: { x: number; y: number; px?: number; py?: number }): Promise<Room> {
     const account = await ensureAccount(native);
     this.room = await this.client.joinOrCreate("town", { token: account.token, learning, native, ...(at ? { at } : {}), ...(pos ? { pos } : {}) });
     return this.room;
   }
 
-  move(x: number, y: number): void { this.room?.send(TOWN_MSG.move, { x, y }); }
+  move(x: number, y: number, px?: number, py?: number): void { this.room?.send(TOWN_MSG.move, px === undefined ? { x, y } : { x, y, px: Math.round(px * 10) / 10, py: Math.round((py ?? 0) * 10) / 10 }); }
   chat(m: ChatSend): void { this.room?.send(TOWN_MSG.chat, m); }
   moderate(m: ChatModeration): void { this.room?.send(TOWN_MSG.moderation, m); }
   friend(m: FriendAction): void { this.room?.send(TOWN_MSG.friend, m); }

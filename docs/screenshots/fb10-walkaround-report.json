@@ -1,0 +1,134 @@
+[
+ {
+  "object": "notice board",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 90,
+  "hiddenAt": []
+ },
+ {
+  "object": "street lamp",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 99,
+  "hiddenAt": []
+ },
+ {
+  "object": "bench",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 97,
+  "hiddenAt": []
+ },
+ {
+  "object": "tree trunk",
+  "points": 24,
+  "hidden": 0,
+  "minVisible": 95,
+  "hiddenAt": []
+ },
+ {
+  "object": "fence by the house door (left)",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 101,
+  "hiddenAt": []
+ },
+ {
+  "object": "fence by the house door (right)",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 104,
+  "hiddenAt": []
+ },
+ {
+  "object": "fence by the left house",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 97,
+  "hiddenAt": []
+ },
+ {
+  "object": "market stall",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 100,
+  "hiddenAt": []
+ },
+ {
+  "object": "fence by the stall",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 102,
+  "hiddenAt": []
+ },
+ {
+  "object": "big tree crown",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 97,
+  "hiddenAt": []
+ },
+ {
+  "object": "trees behind the left house",
+  "points": 0,
+  "hidden": 0,
+  "skipped": "no walkable point next to it"
+ },
+ {
+  "object": "bush right of the pond",
+  "points": 31,
+  "hidden": 0,
+  "minVisible": 82,
+  "hiddenAt": []
+ },
+ {
+  "object": "reeds in the pond (left)",
+  "points": 30,
+  "hidden": 0,
+  "minVisible": 105,
+  "hiddenAt": []
+ },
+ {
+  "object": "reeds in the pond (right)",
+  "points": 14,
+  "hidden": 0,
+  "minVisible": 105,
+  "hiddenAt": []
+ },
+ {
+  "object": "reeds by the dock",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 106,
+  "hiddenAt": []
+ },
+ {
+  "object": "tall grass bottom left",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 103,
+  "hiddenAt": []
+ },
+ {
+  "object": "grass by the dock",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 104,
+  "hiddenAt": []
+ },
+ {
+  "object": "flower bed right of the tree",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 96,
+  "hiddenAt": []
+ },
+ {
+  "object": "undergrowth by the bench",
+  "points": 32,
+  "hidden": 0,
+  "minVisible": 99,
+  "hiddenAt": []
+ }
+]

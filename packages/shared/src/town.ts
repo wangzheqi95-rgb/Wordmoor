@@ -87,6 +87,20 @@ export function isLegacyWalkable(x: number, y: number): boolean {
 /** On the plaza, just south-east of the well. */
 export const TOWN_SPAWN = { x: 25, y: 15 };
 
+/** Town cell size in picture px (1376-px picture, 48 cells). */
+export const TOWN_CELL_PX = 1376 / 48;
+
+/**
+ * A feet position (picture px) sent with a move: kept when it lies in the cell it came with (1 px slack), else
+ * dropped (the cell centre is used).
+ */
+export function feetInCell(x: number, y: number, px: unknown, py: unknown): { px: number; py: number } | null {
+  if (typeof px !== "number" || typeof py !== "number" || !Number.isFinite(px) || !Number.isFinite(py)) return null;
+  const c = TOWN_CELL_PX;
+  if (px < x * c - 1 || px > (x + 1) * c + 1 || py < y * c - 1 || py > (y + 1) * c + 1) return null;
+  return { px: Math.round(px * 10) / 10, py: Math.round(py * 10) / 10 };
+}
+
 /** Where you appear when you come back out of a building (house door = the "my house" spot, town/spots.ts). */
 export const TOWN_ENTRANCES = { home: { x: 20, y: 8 } } as const;
 export type TownEntrance = keyof typeof TOWN_ENTRANCES;
@@ -96,10 +110,13 @@ export type TownEntrance = keyof typeof TOWN_ENTRANCES;
  * (the client remembers it - back from a battle, the shop, the menu... you are where you left; 小黑 2026-11-29), else
  * the plaza (first visit). A remembered cell must be a walkable cell of the map.
  */
-export function townSpawn(at?: unknown, pos?: unknown): { x: number; y: number } {
+export function townSpawn(at?: unknown, pos?: unknown): { x: number; y: number; px?: number; py?: number } {
   if (typeof at === "string" && Object.prototype.hasOwnProperty.call(TOWN_ENTRANCES, at)) return TOWN_ENTRANCES[at as TownEntrance];
-  const p = pos as { x?: unknown; y?: unknown } | null | undefined;
-  if (p && Number.isInteger(p.x) && Number.isInteger(p.y) && isWalkable(p.x as number, p.y as number)) return { x: p.x as number, y: p.y as number };
+  const p = pos as { x?: unknown; y?: unknown; px?: unknown; py?: unknown } | null | undefined;
+  if (p && Number.isInteger(p.x) && Number.isInteger(p.y) && isWalkable(p.x as number, p.y as number)) {
+    const x = p.x as number, y = p.y as number, f = feetInCell(x, y, p.px, p.py);
+    return f ? { x, y, ...f } : { x, y };
+  }
   return TOWN_SPAWN;
 }
 
@@ -139,6 +156,9 @@ export interface TownPlayer {
   name: string;
   x: number;
   y: number;
+  /** Feet position inside the cell, in picture px (movement is smooth on the client; the cell is what is checked). */
+  px?: number;
+  py?: number;
   sprite: string;
   learning: LearningLang;
   native: NativeLang;

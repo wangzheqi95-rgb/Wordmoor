@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { findPath, isLegacyWalkable, isWalkable, townMap, TOWN_GRID, TOWN_H, TOWN_SPAWN, TOWN_W } from "../src/index.js";
 
-describe("town map (D backdrop grid, art-source/scenes/town-d.walk.json)", () => {
-  it("is 48x26, bordered, spawn is walkable, board / pond / stall block", () => {
+describe("town map (D backdrop grid, from the fine walk mask: tools/townLayers.ts)", () => {
+  it("is 48x26, bordered, spawn is walkable, tree trunk / pond / stall block", () => {
     expect(TOWN_W).toBe(48);
     expect(TOWN_H).toBe(26);
     expect(TOWN_GRID.every((r) => r.length === TOWN_W && /^[01]+$/.test(r))).toBe(true);
     expect(isWalkable(0, 0)).toBe(false);
     expect(isWalkable(TOWN_SPAWN.x, TOWN_SPAWN.y)).toBe(true);
-    expect(isWalkable(29, 15)).toBe(false); // notice board
+    // the big tree's trunk (小黑 2026-11-30: "我甚至可以走在樹上"); in front of the notice board is walkable now (fine mask)
+    expect(isWalkable(39, 11)).toBe(false);
+    expect(isWalkable(40, 11)).toBe(false);
     expect(isWalkable(40, 22)).toBe(false); // pond
     expect(isWalkable(15, 23)).toBe(false); // market stall
     expect(isWalkable(5, 5)).toBe(false); // house on the left

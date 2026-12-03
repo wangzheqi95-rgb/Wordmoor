@@ -1,7 +1,7 @@
 import { Room, type Client } from "colyseus";
 import {
   CHAT, EMOTES, utcDayKey, isLearningLang, isNativeLang, isNearby, isWalkable, PRESET_PHRASES, takeToken, TOWN, TOWN_MSG,
-  townSpawn, questionLevels, cefrCompatible, validateChatText, type Bucket, type ChatBubble, type ChatModeration,
+  townSpawn, feetInCell, questionLevels, cefrCompatible, validateChatText, type Bucket, type ChatBubble, type ChatModeration,
   type ChatSend, type FriendAction, type InviteAnswer, type LearningLang, type NativeLang, type TownPlayer,
 } from "@lingo/shared";
 import { randomUUID } from "node:crypto";
@@ -38,7 +38,7 @@ export class TownRoom extends Room {
   onCreate(): void {
     this.maxClients = TOWN.maxPlayersPerRoom;
     this.autoDispose = true;
-    this.onMessage(TOWN_MSG.move, (c, m: { x: number; y: number }) => this.move(c, m));
+    this.onMessage(TOWN_MSG.move, (c, m: { x: number; y: number; px?: number; py?: number }) => this.move(c, m));
     this.onMessage(TOWN_MSG.chat, (c, m: ChatSend) => void this.chat(c, m));
     this.onMessage(TOWN_MSG.moderation, (c, m: ChatModeration) => void this.moderate(c, m));
     this.onMessage(TOWN_MSG.friend, (c, m: FriendAction) => void this.friend(c, m));
@@ -100,19 +100,25 @@ export class TownRoom extends Room {
   }
 
   // ---- movement -------------------------------------------------------------
-  private move(c: Client, m: { x: number; y: number }): void {
+  /**
+   * Smooth walking (2026-11-30): the client moves freely on its fine walk mask and reports its cell (a neighbour of the
+   * last one, diagonals too) and its feet inside it; a report in the same cell only updates the feet.
+   */
+  private move(c: Client, m: { x: number; y: number; px?: number; py?: number }): void {
     const me = this.me(c);
-    if (!me || typeof m?.x !== "number" || typeof m?.y !== "number") return;
+    if (!me || !Number.isInteger(m?.x) || !Number.isInteger(m?.y)) return;
     const now = Date.now();
-    const step = Math.abs(m.x - me.player.x) + Math.abs(m.y - me.player.y);
-    if (step !== 1 || !isWalkable(m.x, m.y) || now - me.lastStep < TOWN.minStepMs) {
-      c.send(TOWN_MSG.moveRejected, { x: me.player.x, y: me.player.y });
+    const dx = Math.abs(m.x - me.player.x), dy = Math.abs(m.y - me.player.y);
+    if (dx > 1 || dy > 1 || !isWalkable(m.x, m.y) || now - me.lastStep < TOWN.minStepMs) {
+      c.send(TOWN_MSG.moveRejected, { x: me.player.x, y: me.player.y, px: me.player.px, py: me.player.py });
       return;
     }
     me.lastStep = now;
+    const f = feetInCell(m.x, m.y, m.px, m.py);
     me.player.x = m.x;
     me.player.y = m.y;
-    this.broadcast(TOWN_MSG.moved, { id: me.player.id, x: m.x, y: m.y }, { except: c });
+    if (f) { me.player.px = f.px; me.player.py = f.py; } else { delete me.player.px; delete me.player.py; }
+    this.broadcast(TOWN_MSG.moved, { id: me.player.id, x: m.x, y: m.y, ...(f ?? {}) }, { except: c });
   }
 
   // ---- chat -------------------------------------------------------------------

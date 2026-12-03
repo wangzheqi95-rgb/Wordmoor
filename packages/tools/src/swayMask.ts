@@ -21,16 +21,9 @@ type Kind = "crown" | "grass" | "water";
 interface Region { kind: Kind; x0: number; y0: number; x1: number; y1: number; root?: number; amp?: number; phase: number }
 
 const REGIONS: Record<string, Region[]> = {
+  // town-d: trees, reeds and the bush now sway as their own layers (tools/townLayers.ts, 小黑 2026-11-30 "圖層切割分層播放");
+  // this mask keeps only the water glints
   "town-d": [
-    { kind: "crown", x0: 840, y0: 0, x1: 1376, y1: 330, root: 340, amp: 1, phase: 0.1 },     // big tree (top right)
-    { kind: "crown", x0: 0, y0: 0, x1: 360, y1: 120, root: 130, amp: 0.8, phase: 0.45 },    // trees behind the left house
-    { kind: "crown", x0: 370, y0: 0, x1: 560, y1: 60, root: 70, amp: 0.6, phase: 0.7 },     // treetops top middle
-    { kind: "crown", x0: 1265, y0: 440, x1: 1376, y1: 560, root: 565, amp: 0.7, phase: 0.3 }, // bush right of the pond
-    { kind: "grass", x0: 1075, y0: 520, x1: 1245, y1: 650, root: 650, amp: 0.9, phase: 0.55 }, // reeds in the pond
-    { kind: "grass", x0: 1240, y0: 520, x1: 1310, y1: 640, root: 640, amp: 0.9, phase: 0.65 }, // cattails right
-    { kind: "grass", x0: 880, y0: 620, x1: 935, y1: 710, root: 710, amp: 0.9, phase: 0.4 },    // reeds by the dock
-    { kind: "grass", x0: 120, y0: 560, x1: 340, y1: 768, root: 768, amp: 0.7, phase: 0.85 },   // tall grass bottom left
-    { kind: "grass", x0: 760, y0: 560, x1: 860, y1: 640, root: 640, amp: 0.6, phase: 0.2 },    // grass tuft by the path
     { kind: "water", x0: 840, y0: 530, x1: 1376, y1: 768, phase: 0 },                         // pond
   ],
 };

@@ -6,6 +6,9 @@ import Phaser from "phaser";
 
 export interface SceneEntry {
   name: string; file: string; fg?: string; walk: string; occ?: string; quad?: string; sway?: string; objects?: string;
+  /** Object layers (tools/townLayers.ts): the picture with the moving things taken out, every object cut out, where
+   * each goes; and the fine (4-px) walk mask. */
+  base?: string; atlas?: string; layers?: string; walkfine?: string;
   width: number; height: number; cols: number; rows: number;
   cell?: number; ox?: number; oy?: number; cw?: number; ch?: number;
 }
@@ -20,7 +23,11 @@ export function sceneEntry(scene: Phaser.Scene, name: string): SceneEntry | null
 
 /** Queue the backdrop image and its grids (no-op for what is already loaded). */
 export function loadBackdrop(scene: Phaser.Scene, e: SceneEntry): void {
-  if (!scene.textures.exists(`scene_${e.name}`)) scene.load.image(`scene_${e.name}`, `assets/${e.file}`);
+  // with object layers the backdrop is the picture with the moving things taken out (they are drawn on top)
+  if (!scene.textures.exists(`scene_${e.name}`)) scene.load.image(`scene_${e.name}`, `assets/${e.base ?? e.file}`);
+  if (e.atlas && !scene.textures.exists(`scene_${e.name}_atlas`)) scene.load.image(`scene_${e.name}_atlas`, `assets/${e.atlas}`);
+  if (e.layers && !scene.cache.json.exists(`scene_${e.name}_layers`)) scene.load.json(`scene_${e.name}_layers`, `assets/${e.layers}`);
+  if (e.walkfine && !scene.cache.json.exists(`scene_${e.name}_walkfine`)) scene.load.json(`scene_${e.name}_walkfine`, `assets/${e.walkfine}`);
   if (e.fg && !scene.textures.exists(`scene_${e.name}_fg`)) scene.load.image(`scene_${e.name}_fg`, `assets/${e.fg}`);
   if (e.occ && !scene.cache.json.exists(`scene_${e.name}_occ`)) scene.load.json(`scene_${e.name}_occ`, `assets/${e.occ}`);
   if (e.objects && !scene.cache.json.exists(`scene_${e.name}_objects`)) scene.load.json(`scene_${e.name}_objects`, `assets/${e.objects}`);
