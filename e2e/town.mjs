@@ -20,7 +20,7 @@ async function player(locale, native) {
   }, native);
   const page = await ctx.newPage();
   page.errors = [];
-  page.on("pageerror", (e) => page.errors.push(String(e)));
+  page.on("pageerror", (e) => page.errors.push(String(e) + " @ " + (e.stack ?? "").split("\n").slice(1,4).join(" | ")));
   await page.goto(`http://localhost:${CLIENT_PORT}/`);
   await enterGame(page);
   await waitScene(page, "Menu", 60000);
@@ -67,7 +67,9 @@ try {
   await townEval(b, "s.net.friend({ kind: 'accept', userId: arg });", aId);
   await a.waitForFunction(() => window.__game.scene.getScene("Town").friends.length === 1, null, { timeout: 5000 });
   assert(true, "friend request accepted; both are friends");
-  assert((await sceneTexts(a)).some((t) => t.startsWith("好友（1）")), "friends button shows count");
+  await townEval(a, "s.openFriends();");
+  assert((await sceneTexts(a)).some((t) => t.startsWith("好友（1）")), "friends list shows count");
+  await townEval(a, "s.closePanel?.();");
 
   // duel invite -> both move to a friendly battle
   await townEval(a, "s.net.invite(arg);", bId);

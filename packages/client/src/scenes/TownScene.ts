@@ -437,6 +437,7 @@ export class TownScene extends Phaser.Scene {
       const px = pixelIcon(this, 0, 0, icon, 2);
       const bt = button(this, x, y, tb, tb, px ? "" : icon, fn, portrait ? 15 : 17);
       if (px) bt.container.add(px);
+      bt.container.setName(icon); // tests find icon-only buttons by name (e2e clickText)
       this.ui(bt.container);
       if (icon === "👥") this.friendsBadge = this.ui(text(this, x + tb / 2 - 2, y - tb / 2 + 2, "", 14, { origin: 0.5, bold: true, color: "#ff7a5c" }));
     });
@@ -624,22 +625,25 @@ export class TownScene extends Phaser.Scene {
       // left the town while still connecting (e.g. straight to the menu): leave the room now, or a ghost of us
       // stays in town for everyone else
       if (this.net !== net || !this.scene.isActive()) { void room.leave(); return; }
-      room.onMessage(TOWN_MSG.init, (m: TownInitMsg) => this.onInit(m));
-      room.onMessage(TOWN_MSG.joined, (p: TownPlayer) => this.addAvatar(p));
-      room.onMessage(TOWN_MSG.left, (m: { id: string }) => this.removeAvatar(m.id));
-      room.onMessage(TOWN_MSG.moved, (m: { id: string; x: number; y: number; px?: number; py?: number }) => this.moveAvatar(this.others.get(m.id), m.x, m.y, false, m.px, m.py));
-      room.onMessage(TOWN_MSG.moveRejected, (m: { x: number; y: number; px?: number; py?: number }) => {
+      // messages can still arrive after we left the town (e.g. a friend update while the battle starts); ignore them,
+      // or HUD text that no longer exists gets updated (town e2e: "reading 'drawImage'" page error)
+      const on = <T>(type: string, fn: (m: T) => void) => room.onMessage(type, (m: T) => { if (this.net === net && this.scene.isActive()) fn(m); });
+      on(TOWN_MSG.init, (m: TownInitMsg) => this.onInit(m));
+      on(TOWN_MSG.joined, (p: TownPlayer) => this.addAvatar(p));
+      on(TOWN_MSG.left, (m: { id: string }) => this.removeAvatar(m.id));
+      on(TOWN_MSG.moved, (m: { id: string; x: number; y: number; px?: number; py?: number }) => this.moveAvatar(this.others.get(m.id), m.x, m.y, false, m.px, m.py));
+      on(TOWN_MSG.moveRejected, (m: { x: number; y: number; px?: number; py?: number }) => {
         this.path = [];
         if (!this.me) return;
         this.moveAvatar(this.me, m.x, m.y, true, m.px, m.py);
         this.lastSent = { x: m.x, y: m.y, px: this.me.pos.x, py: this.me.pos.y, at: this.time.now };
       });
-      room.onMessage(TOWN_MSG.bubble, (b: ChatBubble) => this.onBubble(b));
-      room.onMessage(TOWN_MSG.chatRejected, (m: { reason: string }) => this.onChatRejected(m.reason));
-      room.onMessage(TOWN_MSG.friendUpdate, (m: { id: string; name: string; online?: boolean; friend?: boolean; request?: boolean }) => this.onFriendUpdate(m));
-      room.onMessage(TOWN_MSG.invited, (m: { fromId: string; fromName: string }) => this.onInvited(m));
-      room.onMessage(TOWN_MSG.inviteResult, (m: InviteResult) => this.onInviteResult(m));
-      room.onMessage(TOWN_MSG.matched, (m: { reservation: unknown }) => {
+      on(TOWN_MSG.bubble, (b: ChatBubble) => this.onBubble(b));
+      on(TOWN_MSG.chatRejected, (m: { reason: string }) => this.onChatRejected(m.reason));
+      on(TOWN_MSG.friendUpdate, (m: { id: string; name: string; online?: boolean; friend?: boolean; request?: boolean }) => this.onFriendUpdate(m));
+      on(TOWN_MSG.invited, (m: { fromId: string; fromName: string }) => this.onInvited(m));
+      on(TOWN_MSG.inviteResult, (m: InviteResult) => this.onInviteResult(m));
+      on(TOWN_MSG.matched, (m: { reservation: unknown }) => {
         sound.play("start");
         this.scene.start("Battle", { mode: "friendly", reservation: m.reservation });
       });

@@ -107,7 +107,7 @@ export async function clickText(page, label) {
     for (const s of game.scene.getScenes(true)) {
       for (const o of s.children.list) {
         if (o.type !== "Container") continue;
-        const tx = o.list.find((c) => c.type === "Text" && c.text.startsWith(label));
+        const tx = o.name === label ? o : o.list.find((c) => c.type === "Text" && c.text.startsWith(label));
         if (tx) {
           const rect = game.canvas.getBoundingClientRect();
           const sx = rect.width / game.scale.width, sy = rect.height / game.scale.height;

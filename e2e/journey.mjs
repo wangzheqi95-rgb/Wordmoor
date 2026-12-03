@@ -27,7 +27,8 @@ async function find(page, label, exact = true) {
       const walk = (list) => { for (const o of list) { all.push(o); if (o.list) walk(o.list); } };
       walk(s.children.list);
       // overlays are drawn on top: prefer the deepest match
-      const hits = all.filter((o) => o.type === "Text" && o.visible && o.alpha > 0.5 && (exact ? o.text === label : o.text.startsWith(label)));
+      // icon-only buttons (pixel icons, 2026-12-03) carry their emoji as the container's name
+      const hits = all.filter((o) => (o.type === "Text" && o.visible && o.alpha > 0.5 && (exact ? o.text === label : o.text.startsWith(label))) || (o.type === "Container" && o.visible && o.name === label));
       if (!hits.length) continue;
       const o = hits[hits.length - 1];
       const b = o.getBounds();
