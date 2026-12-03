@@ -13,6 +13,7 @@ import {
 import { buildObjectOcclusion, buildOcclusion, gridToBools, loadBackdrop, sceneEntry, type CellGrid } from "../art/backdrop";
 import { addShadow } from "../art/lighting";
 import { UI } from "../art/palette";
+import { iconKey, pixelIcon } from "../art/pixelIcons";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
 import { defaultAvatar } from "../avatar/defaults";
 import { t } from "../i18n";
@@ -401,7 +402,9 @@ export class TownScene extends Phaser.Scene {
     this.hudRects.push({ x: tx - 4, y: 12, w: tw + 8, h: tb + 8 });
     tools.forEach(([icon, , fn], i) => {
       const x = tx + i * (tb + tg) + tb / 2, y = 16 + tb / 2;
-      const bt = button(this, x, y, tb, tb, icon, fn, portrait ? 15 : 17);
+      const px = pixelIcon(this, 0, 0, icon, 2);
+      const bt = button(this, x, y, tb, tb, px ? "" : icon, fn, portrait ? 15 : 17);
+      if (px) bt.container.add(px);
       this.ui(bt.container);
       if (icon === "👥") this.friendsBadge = this.ui(text(this, x + tb / 2 - 2, y - tb / 2 + 2, "", 14, { origin: 0.5, bold: true, color: "#ff7a5c" }));
     });
@@ -422,11 +425,11 @@ export class TownScene extends Phaser.Scene {
     // unframed piece), with a sun / moon mark for the time of day
     const clw = portrait ? 92 : 108, clh = portrait ? 32 : 36, clx = 12, cly = portrait ? by - 52 : by + (bh - clh) / 2;
     glass(clx, cly, clw, clh);
-    const clockIcon = this.ui(text(this, clx + 12, cly + clh / 2, "☀", portrait ? 14 : 16, { origin: [0, 0.5] }));
+    const clockIcon = this.ui(this.add.image(clx + 10, Math.round(cly + clh / 2), iconKey(this, "sun")!).setOrigin(0, 0.5).setScale(2));
     const clock = this.ui(text(this, clx + clw - 12, cly + clh / 2, "", portrait ? 16 : 19, { origin: [1, 0.5], bold: true, color: UI.accentText }));
     const tick = () => {
       const d = new Date(), h = d.getHours();
-      clockIcon.setText(h >= 6 && h < 18 ? "☀" : "🌙");
+      clockIcon.setTexture(iconKey(this, h >= 6 && h < 18 ? "sun" : "moon")!);
       clock.setText(`${String(h).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`);
     };
     tick();
@@ -446,11 +449,14 @@ export class TownScene extends Phaser.Scene {
     // chat (bottom right; above the action bar on phones)
     const chw = portrait ? 78 : 96, chy = portrait ? by - 52 : by + (bh - 36) / 2;
     this.hudRects.push({ x: W - chw - 18, y: chy - 4, w: chw + 8, h: 44 });
-    this.ui(button(this, W - chw / 2 - 14, chy + 18, chw, 36, `💬 ${t("hud.chat")}`, () => this.openList(t("hud.chat"), [
+    const chat = button(this, W - chw / 2 - 14, chy + 18, chw, 36, t("hud.chat"), () => this.openList(t("hud.chat"), [
       [t("town.say"), () => this.openChatInput()],
       [t("town.emotes"), () => this.openEmotes()],
       [t("town.phrases"), () => this.openPhrases()],
-    ], 1), 13).container);
+    ], 1), 13);
+    chat.label.setX(12);
+    chat.container.add(pixelIcon(this, -chw / 2 + 18, 0, "💬", 2)!);
+    this.ui(chat.container);
     this.dockTop = portrait ? chy : by;
   }
 
@@ -522,7 +528,7 @@ export class TownScene extends Phaser.Scene {
   private iconButton(x: number, y: number, w: number, h: number, icon: string, label: string, fn: () => void, size: number): Button {
     const b = button(this, x, y, w, h, label, fn, size);
     b.label.setY(h / 2 - size + 1).setWordWrapWidth(w - 4);
-    const ic = text(this, 0, -size * 0.55, icon, Math.round(h * 0.36), { origin: 0.5 });
+    const ic = pixelIcon(this, 0, -size * 0.55, icon, 2) ?? text(this, 0, -size * 0.55, icon, Math.round(h * 0.36), { origin: 0.5 });
     b.container.add(ic);
     this.ui(b.container);
     return b;
