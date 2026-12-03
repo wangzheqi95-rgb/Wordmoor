@@ -15,6 +15,24 @@ for (const [tag, vp] of [["desktop", { width: 1280, height: 720 }], ["phone", { 
   await waitScene(page, "Town", 60000);
   await page.waitForTimeout(3000);
   await page.screenshot({ path: `${OUT}-${tag}.png` });
+  // no map label may show while it overlaps a HUD panel (review 2026-12-03); walk the camera over the whole map
+  const clash = await page.evaluate(async () => {
+    const s = window.__game.scene.getScene("Town"), cam = s.cameras.main, bad = new Set();
+    cam.stopFollow();
+    const b = cam.getBounds();
+    for (let y = b.y; y <= b.y + b.height; y += 60) for (let x = b.x; x <= b.x + b.width; x += 80) {
+      cam.centerOn(x, y); cam.preRender(); s.fadeObjectsInFront(s.me);
+      const z = cam.zoom;
+      for (const c of s.spotSigns) {
+        if (c.alpha === 0) continue;
+        const w = c.width / 2, h = c.height / 2, sx = (c.x - w - cam.worldView.x) * z, sy = (c.y - h - cam.worldView.y) * z;
+        if (s.hudRects.some((r) => sx < r.x + r.w && sx + w * 2 * z > r.x && sy < r.y + r.h && sy + h * 2 * z > r.y)) bad.add(c.list?.find((o) => o.type === "Text")?.text ?? "?");
+      }
+    }
+    return [...bad];
+  });
+  console.log(`${tag}: labels under HUD ${clash.length ? "FAIL " + clash.join(", ") : "none - ok"}`);
+  if (clash.length) process.exitCode = 1;
   await ctx.close();
 }
 await browser.close();

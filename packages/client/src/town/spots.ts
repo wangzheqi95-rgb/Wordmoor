@@ -30,7 +30,7 @@ export interface TownSpot {
 export const TOWN_SPOTS: readonly TownSpot[] = [
   { id: "gate", action: "adventure", labelKey: "spot.adventure", icon: "🗺", at: { x: 860, y: 75 }, stand: { x: 29, y: 2 }, reach: 2 },
   { id: "bridge", action: "duel", labelKey: "spot.duel", icon: "⚔", at: { x: 1065, y: 255 }, stand: { x: 37, y: 12 }, reach: 2 },
-  { id: "stall", action: "shop", labelKey: "spot.shop", icon: "🛒", at: { x: 470, y: 520 }, stand: { x: 21, y: 22 }, reach: 2 },
+  { id: "stall", action: "shop", labelKey: "spot.shop", icon: "🏪", at: { x: 470, y: 520 }, stand: { x: 21, y: 22 }, reach: 2 },
   { id: "board", action: "board", labelKey: "spot.board", icon: "🏆", at: { x: 835, y: 300 }, stand: { x: 27, y: 14 }, reach: 1 },
   { id: "goalsBoard", action: "goals", labelKey: "spot.goals", icon: "🎯", at: { x: 935, y: 425 }, stand: { x: 32, y: 15 }, reach: 1 },
   { id: "well", action: "review", labelKey: "spot.review", icon: "📖", at: { x: 975, y: 570 }, stand: { x: 34, y: 21 }, reach: 2 },

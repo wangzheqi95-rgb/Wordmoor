@@ -115,6 +115,8 @@ export class TownScene extends Phaser.Scene {
   private objectFaded = new Set<number>();
   /** Floating place signs: they fade too while they cover the player. */
   private spotSigns: Phaser.GameObjects.Container[] = [];
+  /** Screen rectangles of the HUD panels: map labels that slide under them are hidden (review 2026-12-03). */
+  private hudRects: { x: number; y: number; w: number; h: number }[] = [];
   private glowCam!: Phaser.Cameras.Scene2D.Camera;
   private light: ReturnType<typeof timeLight> | null = null;
   /** Camera target: the player's feet without the walking bob (so the view does not shake). */
@@ -356,7 +358,8 @@ export class TownScene extends Phaser.Scene {
   private drawHud(): void {
     const W = this.scale.width, H = this.scale.height, portrait = isPortrait(this);
     // our own wooden pixel frames (the reference was for where things go)
-    const glass = (x: number, y: number, w: number, h: number, fill = UI.panel) => { const g = this.add.graphics(); drawFrame(g, x, y, w, h, fill); return this.ui(g); };
+    this.hudRects = [];
+    const glass = (x: number, y: number, w: number, h: number, fill = UI.panel) => { this.hudRects.push({ x: x - 4, y: y - 4, w: w + 8, h: h + 8 }); const g = this.add.graphics(); drawFrame(g, x, y, w, h, fill); return this.ui(g); };
     // player pill
     const cw = portrait ? 184 : 214, ch = 50;
     glass(12, 12, cw, ch);
@@ -395,6 +398,7 @@ export class TownScene extends Phaser.Scene {
       ["⚙", t("menu.settings"), () => this.scene.start("Settings")],
     ];
     const tb = portrait ? 34 : 38, tg = portrait ? 8 : 10, tw = tools.length * tb + (tools.length - 1) * tg, tx = W - tw - 14;
+    this.hudRects.push({ x: tx - 4, y: 12, w: tw + 8, h: tb + 8 });
     tools.forEach(([icon, , fn], i) => {
       const x = tx + i * (tb + tg) + tb / 2, y = 16 + tb / 2;
       const bt = button(this, x, y, tb, tb, icon, fn, portrait ? 15 : 17);
@@ -441,6 +445,7 @@ export class TownScene extends Phaser.Scene {
     });
     // chat (bottom right; above the action bar on phones)
     const chw = portrait ? 78 : 96, chy = portrait ? by - 52 : by + (bh - 36) / 2;
+    this.hudRects.push({ x: W - chw - 18, y: chy - 4, w: chw + 8, h: 44 });
     this.ui(button(this, W - chw / 2 - 14, chy + 18, chw, 36, `💬 ${t("hud.chat")}`, () => this.openList(t("hud.chat"), [
       [t("town.say"), () => this.openChatInput()],
       [t("town.emotes"), () => this.openEmotes()],
@@ -459,9 +464,13 @@ export class TownScene extends Phaser.Scene {
    */
   private fadeObjectsInFront(a: Avatar): void {
     const hb0 = a.sprite.getBounds();
+    const cam = this.cameras.main, z = cam.zoom;
     for (const c of this.spotSigns) {
       const w = c.width / 2, h = c.height / 2, over = !(c.x + w < hb0.x || c.x - w > hb0.right || c.y + h < hb0.y || c.y - h > hb0.bottom);
-      c.setAlpha(over ? 0.35 : 1);
+      // a label sliding under a HUD panel is hidden instead of being cut in half
+      const sx = (c.x - w - cam.worldView.x) * z, sy = (c.y - h - cam.worldView.y) * z, sw = w * 2 * z, sh = h * 2 * z;
+      const underHud = this.hudRects.some((r) => sx < r.x + r.w && sx + sw > r.x && sy < r.y + r.h && sy + sh > r.y);
+      c.setAlpha(underHud ? 0 : over ? 0.35 : 1);
     }
     // object layers: the object stays solid and a see-through copy of the hero shows instead (updateGhost); fading
     // showed the same object in the picture below, so it looked like standing on top of the stall (小黑 2026-12-01)
