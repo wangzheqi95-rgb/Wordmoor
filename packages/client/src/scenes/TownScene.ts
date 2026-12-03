@@ -247,8 +247,10 @@ export class TownScene extends Phaser.Scene {
   /** A floating sign over each place you can use (data: town/spots.ts); tap it to walk there and open it. */
   private drawSpots(): void {
     for (const sp of TOWN_SPOTS) {
-      const label = text(this, 0, 0, `${sp.icon} ${t(sp.labelKey)}`, 11, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2b1d33", 4);
-      const c = this.add.container(sp.at.x, sp.at.y, [label]).setDepth(5000).setSize(label.width + 10, label.height + 8);
+      const label = text(this, 7, 0, t(sp.labelKey), 11, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2b1d33", 4);
+      const ic = pixelIcon(this, -label.width / 2, 0, sp.icon, 1);
+      const parts: Phaser.GameObjects.GameObject[] = ic ? [ic.setOrigin(0.5), label] : [label.setX(0).setText(`${sp.icon} ${t(sp.labelKey)}`)];
+      const c = this.add.container(sp.at.x, sp.at.y, parts).setDepth(5000).setSize(label.width + 24, label.height + 8);
       this.spotSigns.push(c);
       c.setInteractive({ useHandCursor: true }).on("pointerup", () => this.onSpotTap(sp));
       this.tweens.add({ targets: c, y: sp.at.y - 3, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
@@ -303,7 +305,9 @@ export class TownScene extends Phaser.Scene {
     this.prompt = null;
     if (!sp) return;
     const W = this.scale.width, H = this.scale.height;
-    const b = button(this, W / 2, (this.dockTop || H - 64) - 30, Math.min(320, W - 40), 36, t("spot.prompt", { place: `${sp.icon} ${t(sp.labelKey)}` }), () => this.openSpot(sp), 16);
+    const b = button(this, W / 2, (this.dockTop || H - 64) - 30, Math.min(320, W - 40), 36, t("spot.prompt", { place: t(sp.labelKey) }), () => this.openSpot(sp), 16);
+    const pic = pixelIcon(this, 0, 0, sp.icon, 2);
+    if (pic) { b.label.setX(14); pic.setX(Math.round(14 - b.label.width / 2 - 16)); b.container.add(pic); } else b.label.setText(t("spot.prompt", { place: `${sp.icon} ${t(sp.labelKey)}` }));
     this.ui(b.container);
     b.container.setDepth(60);
     this.prompt = { box: b.container, label: b.label };
@@ -381,7 +385,8 @@ export class TownScene extends Phaser.Scene {
     // place + coins pills
     const small = (x: number, y: number, w: number) => glass(x, y, w, 24, 0x2e1f16);
     small(12, 70, portrait ? 84 : 96);
-    this.ui(text(this, 22, 82, `📍 ${t("app.title")}`, 12, { origin: [0, 0.5] }));
+    this.ui(this.add.image(19, 82, iconKey(this, "pin")!).setOrigin(0, 0.5));
+    this.ui(text(this, 34, 82, t("app.title"), 12, { origin: [0, 0.5] }));
     const cx = 12 + (portrait ? 84 : 96) + 8;
     small(cx, 70, 82);
     const coinG = this.ui(this.add.graphics());
@@ -547,7 +552,7 @@ export class TownScene extends Phaser.Scene {
     if (!p || !this.scene.isActive() || !this.hudCard) return;
     const lang = state.learning!;
     this.hudCard.name.setText(p.name);
-    this.hudCard.level.setText(`${t("menu.level", { level: p.level })} · 🏅 ${p.ratings[lang] ?? 1000}`);
+    this.hudCard.level.setText(`${t("menu.level", { level: p.level })} · ${t("hud.rating", { n: p.ratings[lang] ?? 1000 })}`);
     this.hudCard.coins.setText(String(p.coins));
     if (p.goals) this.setGoals(p.goals);
   }

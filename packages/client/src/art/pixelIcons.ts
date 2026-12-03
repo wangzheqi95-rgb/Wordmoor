@@ -7,7 +7,7 @@ import Phaser from "phaser";
 
 const PAL: Record<string, string> = {
   k: "#2b1d14", y: "#f2c14e", Y: "#b8862b", w: "#fff3d6", p: "#e8dcc0", b: "#6b9bd1", B: "#3f6a9a",
-  r: "#c8553d", R: "#8a3324", g: "#7bb35a", G: "#4a7a3a", n: "#9a6a3e", N: "#5e3f25", s: "#b7bec2", S: "#6f777c",
+  r: "#c8553d", R: "#8a3324", g: "#7bb35a", G: "#4a7a3a", n: "#9a6a3e", N: "#5e3f25", s: "#b7bec2", S: "#6f777c", a: "#b8a68e", A: "#7a6650",
 };
 
 const ICONS: Record<string, string[]> = {
@@ -32,8 +32,8 @@ const ICONS: Record<string, string[]> = {
     ".kwwwwwwwwk.", ".kkkkkkkkkk.", "............", ".kkkkkkkkkk.", ".kwwwwwwwwk.", ".kkkkkkkkkk.",
   ],
   gear: [
-    "....kkkk....", ".kk.kssk.kk.", ".kskssssksk.", ".kssskksssk.", "kkssk..ksskk", "kssk....kssk",
-    "kssk....kssk", "kkssk..ksskk", ".kssskksssk.", ".kskssssksk.", ".kk.kssk.kk.", "....kkkk....",
+    "....kkkk....", ".kk.kaak.kk.", ".kakaaaakak.", ".kaaakkaaak.", "kkaak..kaakk", "kaak....kaak",
+    "kaak....kaak", "kkaak..kaakk", ".kaaakkaaak.", ".kakaaaakak.", ".kk.kaak.kk.", "....kkkk....",
   ],
   map: [
     "kkkkkkkkkkkk", "kpppgggpppbk", "kppggggppbbk", "kpgggppprbbk", "kpggpprprbbk", "kppppprppbbk",
@@ -53,7 +53,19 @@ const ICONS: Record<string, string[]> = {
   ],
   chat: [
     "............", ".kkkkkkkkkk.", "kwwwwwwwwwwk", "kwwwwwwwwwwk", "kwkkwkkwkkwk", "kwwwwwwwwwwk",
-    "kwwwwwwwwwwk", ".kkkwkkkkkk.", "...kwk......", "...kk.......", "............", "............",
+    "kwwwwwwwwwwk", ".kkwwkkkkkk.", ".kwwk.......", ".kwk........", ".kk.........", "............",
+  ],
+  target: [
+    "....kkkk....", "..kkrrrrkk..", ".krrwwwwrrk.", ".krwwwwwwrk.", "krwwrrrrwwrk", "krwwrRRrwwrk",
+    "krwwrRRrwwrk", "krwwrrrrwwrk", ".krwwwwwwrk.", ".krrwwwwrrk.", "..kkrrrrkk..", "....kkkk....",
+  ],
+  pin: [
+    "....kkkk....", "...krrrrk...", "..krrwrrrk..", "..krwwrrrk..", "..krrrrrrk..", "..krrrrrrk..",
+    "...krrrrk...", "....krrk....", "....krrk....", ".....kk.....", "............", "............",
+  ],
+  medal: [
+    ".kbbk..kbbk.", ".kbbbkkbbbk.", "..kbbbbbbk..", "...kbbbbk...", "....kkkk....", "...kyyyyk...",
+    "..kyywwyyk..", "..kywyyyyk..", "..kyyyyyYk..", "..kyyyyYYk..", "...kYYYYk...", "....kkkk....",
   ],
   sun: [
     "......y.....", "..y...y...y.", "...y.....y..", ".....kkk....", "....kyyyk...", "yy.kyyyyyk.y",
@@ -68,7 +80,7 @@ const ICONS: Record<string, string[]> = {
 /** Emoji used across the HUD -> our icon (anything not listed keeps its text). */
 export const EMOJI_ICON: Record<string, string> = {
   "🏆": "trophy", "🏪": "shop", "🛒": "shop", "👕": "shirt", "👥": "friends", "☰": "menu", "⚙": "gear",
-  "🗺": "map", "⚔": "swords", "📖": "book", "🏠": "house", "💬": "chat", "☀": "sun", "🌙": "moon",
+  "🗺": "map", "⚔": "swords", "📖": "book", "🏠": "house", "💬": "chat", "☀": "sun", "🌙": "moon", "🎯": "target", "📍": "pin", "🏅": "medal",
 };
 
 /** Texture key for an icon (made once per game). */
