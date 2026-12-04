@@ -64,8 +64,8 @@ export class MenuScene extends Phaser.Scene {
     const needsServer = new Set([t("menu.playOnline"), t("menu.town"), t("menu.shop"), t("menu.leaderboard"), t("menu.room"), t("friends.button")]);
     primary.forEach(([label, fn], i) => {
       const x = portrait ? W / 2 : W / 2 + (i === 0 ? -(bw / 2 + 8) : bw / 2 + 8);
-      const y = portrait ? top + i * 70 : top;
-      const b = button(this, x, y, bw, 56, label, fn, 20);
+      const y = portrait ? top + i * 80 : top;
+      const b = button(this, x, y, bw, portrait ? 64 : 56, label, fn, portrait ? 24 : 20);
       if (child && needsServer.has(label)) b.setEnabled(false);
     });
     if (child) text(this, W / 2, H > W ? H - 112 : H - 82, t("menu.childOffline"), 15, { origin: 0.5, color: "#f29bb8" });
@@ -76,10 +76,14 @@ export class MenuScene extends Phaser.Scene {
     }
     const cols = portrait ? 2 : 3;
     const sw = portrait ? (W - 76) / 2 : 270;
-    const sTop = portrait ? top + 170 : top + 90;
+    const sTop = portrait ? top + 190 : top + 90;
+    const rowH = portrait ? 80 : 62;
+    // a wooden board behind all the buttons
+    const rows = Math.ceil(secondary.length / cols), boardTop = top - (portrait ? 46 : 26);
+    panel(this, 30, boardTop, W - 60, sTop + (rows - 1) * rowH + (portrait ? 54 : 42) - boardTop).setAlpha(0.92).setDepth(-1);
     secondary.forEach(([label, fn], i) => {
       const c = i % cols, r = Math.floor(i / cols);
-      const b = button(this, W / 2 + (c - (cols - 1) / 2) * (sw + 16), sTop + r * 62, sw, 48, label, fn, 18);
+      const b = button(this, W / 2 + (c - (cols - 1) / 2) * (sw + 16), sTop + r * rowH, sw, portrait ? 64 : 48, label, fn, portrait ? 22 : 18);
       if (i === 0) this.goalsBtn = b;
       if (child && (i === 0 || needsServer.has(label))) b.setEnabled(false);
     });
@@ -197,18 +201,23 @@ export class MenuScene extends Phaser.Scene {
     if (this.scene.isActive()) this.openGoals();
   }
 
+  /**
+   * The town behind a warm dark veil (direction review 12/04: the old blue placeholder village did not match the
+   * wooden HUD), and a wooden board behind the buttons. Without the town picture: dark wood.
+   */
   private drawBackdrop(): void {
     const W = this.scale.width, H = this.scale.height;
-    const g = this.add.graphics();
-    g.fillStyle(0x1f3354, 1).fillRect(0, 0, W, H);
-    g.fillStyle(0x2f5d8a, 1).fillRect(0, H * 0.55, W, H * 0.45);
-    g.fillStyle(0x2c4a2e, 1).fillRect(0, H * 0.7, W, H * 0.3);
-    // distant village rooftops (original simple shapes)
-    for (let x = 10; x < W; x += 90) {
-      const h = 30 + ((x * 7) % 25);
-      g.fillStyle(0x3b2d4a, 1).fillRect(x, H * 0.7 - h, 60, h);
-      g.fillStyle(0x5c2b29, 1).fillTriangle(x - 6, H * 0.7 - h, x + 66, H * 0.7 - h, x + 30, H * 0.7 - h - 26);
-      g.fillStyle(0xf5b453, 1).fillRect(x + 24, H * 0.7 - h + 10, 8, 8);
+    const town = ["scene_town-d", "scene_town"].find((k) => this.textures.exists(k));
+    if (town) {
+      const img = this.add.image(W / 2, H / 2, town);
+      img.setScale(Math.max(W / img.width, H / img.height)).setDepth(-3);
+      this.add.rectangle(0, 0, W, H, 0x1a120c, 0.62).setOrigin(0).setDepth(-3);
+    } else {
+      const g = this.add.graphics().setDepth(-3);
+      g.fillStyle(0x2b1d14, 1).fillRect(0, 0, W, H);
+      g.fillStyle(0x24180f, 1);
+      for (let y = 0; y < H; y += 36) g.fillRect(0, y, W, 3);
     }
   }
+
 }
