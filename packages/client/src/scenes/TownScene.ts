@@ -7,7 +7,7 @@ import { addShade, buildLampPool, buildShafts, shadeAt, sunVector } from "../art
 import { WalkMask, type FineGrid } from "../town/walkMask";
 import { music } from "../music";
 import {
-  CHAT, dueCount, EMOTES, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, LOBBIES, lobbyOrDefault, lobbyReady, lobbyUnlocked, lobbyWalkable, type LobbyDef,
+  CHAT, CITY, CITY_DISTRICTS, DEFAULT_LOBBY, districtFog, districtOrigin, dueCount, EMOTES, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, LOBBIES, lobbyOrDefault, lobbyReady, lobbyUnlocked, lobbyWalkable, type LobbyDef,
   type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer,
 } from "@lingo/shared";
 import { buildObjectOcclusion, buildOcclusion, gridToBools, loadBackdrop, sceneEntry, type CellGrid } from "../art/backdrop";
@@ -24,6 +24,7 @@ import { reviewList, motionOK, save, state } from "../state";
 import { button, drawFrame, fitSprite, isPortrait, text, type Button } from "../ui";
 import { spotNear, spotsFor, type TownSpot } from "../town/spots";
 import { goalsPanel, type Goals } from "../panels/goalsPanel";
+import { starsFor } from "../adventure";
 
 /**
  * The town is the C-style backdrop (1376x768 image, 48x26 square cells of ~28.7 px; walkable cells = TOWN_GRID,
@@ -178,6 +179,12 @@ export class TownScene extends Phaser.Scene {
     // tall phone screens: zoom in enough that the map fills the screen (no empty band under it)
     this.cameras.main.setZoom(Math.max(ZOOM, H / mapH, W / mapW)).setBounds(0, 0, mapW, mapH).setBackgroundColor(UI.bg);
     this.drawMap();
+    // the shared main city (小黑 2026-12-04): the plaza is the middle of 3x3 districts; the camera may look past its
+    // edges into the neighbouring districts (fog until their art and chapter are there)
+    if (this.lobby.id === DEFAULT_LOBBY && mapW === CITY.districtW && mapH === CITY.districtH) {
+      this.drawCityRing();
+      this.cameras.main.setBounds(-mapW, -mapH, mapW * 3, mapH * 3);
+    }
     // light by the real time of day: the world camera is graded (the UI has its own camera), lamps glow at night
     this.light = timeLight(this, "outdoor", this.cameras.main);
     const te = sceneEntry(this, this.lobby.scene);
@@ -251,6 +258,47 @@ export class TownScene extends Phaser.Scene {
   }
 
   /** Objects drawn in world space (zoomed camera) vs. screen space (UI camera). */
+  /**
+   * The eight districts around the plaza until their art arrives: a muted meadow under fog (thick while locked, thin
+   * once the chapter is open), the district's name, and a soft fog edge along the plaza so the seam does not show.
+   */
+  private drawCityRing(): void {
+    const stars = state.learning ? starsFor(state.learning) : {};
+    const W = CITY.districtW, H = CITY.districtH;
+    for (const d of CITY_DISTRICTS) {
+      if (d.id === "plaza") continue;
+      const o = districtOrigin(d), fog = districtFog(d, stars);
+      const g = this.world(this.add.graphics().setDepth(-3));
+      g.fillStyle(0x6f7a58, 1).fillRect(o.x, o.y, W, H);
+      // a few darker tree clumps so the ground is not flat
+      const rnd = new Phaser.Math.RandomDataGenerator([d.id]);
+      for (let k = 0; k < 26; k++) {
+        const x = o.x + rnd.between(40, W - 40), y = o.y + rnd.between(40, H - 40), r = rnd.between(30, 70);
+        g.fillStyle(0x4f5d3e, 1).fillCircle(x, y, r);
+        g.fillStyle(0x61704a, 1).fillCircle(x - r * 0.25, y - r * 0.3, r * 0.6);
+      }
+      // fog: a veil plus drifting banks
+      g.fillStyle(0xeef0ea, 0.22 + 0.33 * fog).fillRect(o.x, o.y, W, H);
+      for (let k = 0; k < 14; k++) {
+        g.fillStyle(0xf6f5ee, 0.1 + 0.16 * fog).fillEllipse(o.x + rnd.between(0, W), o.y + rnd.between(0, H), rnd.between(260, 520), rnd.between(90, 180));
+      }
+      if (d.chapter > 0) {
+        const cx = o.x + W / 2, cy = o.y + H / 2;
+        const status = fog >= 1 ? `🔒 ${t("city.fog")}` : fog > 0 ? t("city.thinFog") : t("city.building");
+        this.world(text(this, cx, cy - 22, t(`city.ch${d.chapter}` as I18nKey), 44, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2e1d10", 8).setDepth(-2));
+        this.world(text(this, cx, cy + 28, status, 24, { origin: 0.5, color: "#fff6dc" }).setStroke("#2e1d10", 6).setDepth(-2));
+      }
+    }
+    // fog creeping a little over the plaza's edges (drawn above the plaza picture, below characters)
+    const edge = this.world(this.add.graphics().setDepth(-0.5));
+    for (let k = 0; k < 8; k++) {
+      const a = 0.3 * (1 - k / 8), w = 12;
+      edge.fillStyle(0xeef0ea, a);
+      edge.fillRect(k * w, 0, w, H); edge.fillRect(W - (k + 1) * w, 0, w, H);
+      edge.fillRect(0, k * w, W, w); edge.fillRect(0, H - (k + 1) * w, W, w);
+    }
+  }
+
   private world<T extends Phaser.GameObjects.GameObject>(o: T): T { this.worldObjs.push(o); this.uiCam.ignore(o); this.glowCam.ignore(o); return o; }
   private ui<T extends Phaser.GameObjects.GameObject>(o: T): T { this.uiObjs.push(o); this.cameras.main.ignore(o); this.glowCam.ignore(o); return o; }
   /** Glows: only the glow camera draws them. */
