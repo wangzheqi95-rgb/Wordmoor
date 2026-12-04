@@ -56,6 +56,12 @@ export class MenuScene extends Phaser.Scene {
       [t("friends.button"), () => void this.openFriends()],
       [t("menu.settings"), () => this.scene.start("Settings")],
     ];
+    // with the town lobby, the HUD already has goals, adventure, house, look, shop and ranking: the menu keeps only what
+    // the HUD lacks (direction review round 4); under-13s and town-off players still use the full menu as their hub
+    if (state.settings.townLobby && state.ageGroup !== "child") {
+      const onHud = new Set([t("menu.adventure"), t("menu.town"), t("menu.room"), t("menu.avatar"), t("menu.shop"), t("menu.leaderboard")]);
+      for (let i = secondary.length - 1; i >= 1; i--) if (onHud.has(secondary[i][0])) secondary.splice(i, 1);
+    }
     const portrait = H > W;
     const top = portrait ? 180 : 140;
     const bw = portrait ? W - 60 : 420;

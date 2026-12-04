@@ -156,8 +156,8 @@ export class TownScene extends Phaser.Scene {
   preload(): void {
     const e = sceneEntry(this, this.lobby.scene);
     if (e) loadBackdrop(this, e);
-    // 老墨水 in the plaza (art thread 2026-12-04): idle / talking / side, feet at (33, 63) of each 66x64 frame
-    if (this.lobby.id === DEFAULT_LOBBY) this.load.spritesheet("npc_oldink", "assets/sprites/npc/oldink-body.png", { frameWidth: 66, frameHeight: 64 });
+    // 老墨水 in the plaza (art thread 2026-12-04): town-size art (about 0.9x the hero), idle / talking / side, feet at (12, 26) of each 24x27 frame
+    if (this.lobby.id === DEFAULT_LOBBY) this.load.spritesheet("npc_oldink", "assets/sprites/npc/oldink-town.png", { frameWidth: 24, frameHeight: 27 });
   }
 
   create(): void {
@@ -193,8 +193,8 @@ export class TownScene extends Phaser.Scene {
     if (this.lobby.id === DEFAULT_LOBBY && this.textures.exists("npc_oldink")) {
       // beside the spawn, so a new player meets him first; same pixel size as the hero (1.5 world px per art px)
       const x = (TOWN_SPAWN.x - 3.5) * CELL, y = (TOWN_SPAWN.y - 0.4) * CELL;
-      this.oldInk = this.world(this.add.sprite(x, y, "npc_oldink", 0).setOrigin(33 / 66, 63 / 64).setScale(A_SCREEN_PX / ZOOM).setDepth(y));
-      this.world(text(this, x, y + 4, t("intro.name"), 13, { origin: [0.5, 0], color: "#fff6dc", bold: true }).setStroke("#2e1d10", 4).setDepth(6000));
+      this.oldInk = this.world(this.add.sprite(x, y, "npc_oldink", 0).setOrigin(12 / 24, 26 / 27).setScale(A_SCREEN_PX / ZOOM).setDepth(y));
+      this.world(text(this, x, y + 1, t("intro.name"), 13, { origin: [0.5, 0], color: "#fff6dc", bold: true }).setStroke("#2e1d10", 4).setDepth(6000));
     }
     // light by the real time of day: the world camera is graded (the UI has its own camera), lamps glow at night
     this.light = timeLight(this, "outdoor", this.cameras.main);
