@@ -1,5 +1,17 @@
-import { loadSeedBank } from "@lingo/content";
-import type { WordEntry } from "@lingo/shared";
+import { loadLanguageBank } from "@lingo/content/lazy";
+import type { LearningLang, WordEntry } from "@lingo/shared";
 
-/** Offline word bank (bundled). Online battles use the server's copy. */
-export const BANK: readonly WordEntry[] = loadSeedBank();
+/**
+ * Offline word bank. Online battles use the server's copy. With 10,000+ words per language the client loads only the
+ * languages it needs (each is its own file): ensureBank runs before any scene that asks questions (boot, language pick).
+ */
+export const BANK: WordEntry[] = [];
+const loaded = new Set<LearningLang>();
+
+export async function ensureBank(lang: LearningLang): Promise<void> {
+  if (loaded.has(lang)) return;
+  const words = await loadLanguageBank(lang);
+  if (loaded.has(lang)) return;
+  loaded.add(lang);
+  BANK.push(...words);
+}

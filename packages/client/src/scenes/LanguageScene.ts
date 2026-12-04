@@ -5,6 +5,7 @@ import {
 } from "@lingo/shared";
 import { t } from "../i18n";
 import { save, state } from "../state";
+import { ensureBank } from "../bank";
 import { button, isPortrait, text, type Button } from "../ui";
 
 /** Choose native/UI language first (so the rest is readable), then the learning language. */
@@ -67,8 +68,16 @@ export class LanguageScene extends Phaser.Scene {
     this.draw();
   }
 
+  private busy = false;
   private done(): void {
-    if (!state.learning) return;
-    nextStep(this);
+    if (!state.learning || this.busy) return;
+    // the chosen language's words are their own download (bank.ts): wait for them before the placement quiz
+    this.busy = true;
+    const W = this.scale.width, H = this.scale.height;
+    const note = text(this, W / 2, H - 24, t("common.loading"), 15, { origin: 0.5 });
+    ensureBank(state.learning).then(() => { this.busy = false; nextStep(this); }, () => {
+      this.busy = false;
+      note.setText(t("common.loadFailed"));
+    });
   }
 }

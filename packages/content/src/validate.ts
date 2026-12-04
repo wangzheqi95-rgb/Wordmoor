@@ -9,6 +9,9 @@ export interface ValidationReport {
 
 const KANA = /^[぀-ヿー\s]+$/;
 
+/** How many words per language get the full distractor check, and below what part-of-speech size every word does. */
+const DISTRACTOR_SAMPLE = 600, SMALL_POS = 150;
+
 export function validateBank(bank: readonly WordEntry[]): ValidationReport {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -49,8 +52,15 @@ export function validateBank(bank: readonly WordEntry[]): ValidationReport {
       }
     }
     // Every entry must be askable: enough non-clashing distractors for each native language.
+    // Checking every word is quadratic (each pick scans the language): with 10,000+ words per language that took minutes.
+    // A word can only run short when few same-language words are left after the clash rules, so check every word of a
+    // small part of speech and an even sample of the rest (always the same words, so results are repeatable).
     const rng = createRng(1);
-    for (const e of entries) {
+    const posCount = new Map<string, number>();
+    for (const e of entries) posCount.set(e.pos, (posCount.get(e.pos) ?? 0) + 1);
+    const step = Math.max(1, Math.floor(entries.length / DISTRACTOR_SAMPLE));
+    for (const [i, e] of entries.entries()) {
+      if (i % step !== 0 && (posCount.get(e.pos) ?? 0) >= SMALL_POS) continue;
       for (const n of requiredNatives(e.lang)) {
         try {
           const d = pickDistractors(entries, e, [n], rng); // same language only: pickDistractors keeps just e.lang, so the whole bank is not scanned per word

@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { generatePlaceholder, type ManifestEntry } from "../art/placeholders";
 import { isLazyEntry } from "../art/lazy";
 import { state } from "../state";
+import { ensureBank } from "../bank";
 import { music } from "../music";
 import { sound } from "../sound";
 import { t } from "../i18n";
@@ -77,8 +78,10 @@ export class BootScene extends Phaser.Scene {
       // Dev-only art sample page.
       if (new URLSearchParams(location.search).get("scene") === "artsample") { this.scene.start("ArtSample"); return; }
       if (new URLSearchParams(location.search).get("scene") === "backdrop") { this.scene.start("Backdrop"); return; }
-      this.scene.start("Title");
+      // the learning language's words (its own file) load alongside the art; a failure is retried when they are needed
+      void bankReady.finally(() => this.scene.start("Title"));
     });
+    const bankReady = state.learning ? ensureBank(state.learning).catch(() => undefined) : Promise.resolve();
     this.load.start();
   }
 }
