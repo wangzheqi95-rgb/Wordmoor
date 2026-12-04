@@ -132,7 +132,13 @@ export class AvatarRenderer {
     const ctx = canvas.getContext("2d")!;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.scene.textures.get("ava_full").getSourceImage() as HTMLImageElement, cell * F, 0, F, F, 0, 0, F, F);
-    if (mode === "battle") this.recolor(ctx, { colors: { skin: 0, hair: 0, top: 0, bottom: 0, shoes: 0, accessory: 0 } } as AvatarConfig, mode);
+    if (mode === "battle") {
+      this.recolor(ctx, { colors: { skin: 0, hair: 0, top: 0, bottom: 0, shoes: 0, accessory: 0 } } as AvatarConfig, mode);
+      // near-black outline -> the art standard's warm dark brown #2F2718 (art review 2026-12-04)
+      const img = ctx.getImageData(0, 0, F, F), d = img.data;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255 && d[i] + d[i + 1] + d[i + 2] < 120) d.set([0x2f, 0x27, 0x18], i);
+      ctx.putImageData(img, 0, 0);
+    }
     this.scene.textures.addCanvas(key, canvas);
     return key;
   }

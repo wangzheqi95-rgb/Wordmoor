@@ -412,7 +412,7 @@ export class TownScene extends Phaser.Scene {
       head.setPosition(37 - (cx0 + 11) * hs, 37 + ry - (cy0 + 12) * hs);
     }
     const name = this.ui(text(this, 64, portrait ? 31 : 27, state.account?.name ?? "", portrait ? 21 : 14, { origin: [0, 0.5], bold: true }));
-    const level = this.ui(text(this, 64, portrait ? 56 : 46, "Lv –", portrait ? 17 : 11, { origin: [0, 0.5], color: UI.textDim }));
+    const level = this.ui(text(this, 64, portrait ? 56 : 46, "Lv –", portrait ? 19 : 11, { origin: [0, 0.5], color: UI.textDim }));
     const cardZone = this.ui(this.add.zone(12, 12, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true }));
     cardZone.on("pointerup", () => { sound.play("click"); this.scene.start("Avatar", { fromMenu: true }); });
     // place + coins pills

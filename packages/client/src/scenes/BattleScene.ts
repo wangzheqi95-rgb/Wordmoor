@@ -59,7 +59,8 @@ const FIELD_CROP: Record<string, { top: number; bottom: number }> = {
  */
 const A_POSE = { idle: "backStand", attack: "backWalkA", hurt: "backWalkB", victory: "backStand" } as const;
 /** Style A hero scale: whole number so the pixels stay square (44 px frames -> 220 px, the hero ~145 px tall). */
-const A_SCALE = 5;
+// x3 keeps the hero's pixels close to the field art's (~3-4 screen px each; art standard: at most 1.5x apart)
+const A_SCALE = 3;
 /** How far the hero's feet sit below the top of the question box (the box covers the legs: closer to the camera). */
 const HERO_SINK = 18;
 /** Frame index per pose in battle character strips (see packages/tools/src/importStyleA.ts). */
@@ -290,7 +291,8 @@ export class BattleScene extends Phaser.Scene {
         oppInfo: field ? [20, 20] : [W - 300, 20], youInfo: field ? [W - 300, promptY - 72] : [20, Math.round(promptY * 0.72) - 150], infoW: 280,
         oppSprite: [W * 0.7, Math.round(promptY * 0.36)],
         youSprite: field ? [Math.round(W * 0.26), promptY + HERO_SINK] : [W * 0.28, Math.round(promptY * 0.72)],
-        oppFeet: [Math.round(promptY * 0.42), Math.round(promptY * 0.55)],
+        // feet on the road further back (review 2026-12-04: higher up, the platform floated over the roofs)
+        oppFeet: [Math.round(promptY * 0.7), Math.round(promptY * 0.78)],
         promptY, promptH,
         options: [0, 1, 2, 3].map((i) => ({ x: W / 2, y: top + i * (oh + 14) + oh / 2, w: ow, h: oh })),
       };

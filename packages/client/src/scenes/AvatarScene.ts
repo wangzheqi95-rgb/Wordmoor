@@ -57,8 +57,9 @@ export class AvatarScene extends Phaser.Scene {
       text(this, W / 2, 36, t("avatar.title"), 28, { origin: 0.5, color: "#f5b453", bold: true });
       // preview on a little patch of grass
       const g = this.add.graphics();
-      g.fillStyle(0x86cc3f, 1).fillEllipse(px, py, 220, 54);
-      g.fillStyle(0x62b548, 1).fillEllipse(px, py + 6, 200, 40);
+      // the town's muted grass (art standard), not a bright green
+      g.fillStyle(0xaaa783, 1).fillEllipse(px, py, 220, 54);
+      g.fillStyle(0x8a8c5f, 1).fillEllipse(px, py + 6, 200, 40);
     }
     addShadow(this, px, py, 16, S);
     // style A is one finished character for now (outfits open once its layered parts are confirmed)
