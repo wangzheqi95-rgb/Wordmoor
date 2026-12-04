@@ -93,7 +93,7 @@ export function run(dry = false): SceneEntry[] {
   if (!existsSync(SRC)) return [];
   const out: SceneEntry[] = [];
   // walkable backdrops only: battle backgrounds and chapter maps in the same folder have their own import
-  for (const f of readdirSync(SRC).filter((x) => /^[a-z0-9-]+\.png$/.test(x) && /^(town|house-|demo)/.test(x))) {
+  for (const f of readdirSync(SRC).filter((x) => /^[a-z0-9-]+\.png$/.test(x) && (/^(town|house-|demo)/.test(x) || /^lobby-ch\d\.png$/.test(x)))) {
     const name = f.replace(/\.png$/, "");
     const base = readPng(SRC + f);
     const auto = gridSize(name, base.width, base.height);
