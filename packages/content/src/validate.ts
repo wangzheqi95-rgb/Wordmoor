@@ -53,7 +53,7 @@ export function validateBank(bank: readonly WordEntry[]): ValidationReport {
     for (const e of entries) {
       for (const n of requiredNatives(e.lang)) {
         try {
-          const d = pickDistractors(bank, e, [n], rng);
+          const d = pickDistractors(entries, e, [n], rng); // same language only: pickDistractors keeps just e.lang, so the whole bank is not scanned per word
           if (d.length !== OPTIONS_PER_QUESTION - 1) errors.push(`${e.id}/${n}: not enough distractors`);
         } catch (err) {
           errors.push(String((err as Error).message));

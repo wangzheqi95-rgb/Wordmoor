@@ -91,8 +91,22 @@ const FAMILY_OF = new Map<string, string>(Object.entries(TOPIC_FAMILIES).flatMap
 export function topicsOf(e: WordEntry): string[] {
   return (e.tags ?? []).filter((t) => t.startsWith("topic:")).map((t) => t.slice(6));
 }
-const familiesOf = (e: WordEntry): string[] => topicsOf(e).map((t) => FAMILY_OF.get(t)).filter((f): f is string => !!f);
-const rootsOf = (e: WordEntry): string[] => (e.tags ?? []).filter((t) => t.startsWith("root:"));
+// derived tags are cached per entry: pickDistractors scans the whole language for every question, and with 10,000+
+// words per language re-splitting every entry's tags each time made bank validation quadratic in allocations
+interface Derived { topics: string[]; fams: string[]; roots: string[] }
+const derivedCache = new WeakMap<WordEntry, Derived>();
+function derived(e: WordEntry): Derived {
+  let d = derivedCache.get(e);
+  if (!d) {
+    const topics = topicsOf(e);
+    d = { topics, fams: topics.map((t) => FAMILY_OF.get(t)).filter((f): f is string => !!f), roots: (e.tags ?? []).filter((t) => t.startsWith("root:")) };
+    derivedCache.set(e, d);
+  }
+  return d;
+}
+const familiesOf = (e: WordEntry): string[] => derived(e).fams;
+const rootsOf = (e: WordEntry): string[] => derived(e).roots;
+const cachedTopics = (e: WordEntry): string[] => derived(e).topics;
 /** Length of the first sense of the gloss (wrong options of a very different length stand out). */
 const glossLen = (e: WordEntry, n: NativeLang): number => [...(e.translations[n] ?? "").split(/[；;,，]/)[0].trim()].length;
 
@@ -113,14 +127,14 @@ export function pickDistractors(
   const roots = rootsOf(prompt);
   const pool = bank.filter(
     (e) => e.lang === prompt.lang && e.id !== prompt.id && e.lemma !== prompt.lemma && hasTranslations(e, natives) &&
-      !rootsOf(e).some((r) => roots.includes(r)),
+      (roots.length === 0 || !rootsOf(e).some((r) => roots.includes(r))),
   );
-  const topics = new Set(topicsOf(prompt)), fams = new Set(familiesOf(prompt));
+  const topics = new Set(cachedTopics(prompt)), fams = new Set(familiesOf(prompt));
   const samePos = (e: WordEntry) => e.pos === prompt.pos;
   const near = (e: WordEntry) => cefrDistance(e.cefr, prompt.cefr) <= 1;
   const tiers: ((e: WordEntry) => boolean)[] = [
     (e) => !!prefer?.has(e.id) && samePos(e),
-    (e) => samePos(e) && near(e) && topicsOf(e).some((t) => topics.has(t)),
+    (e) => samePos(e) && near(e) && cachedTopics(e).some((t) => topics.has(t)),
     (e) => samePos(e) && near(e) && familiesOf(e).some((f) => fams.has(f)),
     (e) => samePos(e) && cefrDistance(e.cefr, prompt.cefr) === 0,
     (e) => samePos(e) && near(e),

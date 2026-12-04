@@ -64,6 +64,10 @@ import enCore1 from "./en-core1.js";
 import jaCore1 from "./ja-core1.js";
 import esCore1 from "./es-core1.js";
 import zhCore1 from "./zh-core1.js";
+import enAdv3 from "./en-adv3.js";
+import jaAdv3 from "./ja-adv3.js";
+import esAdv3 from "./es-adv3.js";
+import zhAdv3 from "./zh-adv3.js";
 export const BATCHES: { lang: LearningLang; name: string; text: string }[] = [
   { lang: "en", name: "en-a1", text: enA1 },
   { lang: "en", name: "en-a2", text: enA2 },
@@ -132,4 +136,9 @@ export const BATCHES: { lang: LearningLang; name: string; text: string }[] = [
   { lang: "ja", name: "ja-core1", text: jaCore1 },
   { lang: "es", name: "es-core1", text: esCore1 },
   { lang: "zh", name: "zh-core1", text: zhCore1 },
+  // adventure words for the thick-fog (A2) stages and toward 10,000 words (2026-12-04, words-and-stages thread), drafts
+  { lang: "en", name: "en-adv3", text: enAdv3 },
+  { lang: "ja", name: "ja-adv3", text: jaAdv3 },
+  { lang: "es", name: "es-adv3", text: esAdv3 },
+  { lang: "zh", name: "zh-adv3", text: zhAdv3 },
 ];

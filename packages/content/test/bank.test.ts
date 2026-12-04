@@ -14,10 +14,10 @@ describe("seed word bank", () => {
     expect(count("zh")).toBeGreaterThanOrEqual(1500);
     expect(count("es")).toBeGreaterThanOrEqual(1500);
   });
-  it("passes validation with no errors", () => {
+  it("passes validation with no errors", { timeout: 180_000 }, () => {
     expect(validateBank(bank).errors).toEqual([]);
   });
-  it("every generated question has exactly one correct meaning for every native pair", () => {
+  it("every generated question has exactly one correct meaning for every native pair", { timeout: 180_000 }, () => {
     const byId = new Map(bank.map((e) => [e.id, e]));
     const rng = createRng(42);
     for (const e of bank) {
