@@ -193,6 +193,8 @@ export class TownScene extends Phaser.Scene {
     if (this.lobby.id === DEFAULT_LOBBY && this.textures.exists("npc_oldink")) {
       // beside the spawn, so a new player meets him first; same pixel size as the hero (1.5 world px per art px)
       const x = (TOWN_SPAWN.x - 3.5) * CELL, y = (TOWN_SPAWN.y - 0.4) * CELL;
+      // same contact shadow as the players, so he stands on the ground (art supervision 2026-12-04)
+      this.world(addShadow(this, 0, 0, 16, 1.6)).setPosition(Math.round(x + this.sunV[0] * 6), Math.round(y + Math.max(0, this.sunV[1]) * 3)).setDepth(y - 0.5);
       this.oldInk = this.world(this.add.sprite(x, y, "npc_oldink", 0).setOrigin(12 / 24, 26 / 27).setScale(A_SCREEN_PX / ZOOM).setDepth(y));
       this.world(text(this, x, y + 1, t("intro.name"), 13, { origin: [0.5, 0], color: "#fff6dc", bold: true }).setStroke("#2e1d10", 4).setDepth(6000));
     }
