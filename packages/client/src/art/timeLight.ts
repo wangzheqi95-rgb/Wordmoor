@@ -56,10 +56,10 @@ export function currentWeights(now = new Date()): Record<Phase, number> {
 }
 
 /** 4x5 colour matrix (Phaser order) for blended weights and a profile strength. */
-export function gradeMatrix(w: Record<Phase, number>, profile: LightProfile): number[] {
+export function gradeMatrix(w: Record<Phase, number>, profile: LightProfile, scale = 1): number[] {
   const g = [0, 0, 0, 0, 0, 0, 0];
   for (const p of PHASES) GRADE[p].forEach((v, i) => { g[i] += v * w[p]; });
-  const s = STRENGTH[profile], mix = (v: number, id: number) => id + (v - id) * s;
+  const s = STRENGTH[profile] * scale, mix = (v: number, id: number) => id + (v - id) * s;
   const [rG, gG, bG, sat, rA, gA, bA] = [mix(g[0], 1), mix(g[1], 1), mix(g[2], 1), mix(g[3], 1), g[4] * s, g[5] * s, g[6] * s];
   // saturation around luminance, then the per-channel gain, then the lift
   const lr = 0.2126 * (1 - sat), lg = 0.7152 * (1 - sat), lb = 0.0722 * (1 - sat);
@@ -82,15 +82,19 @@ const isWebGL = (scene: Phaser.Scene) => scene.game.renderer.type === Phaser.WEB
  * (house, battle: panels must stay ungraded). Re-evaluated every 30 s. Returns a function to add objects later.
  */
 export function timeLight(scene: Phaser.Scene, profile: LightProfile, target: Phaser.Cameras.Scene2D.Camera | null): {
-  add: (o: Phaser.GameObjects.GameObject, rim?: boolean) => void; weights: () => Record<Phase, number>; clear: () => void;
+  add: (o: Phaser.GameObjects.GameObject, rim?: boolean, soft?: boolean) => void; weights: () => Record<Phase, number>; clear: () => void;
 } {
   const fxs: ColorMatrixFx[] = [];
+  /** Characters and monsters: half the grade, so their key colours (a yolk, a scarf) survive dawn haze and dusk. */
+  const softFxs: ColorMatrixFx[] = [];
   const rims: { o: Phaser.GameObjects.Image; fx: { outerStrength: number; color: number } }[] = [];
   let w = currentWeights();
   const apply = () => {
     w = currentWeights();
     const m = gradeMatrix(w, profile);
     for (const fx of fxs) fx.set(m);
+    const ms = gradeMatrix(w, profile, 0.5);
+    for (const fx of softFxs) fx.set(ms);
     const n = nightAmount(w);
     for (const r of rims) r.fx.outerStrength = 2.2 * n;
   };
@@ -100,12 +104,12 @@ export function timeLight(scene: Phaser.Scene, profile: LightProfile, target: Ph
   return {
     weights: () => w,
     /** Forget per-object effects (the scene redraws its objects). */
-    clear: () => { if (!target) fxs.length = 0; rims.length = 0; },
-    add: (o, rim = false) => {
+    clear: () => { if (!target) fxs.length = 0; softFxs.length = 0; rims.length = 0; },
+    add: (o, rim = false, soft = false) => {
       if (!isWebGL(scene)) return;
       const img = o as Phaser.GameObjects.Image;
       if (!img.preFX) return;
-      if (!target) fxs.push(img.preFX.addColorMatrix() as unknown as ColorMatrixFx);
+      if (!target) (soft ? softFxs : fxs).push(img.preFX.addColorMatrix() as unknown as ColorMatrixFx);
       if (rim) rims.push({ o: img, fx: img.preFX.addGlow(0xffe9c4, 0, 0, false, 0.12, 6) as unknown as { outerStrength: number; color: number } });
       apply();
     },

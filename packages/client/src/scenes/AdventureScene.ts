@@ -63,6 +63,7 @@ export class AdventureScene extends Phaser.Scene {
     const key = MAPS[this.chapter.id]?.key;
     queueBackground(this, key);
     queueMonsters(this, this.chapter.stages.map((s) => s.monster));
+    if (this.intro && !this.textures.exists("npc_oldink_bust")) this.load.image("npc_oldink_bust", "assets/sprites/npc/oldink-bust.png");
     const drawn = (this.cache.json.get("asset-manifest") as { entries?: { key: string; provided: boolean }[] } | undefined)?.entries?.some((e) => e.key === key && e.provided);
     const town = sceneEntry(this, "town");
     if (!drawn && town) loadBackdrop(this, town);
@@ -188,7 +189,9 @@ export class AdventureScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     const pw = Math.min(560, W - 30), ph = 300, x0 = (W - pw) / 2, y0 = (H - ph) / 2;
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0).setInteractive(), panel(this, x0, y0, pw, ph, 0xfff6dc)];
-    items.push(this.inkwell(x0 + 60, y0 + 92, pw < 420 ? 5 : 6));
+    // 老墨水's drawn bust (art thread 2026-12-04), x2 nearest; the code-drawn bottle stays as the fallback
+    if (this.textures.exists("npc_oldink_bust")) items.push(this.add.image(x0 + 60, y0 + 92, "npc_oldink_bust").setScale(2));
+    else items.push(this.inkwell(x0 + 60, y0 + 92, pw < 420 ? 5 : 6));
     items.push(text(this, x0 + 60, y0 + 160, t("intro.name"), 16, { origin: 0.5, color: "#5c3220", bold: true }));
     const tx = x0 + 120, tw = pw - 140;
     const l1 = text(this, tx, y0 + 22, t("intro.line1"), 16, { color: "#2e1d10", wrap: tw });

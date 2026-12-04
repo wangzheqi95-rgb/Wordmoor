@@ -525,7 +525,8 @@ export class BattleScene extends Phaser.Scene {
     }
     setPose(this.oppSprite, "idle");
     setPose(this.youSprite, "idle");
-    if (!resuming) { this.light?.add(this.oppSprite, true); this.light?.add(this.youSprite, true); }
+    // fighters take half the time-of-day grade so their colours read (supervision 12/04: the yolk went grey at dawn)
+    if (!resuming) { this.light?.add(this.oppSprite, true, true); this.light?.add(this.youSprite, true, true); }
     // Human opponents share the hero art: mirror it so they face the player.
     this.oppSprite.setFlipX(!m.opponent.isBot);
     this.oppName.setText(`${this.displayName(m.opponent)}${m.opponent.isBot ? "" : `  · ${m.opponent.rating}`}`);
