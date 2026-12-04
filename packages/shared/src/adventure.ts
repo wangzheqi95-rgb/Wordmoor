@@ -52,19 +52,19 @@ export const CHAPTERS: ChapterSpec[] = [
       zh: ["水", "牛奶", "茶", "面包", "鸡蛋", "米饭", "苹果", "水果", "鱼", "肉", "咖啡", "早饭"],
     },
     // Four sub-themes of 3 words (docs/單字與關卡.md, draft G in docs/通關與小主題.html; 小黑 has not answered G/H yet).
-    // Only the index groups changed, so the word list, saves and stage ids stay as they were. The sprites are the
-    // old style-A monsters until the food monsters are drawn; the intended monster is in each comment.
+    // Only the index groups changed, so the word list, saves and stage ids stay as they were. Stages 1-1..1-5 use the
+    // drawn 麵包谷 monsters (art thread 2026-12-04); 1-6 and the boss keep stand-ins until theirs are redrawn.
     stages: [
       // ① 烤麵包島 bread, egg, breakfast -> 荷包蛋史萊姆 (fried-egg slime)
-      { id: "1-1", monster: "paperBat", hp: 60, bot: { rating: 900, accuracy: 0.4, meanMs: 5000 }, newWords: [3, 4, 11] },
+      { id: "1-1", monster: "breadBun", hp: 60, bot: { rating: 900, accuracy: 0.4, meanMs: 5000 }, newWords: [3, 4, 11] },
       // ② 牛奶茶河 milk, tea, water -> 茶壺精 (teapot spirit)
-      { id: "1-2", monster: "grimoire", hp: 70, bot: { rating: 920, accuracy: 0.42, meanMs: 4800 }, newWords: [1, 2, 0] },
+      { id: "1-2", monster: "teapotSprite", hp: 70, bot: { rating: 920, accuracy: 0.42, meanMs: 4800 }, newWords: [1, 2, 0] },
       // ③ 雲上果園 apple, fruit, coffee -> 蘋果毛毛蟲 (apple caterpillar)
-      { id: "1-3", monster: "candleGhost", hp: 80, bot: { rating: 950, accuracy: 0.45, meanMs: 4600 }, newWords: [6, 7, 10] },
+      { id: "1-3", monster: "appleCaterpillar", hp: 80, bot: { rating: 950, accuracy: 0.45, meanMs: 4600 }, newWords: [6, 7, 10] },
       // ④ 便當島 rice, fish, meat -> 便當寶箱怪 (lunchbox mimic; replaces the rice-ball monster)
-      { id: "1-4", monster: "quillOwl", hp: 90, bot: { rating: 980, accuracy: 0.48, meanMs: 4400 }, newWords: [5, 8, 9] },
+      { id: "1-4", monster: "bentoMimic", hp: 90, bot: { rating: 980, accuracy: 0.48, meanMs: 4400 }, newWords: [5, 8, 9] },
       // mixed ①+② -> 牛奶吐司兔 (milk-toast rabbit), on the toast-crust pier
-      { id: "1-5", monster: "waxCrab", hp: 100, bot: { rating: 1000, accuracy: 0.5, meanMs: 4200 }, newWords: [], ownWords: [3, 4, 11, 1, 2, 0] },
+      { id: "1-5", monster: "milkToastBunny", hp: 100, bot: { rating: 1000, accuracy: 0.5, meanMs: 4200 }, newWords: [], ownWords: [3, 4, 11, 1, 2, 0] },
       // mixed ③+④ -> 果醬烏鴉 (jam crow), on the cloud bridge
       { id: "1-6", monster: "stoneGolem", hp: 110, bot: { rating: 1050, accuracy: 0.52, meanMs: 4100 }, newWords: [], ownWords: [6, 7, 10, 5, 8, 9] },
     ],

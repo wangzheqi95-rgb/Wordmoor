@@ -210,7 +210,7 @@ export class AdventureScene extends Phaser.Scene {
     const r = boss ? 34 : 26;
     const made: Phaser.GameObjects.GameObject[] = [];
     const g = this.add.graphics(); made.push(g);
-    const fill = open ? (boss ? 0xe0703a : 0xf5b453) : 0x6b5f78;
+    const fill = open ? (boss ? 0xe0703a : 0xf5b453) : 0x5a4632;
     if (this.cover) {
       // a flat plate over the whole clearing, so no ring of dirt shows around the marker
       const rx = Math.max(r, this.cover[0] + 4), ry = Math.max(r * 0.8, this.cover[1] + 4);
@@ -222,7 +222,7 @@ export class AdventureScene extends Phaser.Scene {
       g.fillStyle(fill, 1).fillCircle(x, y, r);
       g.lineStyle(3, 0xfff6dc, open ? 1 : 0.4).strokeCircle(x, y, r);
     }
-    made.push(text(this, x, y, open ? label : "🔒", boss ? 15 : 14, { origin: 0.5, color: "#1a1423", bold: true }));
+    made.push(text(this, x, y, open ? label : "🔒", boss ? 15 : 14, { origin: 0.5, color: open ? "#1a1423" : "#efe6c8", bold: true }));
     if (!boss || stars) made.push(...this.starRow(x, y + Math.max(r, this.cover?.[1] ?? 0) + 12, stars));
     const z = this.add.zone(x, y, r * 2 + 10, r * 2 + 10).setInteractive({ useHandCursor: open });
     made.push(z);
@@ -236,7 +236,7 @@ export class AdventureScene extends Phaser.Scene {
     const out: Phaser.GameObjects.Text[] = [];
     const w = 17;
     for (let k = 0; k < 3; k++) {
-      out.push(text(this, cx + (k - 1) * w, y, "★", 17, { origin: 0.5, color: k < n ? "#ffd23f" : "#8b8494" }).setStroke("#1a1423", 4));
+      out.push(text(this, cx + (k - 1) * w, y, "★", 17, { origin: 0.5, color: k < n ? "#ffd23f" : "#a39580" }).setStroke("#1a1423", 4));
     }
     return out;
   }

@@ -108,7 +108,7 @@ describe("adventure stages", () => {
       ]);
       expect(en(ch.stages[4].ownWords!)).toEqual(["bread", "egg", "breakfast", "milk", "tea", "water"]);
       expect(en(ch.stages[5].ownWords!)).toEqual(["apple", "fruit", "coffee", "rice", "fish", "meat"]);
-      expect(ch.stages.map((s) => s.monster)).toEqual(["paperBat", "grimoire", "candleGhost", "quillOwl", "waxCrab", "stoneGolem"]);
+      expect(ch.stages.map((s) => s.monster)).toEqual(["breadBun", "teapotSprite", "appleCaterpillar", "bentoMimic", "milkToastBunny", "stoneGolem"]);
     });
 
     it("chapter 5 is ready but stays out of the playable list until its art and boss exist", () => {

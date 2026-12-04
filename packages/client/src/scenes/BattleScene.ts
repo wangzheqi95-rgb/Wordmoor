@@ -352,6 +352,8 @@ export class BattleScene extends Phaser.Scene {
   private heroFeetY(): number {
     if (!this.textures.exists(this.field())) return this.L.youSprite[1] + YOU_BOX / 2;
     // style A (x3, smaller): lift it so head to waist show above the question box, legs behind it (art review 2026-12-04)
+    // desktop (supervision 12/04): feet just above the question box, clear of the plates and the stalls
+    if (AvatarRenderer.useA(this) && !isPortrait(this)) return this.L.promptY - 8;
     if (AvatarRenderer.useA(this)) return this.L.youSprite[1] - Math.round(this.youSprite.displayHeight * 0.3);
     return this.L.youSprite[1];
   }

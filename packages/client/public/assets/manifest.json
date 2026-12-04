@@ -1228,6 +1228,36 @@
   },
   "monstersC": [
     {
+      "id": "breadBun",
+      "file": "monstersC/breadBun.png",
+      "frameWidth": 222,
+      "frameHeight": 201
+    },
+    {
+      "id": "teapotSprite",
+      "file": "monstersC/teapotSprite.png",
+      "frameWidth": 204,
+      "frameHeight": 159
+    },
+    {
+      "id": "appleCaterpillar",
+      "file": "monstersC/appleCaterpillar.png",
+      "frameWidth": 222,
+      "frameHeight": 93
+    },
+    {
+      "id": "bentoMimic",
+      "file": "monstersC/bentoMimic.png",
+      "frameWidth": 213,
+      "frameHeight": 183
+    },
+    {
+      "id": "milkToastBunny",
+      "file": "monstersC/milkToastBunny.png",
+      "frameWidth": 261,
+      "frameHeight": 285
+    },
+    {
       "id": "abacusCrab",
       "file": "monstersC/abacusCrab.png",
       "frameWidth": 134,
