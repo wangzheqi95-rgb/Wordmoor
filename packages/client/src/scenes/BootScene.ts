@@ -37,6 +37,8 @@ export class BootScene extends Phaser.Scene {
     this.entries = (manifest?.entries ?? []).filter((e) => artSample || (!/^(obj|furn)2x_/.test(e.key) && !(e.provided && isLazyEntry(e))));
     if (artSample) for (const p of manifest?.avatarParts2x ?? []) if (p.provided) this.load.image(`av2_${p.layer}_${p.id}`, `assets/${p.file}`);
     // Style A character (chosen 2026-11-28): used by battles and the scene pages
+    // A back-view battle hero (2026-12-04, art thread): 5 frames 72x76, feet centre at (32, 73): idle attack dodge hurt victory
+    this.load.image("hero_backA", "assets/sprites/battle/hero-back-a.png");
     if (manifest?.avatarA) {
       this.registry.set("avatarA", { frame: manifest.avatarA.frame, poses: manifest.avatarA.poses });
       this.load.image("ava_full", `assets/${manifest.avatarA.file}`);

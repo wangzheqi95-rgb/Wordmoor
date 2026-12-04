@@ -115,6 +115,22 @@ class HpBar {
 
 /** D battle hero height on screen (game px); the body is ~79% of its frame. */
 const D_BATTLE_H = 150;
+/** Style A drawn back-view battle strip: frame size and the feet centre inside each frame. */
+const HERO_A = { w: 72, h: 76, fx: 32, fy: 73 } as const;
+const HERO_A_FRAMES = ["idle", "attack", "dodge", "hurt", "victory"] as const;
+/** Texture of one frame of the A battle strip (cut from hero_backA, cached). */
+function heroAFrame(scene: Phaser.Scene, i: number): string {
+  const key = `heroA_${i}`;
+  if (scene.textures.exists(key)) return key;
+  const canvas = document.createElement("canvas");
+  canvas.width = HERO_A.w; canvas.height = HERO_A.h;
+  const c = canvas.getContext("2d")!;
+  c.imageSmoothingEnabled = false;
+  c.drawImage(scene.textures.get("hero_backA").getSourceImage() as HTMLImageElement, i * HERO_A.w, 0, HERO_A.w, HERO_A.h, 0, 0, HERO_A.w, HERO_A.h);
+  scene.textures.addCanvas(key, canvas);
+  return key;
+}
+
 /** Texture of one D battle pose (cut from the avd_battle sheet, cached). */
 function dBattlePose(scene: Phaser.Scene, pose: string): string {
   const key = `avdb_${pose}`;
@@ -491,9 +507,15 @@ export class BattleScene extends Phaser.Scene {
       this.youSprite.setY(this.heroFeetY());
     } else if (AvatarRenderer.useA(this)) {
       // style A stands in for the hero (the Settings / look page can switch back to the classic art)
+      if (this.textures.exists("hero_backA")) {
+        // drawn back-view poses (art thread 2026-12-04): cut per frame, anchored at the feet centre, x3 nearest
+        const poses = Object.fromEntries(HERO_A_FRAMES.map((k, i) => [k, heroAFrame(this, i)])) as Record<Pose | "dodge", string>;
+        this.youSprite.setData("aPoses", poses).setTexture(poses.idle).setOrigin(HERO_A.fx / HERO_A.w, HERO_A.fy / HERO_A.h).setScale(A_SCALE).setVisible(true);
+      } else {
       const r = new AvatarRenderer(this, "a");
       const poses = Object.fromEntries(Object.entries(A_POSE).map(([k, p]) => [k, r.poseA(p, "battle")])) as Record<Pose, string>;
       this.youSprite.setData("aPoses", poses).setTexture(poses.idle).setOrigin(0.5, 1).setScale(A_SCALE).setVisible(true);
+      }
       this.youSprite.setY(this.heroFeetY());
     } else {
       fitSprite(this.youSprite.setTexture(m.you.sprite), this.textures.exists(BG_KEY) || this.textures.exists(this.field()) ? YOU_BOX : SPRITE_BOX).setVisible(true);
