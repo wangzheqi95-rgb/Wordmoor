@@ -39,7 +39,8 @@ export class AvatarScene extends Phaser.Scene {
     this.cfg = structuredClone(state.avatar ?? defaultAvatar());
     this.values = [];
     const useA = AvatarRenderer.useA(this);
-    const px = portrait ? W / 2 : W * 0.28, py = portrait ? 330 : H - 110;
+    // style A has no pickers yet: the character stands in the middle
+    const px = portrait || useA ? W / 2 : W * 0.28, py = portrait ? 330 : useA ? H - 150 : H - 110;
     const S = portrait ? 6 : 7;
     if (useA && this.textures.exists("scene_house-hut")) {
       // C look (2026-11-28): the player's cozy room behind the mirror-like preview; a dim veil keeps the pickers readable
@@ -96,6 +97,9 @@ export class AvatarScene extends Phaser.Scene {
       { label: "avatar.bottomColor", get: color("bottom"), step: stepColor("bottom") },
       { label: "avatar.shoes", get: parts("shoes"), step: stepPart("shoes") },
     ];
+    // style A is one finished character: its pickers would change nothing on screen and look broken, so hide them
+    // until the layered parts exist (play review 2026-12-04)
+    if (useA) this.rows = [];
 
     // pickers: two columns in landscape, one compact column block in portrait
     const cols = portrait ? 2 : 1;
@@ -114,10 +118,15 @@ export class AvatarScene extends Phaser.Scene {
     });
 
     const by = H - 34, bw = Math.min(190, (W - 48) / 3);
-    button(this, W / 2 - bw - 12, by, bw, 46, t("avatar.random"), () => { this.cfg = randomAvatar(); this.changed(); }, 17);
-    // v3.6: in a hurry? keep the default look now, change it later from "My look"
-    if (!this.fromMenu) button(this, W / 2, by, bw, 46, t("avatar.useDefault"), () => { this.cfg = defaultAvatar(); this.done(); }, 15);
-    button(this, W / 2 + bw + 12, by, bw, 46, t("avatar.done"), () => this.done(), 17);
+    if (useA) {
+      // one fixed look: just carry on (random / default would do nothing)
+      button(this, W / 2, by, bw, 46, t("avatar.done"), () => this.done(), 17);
+    } else {
+      button(this, W / 2 - bw - 12, by, bw, 46, t("avatar.random"), () => { this.cfg = randomAvatar(); this.changed(); }, 17);
+      // v3.6: in a hurry? keep the default look now, change it later from "My look"
+      if (!this.fromMenu) button(this, W / 2, by, bw, 46, t("avatar.useDefault"), () => { this.cfg = defaultAvatar(); this.done(); }, 15);
+      button(this, W / 2 + bw + 12, by, bw, 46, t("avatar.done"), () => this.done(), 17);
+    }
     this.refresh();
   }
 

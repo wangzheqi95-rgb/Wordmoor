@@ -16,7 +16,7 @@ import { t } from "../i18n";
 import { music } from "../music";
 import { sound } from "../sound";
 import { speakAlways } from "../speech";
-import { state } from "../state";
+import { save, state } from "../state";
 import { button, fitSprite, isPortrait, panel, text } from "../ui";
 
 /** The C chapter map (1376x768) and its 7 clearings, marked by hand on the art: market, bakery, bridge,
@@ -39,11 +39,15 @@ export class AdventureScene extends Phaser.Scene {
   private overlay: Phaser.GameObjects.Container | null = null;
   /** Pixels dragged since the last press (portrait map panning). */
   private dragged = 0;
+  /** First run: 老墨水 introduces the fog and takes the player to the first monster. */
+  private intro = false;
 
   constructor() { super("Adventure"); }
 
   /** Which chapter to show (default: the furthest open one). */
-  init(data: { chapterId?: string }): void {
+  init(data: { chapterId?: string; intro?: boolean }): void {
+    // Phaser keeps the last start data when a later start passes none: show the intro only once
+    this.intro = !!data?.intro && !state.introDone;
     const stars = state.learning ? starsFor(state.learning) : {};
     const open = CHAPTERS.filter((c) => chapterUnlocked(c, stars));
     this.chapter = CHAPTERS.find((c) => c.id === data?.chapterId) ?? open[open.length - 1] ?? CHAPTERS[0];
@@ -151,6 +155,45 @@ export class AdventureScene extends Phaser.Scene {
       box.fillStyle(0x1a1423, 0.8).fillRoundedRect(W / 2 - 220, H / 2 - 34, 440, 68, 10);
       text(this, W / 2, H / 2, `🔒 ${t("adv.chapterLocked")}`, 17, { origin: 0.5, color: "#f5b453", bold: true, wrap: 420, align: "center" });
     }
+    if (this.intro) this.openIntro();
+  }
+
+  /** Inkwell portrait for 老墨水 until its art exists: a small pixel bottle drawn in code. */
+  private inkwell(x: number, y: number, s = 6): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics({ x: x - 6 * s, y: y - 8 * s });
+    const px = (c: number, rows: string[]) => rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === "#") g.fillStyle(c, 1).fillRect(i * s, j * s, s, s); }));
+    px(0x2e1d10, ["....####....", "...#....#...", "...#....#...", "..##....##..", ".#........#.", "#..........#", "#..........#", "#..........#", "#..........#", "#..........#", ".#........#.", "..########.."]);
+    px(0xc98a4b, ["", "....####....", "....####...."]); // cork
+    px(0x2c4a8a, ["", "", "", "", "", "", ".##########.", ".##########.", ".##########.", ".##########.", "..########.."]); // ink
+    px(0xdfe9ff, ["", "", "", "", "", "", "", "..#.......", "..#......."]); // shine
+    px(0x1a1423, ["", "", "", "", "", "", "", "", "....#..#....", "............", ".....##....."]); // face
+    return g;
+  }
+
+  /** 老墨水's first-run talk: the fog, how waking monsters works, then straight to stage 1 (or the town). */
+  private openIntro(): void {
+    this.closeOverlay();
+    state.introDone = true;
+    save();
+    const W = this.scale.width, H = this.scale.height;
+    const pw = Math.min(560, W - 30), ph = 300, x0 = (W - pw) / 2, y0 = (H - ph) / 2;
+    const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0).setInteractive(), panel(this, x0, y0, pw, ph, 0xfff6dc)];
+    items.push(this.inkwell(x0 + 60, y0 + 92, pw < 420 ? 5 : 6));
+    items.push(text(this, x0 + 60, y0 + 160, t("intro.name"), 16, { origin: 0.5, color: "#5c3220", bold: true }));
+    const tx = x0 + 120, tw = pw - 140;
+    const l1 = text(this, tx, y0 + 22, t("intro.line1"), 16, { color: "#2e1d10", wrap: tw });
+    const l2 = text(this, tx, l1.y + l1.height + 12, t("intro.line2"), 16, { color: "#2e1d10", wrap: tw });
+    items.push(l1, l2);
+    // long languages on a narrow phone: shrink until both lines sit above the buttons
+    for (let size = 15; l2.y + l2.height > y0 + ph - 64 && size >= 12; size--) {
+      l1.setFontSize(size); l2.setFontSize(size); l2.setY(l1.y + l1.height + 10);
+    }
+    const go = () => { this.closeOverlay(); this.startStage(0); };
+    const bw = Math.min(200, (pw - 40) / 2);
+    items.push(button(this, W / 2 - bw / 2 - 8, y0 + ph - 34, bw, 46, t("intro.go"), go, 18).container);
+    items.push(button(this, W / 2 + bw / 2 + 8, y0 + ph - 34, bw, 46, t("intro.skip"), () => goHome(this), 15).container);
+    this.overlay = this.add.container(0, 0, items).setDepth(100);
+    this.onEnter = go;
   }
 
   private node(layer: Phaser.GameObjects.Container | null, x: number, y: number, label: string, stars: number, open: boolean, boss: boolean, onTap: () => void): void {

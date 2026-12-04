@@ -1,14 +1,18 @@
 /**
- * First-run order (企劃書, 小黑): title page -> languages -> make your look -> placement quiz -> menu.
+ * First-run order (企劃書, 小黑): title page -> languages -> make your look -> placement quiz -> 老墨水's intro and the first monster -> town.
  * Each step calls next() when done; it skips steps already completed.
  */
 import type Phaser from "phaser";
+import { CHAPTERS } from "@lingo/shared";
+import { starsFor } from "./adventure";
 import { state } from "./state";
 
 export function nextStep(scene: Phaser.Scene): void {
   if (!state.learning) scene.scene.start("Language");
   else if (!state.avatar) scene.scene.start("Avatar");
   else if (!state.bands[state.learning]) scene.scene.start("Placement");
+  // first run: 老墨水 takes the new player straight to the first monster (企劃書: first monster within 90 seconds)
+  else if (!state.introDone && !starsFor(state.learning)[CHAPTERS[0].stages[0].id]) scene.scene.start("Adventure", { chapterId: CHAPTERS[0].id, intro: true });
   else goHome(scene);
 }
 

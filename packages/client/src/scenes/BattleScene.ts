@@ -405,7 +405,8 @@ export class BattleScene extends Phaser.Scene {
     const bs = styleA ? (isPortrait(this) ? 2 : Math.max(2, Math.floor((L.promptH - 8) / 30))) : Math.max(2, Math.floor((L.promptH - 8) / 32));
     const bx = styleA ? (isPortrait(this) ? 62 : 165) : 34 + 12 * bs;
     // D hero (2026-11-29): the small portrait matches the battle hero; its reactions (cheer, slump) are not drawn yet
-    this.buddy = AvatarRenderer.styleD(this)
+    // 小黑 2026-12-04 (art review): the battle hero and this portrait use style A until A's back view is drawn
+    this.buddy = AvatarRenderer.styleD(this) && !styleA
       ? new AvatarSprite(this, new AvatarRenderer(this, "d"), state.avatar ?? defaultAvatar(), bx, L.promptY + L.promptH - 2, (L.promptH - 14) / (AvatarRenderer.dFrame(this).h * 0.8), "battle")
       : new AvatarSprite(this, new AvatarRenderer(this, styleA ? "a" : 1), state.avatar ?? defaultAvatar(), bx, L.promptY + L.promptH - 4, bs, "battle");
     this.roundText = text(this, 32, L.promptY + 6, "", 14, { color: UI.textDim });
@@ -478,7 +479,7 @@ export class BattleScene extends Phaser.Scene {
       this.oppSprite.setTexture("cm_stoneGolem", 0).setOrigin(0.5, 1).setScale(1).setVisible(true);
       this.placeMonster();
     } else fitSprite(this.oppSprite.setTexture(this.textures.exists(m.opponent.sprite) ? m.opponent.sprite : "stoneGolem"), SPRITE_BOX).setVisible(true);
-    if (this.textures.exists("avd_battle")) {
+    if (this.textures.exists("avd_battle") && !AvatarRenderer.useA(this)) {
       // D back-view battle hero (2026-11-29): idle / attack / dodge / hurt / victory, ~150 px tall, bottom-left
       const poses = { idle: dBattlePose(this, "idle"), attack: dBattlePose(this, "attack"), hurt: dBattlePose(this, "hurt"), victory: dBattlePose(this, "victory"), dodge: dBattlePose(this, "dodge") };
       const fh = (this.registry.get("avatarD") as { battle?: { frameH: number } } | undefined)?.battle?.frameH ?? 115;

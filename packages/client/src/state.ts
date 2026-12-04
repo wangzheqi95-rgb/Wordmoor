@@ -26,6 +26,8 @@ export interface LocalState {
   pendingWeekly?: OfflineBattleEntry[];
   /** The chapter lobby the player is in (design doc §24; "ch1" when unset). */
   lobby?: string;
+  /** The first-run intro (老墨水 takes the new 字行者 to the first monster) was shown (play review 2026-12-04). */
+  introDone?: boolean;
 }
 
 export interface ClientSettings {
@@ -114,6 +116,7 @@ function parse(raw: string | null): LocalState | null {
     if (!isLearningLang(k) || !Array.isArray(list)) { delete s.review[k as LearningLang]; continue; }
     s.review[k as LearningLang] = list.filter((r: ReviewItem) => isObj(r) && typeof r.entryId === "string" && Number.isFinite(r.box) && Number.isFinite(r.dueAt));
   }
+  if (s.introDone !== undefined && typeof s.introDone !== "boolean") delete s.introDone;
   if (s.lobby !== undefined && (typeof s.lobby !== "string" || !/^ch\d+$/.test(s.lobby))) delete s.lobby;
   // adventure stars: 1-3 per stage / boss id
   if (s.adventure !== undefined) {

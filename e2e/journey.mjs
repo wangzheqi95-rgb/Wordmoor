@@ -44,7 +44,11 @@ async function find(page, label, exact = true) {
 async function tap(page, label, exact = true) {
   let pos = null;
   for (let i = 0; i < 40 && !pos; i++) { pos = await find(page, label, exact); if (!pos) await page.waitForTimeout(150); }
-  if (!pos) throw new Error(`nothing labelled "${label}" on screen`);
+  if (!pos) {
+    await page.screenshot({ path: "/tmp/wm-tapfail.png" }).catch(() => {});
+    const scenes = await page.evaluate(() => window.__game.scene.getScenes(true).map((s) => s.scene.key)).catch(() => []);
+    throw new Error(`nothing labelled "${label}" on screen (active: ${scenes.join(", ")}; screenshot /tmp/wm-tapfail.png)`);
+  }
   await page.mouse.click(pos.x, pos.y);
   await page.waitForTimeout(250);
 }
@@ -73,7 +77,8 @@ async function journey(tag, viewport) {
 
   // make your look
   await waitScene(page, "Avatar");
-  await tap(page, "隨機");
+  // style A is one fixed look: its pickers and "random" are hidden until outfits exist (2026-12-04)
+  assert(!(await find(page, "隨機")), `${tag}: the look page hides pickers that would not change style A`);
   await shot("2-avatar");
   await tap(page, "完成");
 
@@ -99,6 +104,12 @@ async function journey(tag, viewport) {
     await page.mouse.click(pos.x, pos.y);
     await page.waitForTimeout(900);
   }
+  // first run: 老墨水's intro on the chapter 1 map (2026-12-04); "look around town first" goes to the town
+  await waitScene(page, "Adventure", 20000);
+  await page.waitForTimeout(500);
+  await shot("2b-intro");
+  await tap(page, "先逛逛小鎮");
+  assert(true, `${tag}: after the placement quiz 老墨水's intro opens the first monster's map`);
   // the town is the home screen (lobby): no button menu after the first-run steps
   await waitScene(page, "Town", 20000);
   await page.waitForFunction(() => !!window.__game.scene.getScene("Town").me, null, { timeout: 20000 });
@@ -136,6 +147,8 @@ async function journey(tag, viewport) {
   await shot("5-card");
   await tap(page, "開戰！");
   await waitScene(page, "Battle", 20000);
+  await page.waitForTimeout(1500);
+  await shot("5b-battle");
   for (let n = 0; n < 400; n++) {
     if ((await active(page)).includes("Result")) break;
     const target = await page.evaluate(() => {
