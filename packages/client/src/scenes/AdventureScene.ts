@@ -22,10 +22,13 @@ import { button, fitSprite, isPortrait, panel, text } from "../ui";
 /** The C chapter map (1376x768) and its 7 clearings, marked by hand on the art: market, bakery, bridge,
  *  orchard, fish market, farm kitchen, stone gate (boss). */
 const MAP_KEY = "bg_chapter1_map";
-const CH1_MAP_SPOTS: [number, number][] = [[195, 672], [285, 380], [568, 352], [742, 528], [928, 528], [892, 276], [1213, 220]];
+// 麵包谷 map (art thread 2026-12-04, bridge fix): baking slope, milk river, apple orchard, rice-field stream, breakfast
+// market, picnic meadow, oven castle (boss); centres measured from the dirt clearings
+const CH1_MAP_SPOTS: [number, number][] = [[253, 620], [356, 528], [630, 409], [821, 343], [928, 532], [1125, 486], [1062, 343]];
 /** Chapter maps (C art) and their stage spots; a chapter without its map yet uses the drawn placeholder. */
-const MAPS: Record<string, { key: string; spots: [number, number][] }> = {
-  ch1: { key: MAP_KEY, spots: CH1_MAP_SPOTS },
+const MAPS: Record<string, { key: string; spots: [number, number][]; clearing?: [number, number] }> = {
+  // clearing: half-axes of the dirt clearings in map px, so the stage marker covers the whole patch (supervision 12/04)
+  ch1: { key: MAP_KEY, spots: CH1_MAP_SPOTS, clearing: [46, 31] },
   // gate, corridor, library, music room, sports field, garden, clock tower (clearings picked by eye on the 1376x768 map)
   ch2: { key: "bg_chapter2_map", spots: [[840, 630], [315, 630], [210, 340], [545, 445], [1120, 565], [1190, 305], [840, 180]] },
   // small station, bus stop, by the river, shops, park, hospital, big station platform (boss; the map has six clearings)
@@ -39,6 +42,8 @@ export class AdventureScene extends Phaser.Scene {
   private overlay: Phaser.GameObjects.Container | null = null;
   /** Pixels dragged since the last press (portrait map panning). */
   private dragged = 0;
+  /** Half-axes (screen px) a stage marker must cover on the current map; null = plain round markers. */
+  private cover: [number, number] | null = null;
   /** First run: 老墨水 introduces the fog and takes the player to the first monster. */
   private intro = false;
 
@@ -85,6 +90,7 @@ export class AdventureScene extends Phaser.Scene {
     let pts: { x: number; y: number }[];
     let layer: Phaser.GameObjects.Container | null = null;
     const map = MAPS[this.chapter.id];
+    this.cover = null;
     const locked = !chapterUnlocked(this.chapter, stars);
     if (map && map.spots.length === n && this.textures.exists(map.key)) {
       // the C chapter map: markers on its clearings; portrait shows the full height and drags sideways
@@ -95,6 +101,7 @@ export class AdventureScene extends Phaser.Scene {
       layer = this.add.container(0, portrait ? 56 : (H - mapH) / 2);
       layer.add(this.add.image(0, 0, mapKey).setOrigin(0).setScale(sc));
       pts = map.spots.map(([x, y]) => ({ x: x * sc, y: y * sc }));
+      if (map.clearing) this.cover = [map.clearing[0] * sc, map.clearing[1] * sc];
       const minX = Math.min(0, W - mapW);
       if (portrait) {
         // start on the furthest open stage
@@ -203,11 +210,20 @@ export class AdventureScene extends Phaser.Scene {
     const r = boss ? 34 : 26;
     const made: Phaser.GameObjects.GameObject[] = [];
     const g = this.add.graphics(); made.push(g);
-    g.fillStyle(0x1a1423, 1).fillCircle(x, y + 3, r + 3);
-    g.fillStyle(open ? (boss ? 0xe0703a : 0xf5b453) : 0x6b5f78, 1).fillCircle(x, y, r);
-    g.lineStyle(3, 0xfff6dc, open ? 1 : 0.4).strokeCircle(x, y, r);
+    const fill = open ? (boss ? 0xe0703a : 0xf5b453) : 0x6b5f78;
+    if (this.cover) {
+      // a flat plate over the whole clearing, so no ring of dirt shows around the marker
+      const rx = Math.max(r, this.cover[0] + 4), ry = Math.max(r * 0.8, this.cover[1] + 4);
+      g.fillStyle(0x1a1423, 1).fillEllipse(x, y + 3, rx * 2 + 6, ry * 2 + 6);
+      g.fillStyle(fill, 1).fillEllipse(x, y, rx * 2, ry * 2);
+      g.lineStyle(3, 0xfff6dc, open ? 1 : 0.4).strokeEllipse(x, y, rx * 2, ry * 2);
+    } else {
+      g.fillStyle(0x1a1423, 1).fillCircle(x, y + 3, r + 3);
+      g.fillStyle(fill, 1).fillCircle(x, y, r);
+      g.lineStyle(3, 0xfff6dc, open ? 1 : 0.4).strokeCircle(x, y, r);
+    }
     made.push(text(this, x, y, open ? label : "🔒", boss ? 15 : 14, { origin: 0.5, color: "#1a1423", bold: true }));
-    if (!boss || stars) made.push(...this.starRow(x, y + r + 12, stars));
+    if (!boss || stars) made.push(...this.starRow(x, y + Math.max(r, this.cover?.[1] ?? 0) + 12, stars));
     const z = this.add.zone(x, y, r * 2 + 10, r * 2 + 10).setInteractive({ useHandCursor: open });
     made.push(z);
     // a drag across the map (portrait) is not a tap on a stage
