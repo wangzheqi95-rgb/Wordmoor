@@ -260,9 +260,12 @@ export class TownScene extends Phaser.Scene {
 
   /** A floating sign over each place you can use (data: town/spots.ts); tap it to walk there and open it. */
   private drawSpots(): void {
+    // phones: about 16 css px on screen (the map is zoomed, the 540-wide game shown at ~x0.72; review 2026-12-04)
+    const portrait = isPortrait(this), zoom = this.cameras.main.zoom || 1;
+    const size = portrait ? Math.max(11, Math.round(22 / zoom)) : 11;
     for (const sp of this.spots) {
-      const label = text(this, 7, 0, t(sp.labelKey), 11, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2b1d33", 4);
-      const ic = pixelIcon(this, -label.width / 2, 0, sp.icon, 1);
+      const label = text(this, 7, 0, t(sp.labelKey), size, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2b1d33", portrait ? 5 : 4);
+      const ic = pixelIcon(this, -label.width / 2 - (size - 11) / 2, 0, sp.icon, size >= 16 ? 2 : 1);
       const parts: Phaser.GameObjects.GameObject[] = ic ? [ic.setOrigin(0.5), label] : [label.setX(0).setText(`${sp.icon} ${t(sp.labelKey)}`)];
       const c = this.add.container(sp.at.x, sp.at.y, parts).setDepth(5000).setSize(label.width + 24, label.height + 8);
       this.spotSigns.push(c);
