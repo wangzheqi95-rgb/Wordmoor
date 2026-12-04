@@ -861,7 +861,7 @@ export class TownScene extends Phaser.Scene {
       const n = Math.hypot(hx, hy); vx = hx / n; vy = hy / n;
     } else if (this.path.length && !blocked) {
       const wp = this.path[0], dx = wp.x - a.pos.x, dy = wp.y - a.pos.y, d = Math.hypot(dx, dy);
-      if (d < 1.5) { this.path.shift(); if (!this.path.length) { a.speed = 0; return 0; } return this.walkMe(a, dt); }
+      if (d < 3) { this.path.shift(); if (!this.path.length) { a.speed = 0; return 0; } return this.walkMe(a, dt); }
       vx = dx / d; vy = dy / d;
       // slow down into the last waypoint
       if (this.path.length === 1 && d < this.speedPx * 0.08) { const dd = Math.min(d, this.speedPx * dt); return this.stepFeet(a, vx, vy, dd); }
@@ -872,7 +872,8 @@ export class TownScene extends Phaser.Scene {
     if (a.speed < 4) { a.speed = want ? a.speed : 0; if (!want) return 0; }
     const moved = this.stepFeet(a, a.dir.x, a.dir.y, a.speed * dt);
     if (!moved && (vx || vy)) a.speed = 0;
-    if (!moved && this.path.length) this.path = []; // walked into something: stop
+    // walked into something: stop (a frame with almost no time passing moves nothing, and is not a wall)
+    if (!moved && this.path.length && a.speed * dt > 0.5) this.path = [];
     return moved;
   }
 

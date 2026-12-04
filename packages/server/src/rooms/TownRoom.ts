@@ -18,6 +18,8 @@ interface Present {
   client: Client;
   room: TownRoom;
   lastStep: number;
+  /** Steps the player may still take right now (refills one per TOWN.minStepMs, up to 3). */
+  stepBudget?: number;
   bucket?: Bucket;
   blocked: Set<string>;
   chatFreeText: boolean;
@@ -113,10 +115,16 @@ export class TownRoom extends Room {
     if (!me || !Number.isInteger(m?.x) || !Number.isInteger(m?.y)) return;
     const now = Date.now();
     const dx = Math.abs(m.x - me.player.x), dy = Math.abs(m.y - me.player.y);
-    if (dx > 1 || dy > 1 || !lobbyWalkable(this.lobby, m.x, m.y) || now - me.lastStep < TOWN.minStepMs) {
+    // Walking diagonally past a cell corner changes the x cell and then the y cell a few ms apart, and a slow frame
+    // can skip a cell: allow up to 2 cells per message from a small step budget (one step per minStepMs, burst of 3),
+    // so a normal walk is never snapped back (direction review 12/04: the walk to the adventure gate stopped halfway).
+    const need = Math.max(dx, dy);
+    const budget = Math.min(3, (me.stepBudget ?? 3) + (now - me.lastStep) / TOWN.minStepMs);
+    if (need > 2 || !lobbyWalkable(this.lobby, m.x, m.y) || (need > 0 && budget < need)) {
       c.send(TOWN_MSG.moveRejected, { x: me.player.x, y: me.player.y, px: me.player.px, py: me.player.py });
       return;
     }
+    me.stepBudget = budget - need;
     me.lastStep = now;
     const f = feetInCell(m.x, m.y, m.px, m.py);
     me.player.x = m.x;
