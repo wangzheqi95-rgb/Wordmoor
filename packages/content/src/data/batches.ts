@@ -53,6 +53,13 @@ import enB1e from "./en-b1e.js";
 import jaB1e from "./ja-b1e.js";
 import esB1e from "./es-b1e.js";
 import zhB1e from "./zh-b1e.js";
+import enAdv1 from "./en-adv1.js";
+import jaAdv1 from "./ja-adv1.js";
+import zhAdv1 from "./zh-adv1.js";
+import enAdv2 from "./en-adv2.js";
+import jaAdv2 from "./ja-adv2.js";
+import esAdv2 from "./es-adv2.js";
+import zhAdv2 from "./zh-adv2.js";
 export const BATCHES: { lang: LearningLang; name: string; text: string }[] = [
   { lang: "en", name: "en-a1", text: enA1 },
   { lang: "en", name: "en-a2", text: enA2 },
@@ -108,4 +115,12 @@ export const BATCHES: { lang: LearningLang; name: string; text: string }[] = [
   { lang: "ja", name: "ja-b1e", text: jaB1e },
   { lang: "es", name: "es-b1e", text: esB1e },
   { lang: "zh", name: "zh-b1e", text: zhB1e },
+  // adventure words (2026-12-04, words-and-stages thread): what the five chapters need that the bank lacked, drafts
+  { lang: "en", name: "en-adv1", text: enAdv1 },
+  { lang: "ja", name: "ja-adv1", text: jaAdv1 },
+  { lang: "zh", name: "zh-adv1", text: zhAdv1 },
+  { lang: "en", name: "en-adv2", text: enAdv2 },
+  { lang: "ja", name: "ja-adv2", text: jaAdv2 },
+  { lang: "es", name: "es-adv2", text: esAdv2 },
+  { lang: "zh", name: "zh-adv2", text: zhAdv2 },
 ];
