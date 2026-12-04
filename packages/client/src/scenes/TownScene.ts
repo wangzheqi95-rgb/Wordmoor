@@ -396,35 +396,40 @@ export class TownScene extends Phaser.Scene {
     this.hudRects = [];
     const glass = (x: number, y: number, w: number, h: number, fill = UI.panel) => { this.hudRects.push({ x: x - 4, y: y - 4, w: w + 8, h: h + 8 }); const g = this.add.graphics(); drawFrame(g, x, y, w, h, fill); return this.ui(g); };
     // player pill
-    const cw = portrait ? 184 : 214, ch = 50;
+    // phones show the 540-wide game at ~390 css px (x0.72): sizes here are picked so text and numbers are >= 16 css px
+    // and buttons >= 44 css px there (art standard §6, review 2026-12-04)
+    const cw = portrait ? 236 : 214, ch = portrait ? 64 : 50;
     glass(12, 12, cw, ch);
     const ring = this.ui(this.add.graphics());
-    ring.fillStyle(0xc89a5a, 1).fillRect(18, 18, 38, 38).fillStyle(0x2a1b12, 1).fillRect(20, 20, 34, 34);
+    const ry = portrait ? 7 : 0; // centre the head ring in the taller phone pill
+    ring.fillStyle(0xc89a5a, 1).fillRect(18, 18 + ry, 38, 38).fillStyle(0x2a1b12, 1).fillRect(20, 20 + ry, 34, 34);
     if (AvatarRenderer.useA(this)) {
       const hs = 1.45, cx0 = 8, cy0 = 9;
-      const head = this.add.image(37 - 11 * hs, 37 - 12 * hs, new AvatarRenderer(this, "a").poseA("frontStand", "soft")).setOrigin(0).setScale(hs).setCrop(cx0, cy0, 22, 24);
-      const m = this.add.graphics().fillRect(20, 20, 34, 34).setVisible(false);
+      const head = this.add.image(37 - 11 * hs, 37 + ry - 12 * hs, new AvatarRenderer(this, "a").poseA("frontStand", "soft")).setOrigin(0).setScale(hs).setCrop(cx0, cy0, 22, 24);
+      const m = this.add.graphics().fillRect(20, 20 + ry, 34, 34).setVisible(false);
       head.setMask(m.createGeometryMask());
       this.ui(m); this.ui(head);
-      head.setPosition(37 - (cx0 + 11) * hs, 37 - (cy0 + 12) * hs);
+      head.setPosition(37 - (cx0 + 11) * hs, 37 + ry - (cy0 + 12) * hs);
     }
-    const name = this.ui(text(this, 64, 27, state.account?.name ?? "", 14, { origin: [0, 0.5], bold: true }));
-    const level = this.ui(text(this, 64, 46, "Lv –", 11, { origin: [0, 0.5], color: UI.textDim }));
+    const name = this.ui(text(this, 64, portrait ? 31 : 27, state.account?.name ?? "", portrait ? 21 : 14, { origin: [0, 0.5], bold: true }));
+    const level = this.ui(text(this, 64, portrait ? 56 : 46, "Lv –", portrait ? 17 : 11, { origin: [0, 0.5], color: UI.textDim }));
     const cardZone = this.ui(this.add.zone(12, 12, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true }));
     cardZone.on("pointerup", () => { sound.play("click"); this.scene.start("Avatar", { fromMenu: true }); });
     // place + coins pills
-    const small = (x: number, y: number, w: number) => glass(x, y, w, 24, 0x2e1f16);
-    small(12, 70, portrait ? 84 : 96);
-    this.ui(this.add.image(19, 82, iconKey(this, "pin")!).setOrigin(0, 0.5));
-    this.ui(text(this, 34, 82, t("app.title"), 12, { origin: [0, 0.5] }));
-    const cx = 12 + (portrait ? 84 : 96) + 8;
-    small(cx, 70, 82);
+    const sh = portrait ? 38 : 24, sy = 12 + ch + 8, sm = sy + sh / 2, pw = portrait ? 112 : 96, cwp = portrait ? 112 : 82;
+    const small = (x: number, y: number, w: number) => glass(x, y, w, sh, 0x2e1f16);
+    small(12, sy, pw);
+    this.ui(this.add.image(19, sm, iconKey(this, "pin")!).setOrigin(0, 0.5).setScale(portrait ? 2 : 1));
+    this.ui(text(this, portrait ? 44 : 34, sm, t("app.title"), portrait ? 20 : 12, { origin: [0, 0.5] }));
+    const cx = 12 + pw + 8;
+    small(cx, sy, cwp);
     const coinG = this.ui(this.add.graphics());
-    coinG.fillStyle(0x8a5a14, 1).fillCircle(cx + 14, 82, 7).fillStyle(0xf5c84a, 1).fillCircle(cx + 14, 82, 6).fillStyle(0xfff0a0, 1).fillRect(cx + 11, 78, 2, 4);
-    const coins = this.ui(text(this, cx + 74, 82, "–", 12, { origin: [1, 0.5], bold: true, color: "#f5d36a" }));
+    const cr = portrait ? 10 : 7, ccx = cx + (portrait ? 18 : 14);
+    coinG.fillStyle(0x8a5a14, 1).fillCircle(ccx, sm, cr).fillStyle(0xf5c84a, 1).fillCircle(ccx, sm, cr - 1).fillStyle(0xfff0a0, 1).fillRect(ccx - 3, sm - 4, 2, 4);
+    const coins = this.ui(text(this, cx + cwp - 8, sm, "–", portrait ? 21 : 12, { origin: [1, 0.5], bold: true, color: "#f5d36a" }));
     this.hudCard = { name, level, coins, rating: level };
     // top right toolbar
-    const tools: [string, string, () => void][] = [
+    const allTools: [string, string, () => void][] = [
       ["🏆", t("menu.leaderboard"), () => this.scene.start("Leaderboard")],
       // (🛒 drew grey in the system emoji font and read as a disabled button, 2026-12-03)
       ["🏪", t("menu.shop"), () => this.scene.start("Shop")],
@@ -433,37 +438,39 @@ export class TownScene extends Phaser.Scene {
       ["☰", t("town.menu"), () => this.scene.start("Menu")],
       ["⚙", t("menu.settings"), () => this.scene.start("Settings")],
     ];
-    const tb = portrait ? 34 : 38, tg = portrait ? 8 : 10, tw = tools.length * tb + (tools.length - 1) * tg, tx = W - tw - 14;
+    // phones: three big buttons (shop, friends, menu); leaderboard, look and settings are one tap away in the menu
+    const tools = portrait ? allTools.filter(([icon]) => icon === "🏪" || icon === "👥" || icon === "☰") : allTools;
+    const tb = portrait ? 60 : 38, tg = portrait ? 8 : 10, tw = tools.length * tb + (tools.length - 1) * tg, tx = W - tw - 14;
     this.hudRects.push({ x: tx - 4, y: 12, w: tw + 8, h: tb + 8 });
     tools.forEach(([icon, , fn], i) => {
       const x = tx + i * (tb + tg) + tb / 2, y = 16 + tb / 2;
-      const px = pixelIcon(this, 0, 0, icon, 2);
-      const bt = button(this, x, y, tb, tb, px ? "" : icon, fn, portrait ? 15 : 17);
+      const px = pixelIcon(this, 0, 0, icon, portrait ? 3 : 2);
+      const bt = button(this, x, y, tb, tb, px ? "" : icon, fn, portrait ? 22 : 17);
       if (px) bt.container.add(px);
       bt.container.setName(icon); // tests find icon-only buttons by name (e2e clickText)
       this.ui(bt.container);
-      if (icon === "👥") this.friendsBadge = this.ui(text(this, x + tb / 2 - 2, y - tb / 2 + 2, "", 14, { origin: 0.5, bold: true, color: "#ff7a5c" }));
+      if (icon === "👥") this.friendsBadge = this.ui(text(this, x + tb / 2 - 4, y - tb / 2 + 4, "", portrait ? 24 : 14, { origin: 0.5, bold: true, color: "#ff7a5c" }));
     });
     // today's goals card
-    const gw = portrait ? 172 : 214, gx = W - gw - 14, gy = 16 + tb + 18;
+    const gw = portrait ? 236 : 214, gx = W - gw - 14, gy = 16 + tb + 18;
     // one line on every screen (review 2026-12-03: the open card hid the duel bench sign); tap opens the full list
-    const gh = 44;
+    const gh = portrait ? 60 : 44, gt = portrait ? 20 : 14;
     glass(gx, gy, gw, gh);
-    this.goalsText = this.ui(text(this, gx + 12, gy + 14, t("goals.button", { done: "–", total: 3 }), 13, { origin: [0, 0.5], bold: true, color: UI.accentText }));
-    this.ui(text(this, gx + gw - 12, gy + 14, "›", 16, { origin: [1, 0.5], color: UI.textDim }));
+    this.goalsText = this.ui(text(this, gx + 12, gy + gt, t("goals.button", { done: "–", total: 3 }), portrait ? 20 : 13, { origin: [0, 0.5], bold: true, color: UI.accentText }));
+    this.ui(text(this, gx + gw - 12, gy + gt, "›", portrait ? 24 : 16, { origin: [1, 0.5], color: UI.textDim }));
     this.goalsBar = this.ui(this.add.graphics());
     this.goalsRows = [];
     const gz = this.ui(this.add.zone(gx, gy, gw, gh).setOrigin(0).setInteractive({ useHandCursor: true }));
     gz.on("pointerup", () => { sound.play("click"); this.openGoalsPanel(); });
-    this.goalsBox = { x: gx + 12, y: gy + 28, w: gw - 24, rows: 0 };
+    this.goalsBox = { x: gx + 12, y: gy + (portrait ? 40 : 28), w: gw - 24, rows: 0 };
     // bottom: clock (left), main actions (middle), chat (right)
-    const bh = portrait ? 50 : 54, by = H - bh - 14;
+    const bh = portrait ? 64 : 54, by = H - bh - 14;
     // clock in the same wooden frame as the rest of the HUD (review 2026-12-03: the bare white numbers were the only
     // unframed piece), with a sun / moon mark for the time of day
-    const clw = portrait ? 92 : 108, clh = portrait ? 32 : 36, clx = 12, cly = portrait ? by - 52 : by + (bh - clh) / 2;
+    const clw = portrait ? 120 : 108, clh = portrait ? 48 : 36, clx = 12, cly = portrait ? by - 70 : by + (bh - clh) / 2;
     glass(clx, cly, clw, clh);
     const clockIcon = this.ui(this.add.image(clx + 10, Math.round(cly + clh / 2), iconKey(this, "sun")!).setOrigin(0, 0.5).setScale(2));
-    const clock = this.ui(text(this, clx + clw - 12, cly + clh / 2, "", portrait ? 16 : 19, { origin: [1, 0.5], bold: true, color: UI.accentText }));
+    const clock = this.ui(text(this, clx + clw - 12, cly + clh / 2, "", portrait ? 22 : 19, { origin: [1, 0.5], bold: true, color: UI.accentText }));
     const tick = () => {
       const d = new Date(), h = d.getHours();
       clockIcon.setTexture(iconKey(this, h >= 6 && h < 18 ? "sun" : "moon")!);
@@ -477,22 +484,22 @@ export class TownScene extends Phaser.Scene {
       ["📖", t("hud.review"), () => { const r = this.spots.find((s) => s.action === "review"); if (r) this.openSpot(r); else this.scene.start("Review"); }],
       ["🏠", t("menu.room"), () => this.scene.start("House")],
     ];
-    const aw = portrait ? 66 : 84, gap = portrait ? 6 : 8, barW = actions.length * aw + (actions.length - 1) * gap + 16;
+    const aw = portrait ? 84 : 84, gap = portrait ? 6 : 8, barW = actions.length * aw + (actions.length - 1) * gap + 16;
     const barX = (W - barW) / 2;
     glass(barX, by - 6, barW, bh + 12, 0x2e1f16);
     actions.forEach(([icon, label, fn], i) => {
-      this.iconButton(barX + 8 + i * (aw + gap) + aw / 2, by + bh / 2, aw, bh, icon, label, fn, portrait ? 10 : 11);
+      this.iconButton(barX + 8 + i * (aw + gap) + aw / 2, by + bh / 2, aw, bh, icon, label, fn, portrait ? 16 : 11);
     });
     // chat (bottom right; above the action bar on phones)
-    const chw = portrait ? 78 : 96, chy = portrait ? by - 52 : by + (bh - 36) / 2;
-    this.hudRects.push({ x: W - chw - 18, y: chy - 4, w: chw + 8, h: 44 });
-    const chat = button(this, W - chw / 2 - 14, chy + 18, chw, 36, t("hud.chat"), () => this.openList(t("hud.chat"), [
+    const chw = portrait ? 120 : 96, chh = portrait ? 60 : 36, chy = portrait ? by - 76 : by + (bh - 36) / 2;
+    this.hudRects.push({ x: W - chw - 18, y: chy - 4, w: chw + 8, h: chh + 8 });
+    const chat = button(this, W - chw / 2 - 14, chy + chh / 2, chw, chh, t("hud.chat"), () => this.openList(t("hud.chat"), [
       [t("town.say"), () => this.openChatInput()],
       [t("town.emotes"), () => this.openEmotes()],
       [t("town.phrases"), () => this.openPhrases()],
-    ], 1), 13);
-    chat.label.setX(12);
-    chat.container.add(pixelIcon(this, -chw / 2 + 18, 0, "💬", 2)!);
+    ], 1), portrait ? 20 : 13);
+    chat.label.setX(portrait ? 16 : 12);
+    chat.container.add(pixelIcon(this, -chw / 2 + (portrait ? 24 : 18), 0, "💬", portrait ? 3 : 2)!);
     this.ui(chat.container);
     this.dockTop = portrait ? chy : by;
   }

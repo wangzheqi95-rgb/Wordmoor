@@ -8,7 +8,7 @@ import Phaser from "phaser";
 import { goHome } from "../flow";
 import { BOSSES, bossUnlocked, chapterUnlocked, CHAPTERS, stageUnlocked, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
 import { chapterWords, mergeStars, pushLocalClears, starsFor } from "../adventure";
-import { adventureApi, fetchProfile } from "../net/api";
+import { adventureApi, ensureAccount, fetchProfile } from "../net/api";
 import { queueBackground, queueMonsters } from "../art/lazy";
 import { loadBackdrop, sceneEntry } from "../art/backdrop";
 import { UI } from "../art/palette";
@@ -175,6 +175,9 @@ export class AdventureScene extends Phaser.Scene {
     this.closeOverlay();
     state.introDone = true;
     save();
+    // the first run comes here before the town, which is what normally makes the guest account: make it now so the
+    // first clear (and its coins) reaches the server (direction review 2026-12-04); under-13s stay offline
+    if (!state.account && state.ageGroup !== "child") void ensureAccount(state.native).catch(() => undefined);
     const W = this.scale.width, H = this.scale.height;
     const pw = Math.min(560, W - 30), ph = 300, x0 = (W - pw) / 2, y0 = (H - ph) / 2;
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0).setInteractive(), panel(this, x0, y0, pw, ph, 0xfff6dc)];
