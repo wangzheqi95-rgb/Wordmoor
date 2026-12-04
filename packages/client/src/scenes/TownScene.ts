@@ -7,7 +7,7 @@ import { addShade, buildLampPool, buildShafts, shadeAt, sunVector } from "../art
 import { WalkMask, type FineGrid } from "../town/walkMask";
 import { music } from "../music";
 import {
-  CHAT, CITY, CITY_DISTRICTS, DEFAULT_LOBBY, districtFog, districtOrigin, dueCount, EMOTES, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, LOBBIES, lobbyOrDefault, lobbyReady, lobbyUnlocked, lobbyWalkable, type LobbyDef,
+  CHAT, CITY, CITY_DISTRICTS, TOWN_SPAWN, DEFAULT_LOBBY, districtFog, districtOrigin, dueCount, EMOTES, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, LOBBIES, lobbyOrDefault, lobbyReady, lobbyUnlocked, lobbyWalkable, type LobbyDef,
   type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer,
 } from "@lingo/shared";
 import { buildObjectOcclusion, buildOcclusion, gridToBools, loadBackdrop, sceneEntry, type CellGrid } from "../art/backdrop";
@@ -128,6 +128,8 @@ export class TownScene extends Phaser.Scene {
   /** The spot the player is standing at (prompt shown), and one they tapped from afar (opened on arrival). */
   private nearSpot: TownSpot | null = null;
   private pendingSpot: TownSpot | null = null;
+  /** 老墨水 standing in the plaza (null elsewhere or without his art). */
+  private oldInk: Phaser.GameObjects.Sprite | null = null;
   private prompt: { box: Phaser.GameObjects.Container; label: Phaser.GameObjects.Text } | null = null;
 
   /** Entrance to appear at (e.g. "home" when walking out of the house door); plaza otherwise. */
@@ -154,6 +156,8 @@ export class TownScene extends Phaser.Scene {
   preload(): void {
     const e = sceneEntry(this, this.lobby.scene);
     if (e) loadBackdrop(this, e);
+    // 老墨水 in the plaza (art thread 2026-12-04): idle / talking / side, feet at (33, 63) of each 66x64 frame
+    if (this.lobby.id === DEFAULT_LOBBY) this.load.spritesheet("npc_oldink", "assets/sprites/npc/oldink-body.png", { frameWidth: 66, frameHeight: 64 });
   }
 
   create(): void {
@@ -184,6 +188,13 @@ export class TownScene extends Phaser.Scene {
     if (this.lobby.id === DEFAULT_LOBBY && mapW === CITY.districtW && mapH === CITY.districtH) {
       this.drawCityRing();
       this.cameras.main.setBounds(-mapW, -mapH, mapW * 3, mapH * 3);
+    }
+    this.oldInk = null;
+    if (this.lobby.id === DEFAULT_LOBBY && this.textures.exists("npc_oldink")) {
+      // beside the spawn, so a new player meets him first; same pixel size as the hero (1.5 world px per art px)
+      const x = (TOWN_SPAWN.x - 3.5) * CELL, y = (TOWN_SPAWN.y - 0.4) * CELL;
+      this.oldInk = this.world(this.add.sprite(x, y, "npc_oldink", 0).setOrigin(33 / 66, 63 / 64).setScale(A_SCREEN_PX / ZOOM).setDepth(y));
+      this.world(text(this, x, y + 4, t("intro.name"), 13, { origin: [0.5, 0], color: "#fff6dc", bold: true }).setStroke("#2e1d10", 4).setDepth(6000));
     }
     // light by the real time of day: the world camera is graded (the UI has its own camera), lamps glow at night
     this.light = timeLight(this, "outdoor", this.cameras.main);
@@ -932,6 +943,13 @@ export class TownScene extends Phaser.Scene {
       for (const o of this.children.list) if (!this.glowSeen.has(o)) { this.glowSeen.add(o); if (!this.glows.has(o)) this.glowCam.ignore(o); }
     }
     for (const sl of this.sways) sl.update(time / 1000);
+    // 老墨水 turns to talk when you come close
+    if (this.oldInk && this.me) {
+      const near = Phaser.Math.Distance.Between(this.me.pos.x, this.me.pos.y, this.oldInk.x, this.oldInk.y) < CELL * 3;
+      const f = near ? 1 : 0;
+      if (Number(this.oldInk.frame.name) !== f) this.oldInk.setFrame(f);
+      this.oldInk.setFlipX(near && this.me.pos.x < this.oldInk.x);
+    }
     for (const a of [this.me, ...this.others.values()]) {
       if (!a) continue;
       const moved = a === this.me ? this.walkMe(a, dt) : this.glide(a, dt);
