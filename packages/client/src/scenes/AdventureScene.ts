@@ -187,24 +187,28 @@ export class AdventureScene extends Phaser.Scene {
     // first clear (and its coins) reaches the server (direction review 2026-12-04); under-13s stay offline
     if (!state.account && state.ageGroup !== "child") void ensureAccount(state.native).catch(() => undefined);
     const W = this.scale.width, H = this.scale.height;
-    const pw = Math.min(560, W - 30), ph = 300, x0 = (W - pw) / 2, y0 = (H - ph) / 2;
+    // phone (portrait, shown at ~x0.72): text >= 14 css px, so 20 game px; taller panel, smaller bust (supervision 12/04)
+    const port = isPortrait(this), fs = port ? 20 : 16;
+    const pw = Math.min(560, W - 30), ph = port ? 400 : 300, x0 = (W - pw) / 2, y0 = (H - ph) / 2;
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, 0x000000, 0.55).setOrigin(0).setInteractive(), panel(this, x0, y0, pw, ph, 0xfff6dc)];
     // 老墨水's drawn bust (art thread 2026-12-04), x2 nearest; the code-drawn bottle stays as the fallback
-    if (this.textures.exists("npc_oldink_bust")) items.push(this.add.image(x0 + 60, y0 + 92, "npc_oldink_bust").setScale(2));
-    else items.push(this.inkwell(x0 + 60, y0 + 92, pw < 420 ? 5 : 6));
-    items.push(text(this, x0 + 60, y0 + 160, t("intro.name"), 16, { origin: 0.5, color: "#5c3220", bold: true }));
-    const tx = x0 + 120, tw = pw - 140;
-    const l1 = text(this, tx, y0 + 22, t("intro.line1"), 16, { color: "#2e1d10", wrap: tw });
-    const l2 = text(this, tx, l1.y + l1.height + 12, t("intro.line2"), 16, { color: "#2e1d10", wrap: tw });
+    const bx = x0 + (port ? 46 : 60);
+    if (this.textures.exists("npc_oldink_bust")) items.push(this.add.image(bx, y0 + (port ? 72 : 92), "npc_oldink_bust").setScale(port ? 1.5 : 2));
+    else items.push(this.inkwell(bx, y0 + 92, pw < 420 ? 5 : 6));
+    items.push(text(this, bx, y0 + (port ? 130 : 160), t("intro.name"), port ? 18 : 16, { origin: 0.5, color: "#5c3220", bold: true }));
+    const tx = x0 + (port ? 92 : 120), tw = pw - (port ? 108 : 140);
+    const l1 = text(this, tx, y0 + 22, t("intro.line1"), fs, { color: "#2e1d10", wrap: tw });
+    const l2 = text(this, tx, l1.y + l1.height + 12, t("intro.line2"), fs, { color: "#2e1d10", wrap: tw });
     items.push(l1, l2);
     // long languages on a narrow phone: shrink until both lines sit above the buttons
-    for (let size = 15; l2.y + l2.height > y0 + ph - 64 && size >= 12; size--) {
+    for (let size = fs - 1; l2.y + l2.height > y0 + ph - 72 && size >= (port ? 18 : 12); size--) {
       l1.setFontSize(size); l2.setFontSize(size); l2.setY(l1.y + l1.height + 10);
     }
     const go = () => { this.closeOverlay(); this.startStage(0); };
     const bw = Math.min(200, (pw - 40) / 2);
-    items.push(button(this, W / 2 - bw / 2 - 8, y0 + ph - 34, bw, 46, t("intro.go"), go, 18).container);
-    items.push(button(this, W / 2 + bw / 2 + 8, y0 + ph - 34, bw, 46, t("intro.skip"), () => goHome(this), 15).container);
+    const bh = port ? 60 : 46, by = y0 + ph - (port ? 42 : 34);
+    items.push(button(this, W / 2 - bw / 2 - 8, by, bw, bh, t("intro.go"), go, port ? 24 : 18).container);
+    items.push(button(this, W / 2 + bw / 2 + 8, by, bw, bh, t("intro.skip"), () => goHome(this), port ? 22 : 15).container);
     this.overlay = this.add.container(0, 0, items).setDepth(100);
     this.onEnter = go;
   }
