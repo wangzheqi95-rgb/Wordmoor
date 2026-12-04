@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BattleSession, CHAPTERS, chapterUnlocked, createRng, MSG, stageStars, stageUnlocked, bossUnlocked, type MatchStartMsg, type RoundStartMsg, type WordEntry } from "../src/index.js";
+import { BattleSession, CHAPTER5_DRAFT, CHAPTER5_ENABLED, CHAPTERS, chapterUnlocked, createRng, MSG, stageStars, stageUnlocked, bossUnlocked, type MatchStartMsg, type RoundStartMsg, type WordEntry } from "../src/index.js";
 
 const tr = (i: number) => ({ en: `word ${i}`, "zh-Hant": `字${i}`, "zh-Hans": `字${i}`, ja: `語${i}`, es: `palabra ${i}` });
 const bank: WordEntry[] = Array.from({ length: 50 }, (_, i) => ({ id: `en:w${i}x:noun`, lang: "en", lemma: `w${i}x`, pos: "noun", cefr: "A1", translations: tr(i) }) as unknown as WordEntry);
@@ -58,5 +58,67 @@ describe("adventure stages", () => {
     expect(asked.length).toBeGreaterThan(0);
     for (const l of asked) expect(words).toContain(`en:${l}:noun`);
     expect(winner).toBe(0); // a perfect player beats a 60-HP bat
+  });
+
+  describe("words and stages (docs/單字與關卡.md)", () => {
+    const all = [...CHAPTERS, ...(CHAPTERS.includes(CHAPTER5_DRAFT) ? [] : [CHAPTER5_DRAFT])];
+    for (const ch of all) it(`${ch.id}: 4 sub-themes of 3 new words, two mixed stages that bring every sub-theme back once, gently harder`, () => {
+      expect(ch.stages).toHaveLength(6);
+      const subs = ch.stages.slice(0, 4);
+      for (const s of subs) {
+        expect(s.newWords, s.id).toHaveLength(3);
+        if (s.ownWords) expect(s.ownWords, s.id).toEqual(s.newWords);
+      }
+      expect(subs.flatMap((s) => s.newWords).sort((a, b) => a - b)).toEqual([...Array(12).keys()]);
+      const groups = subs.map((s) => [...s.newWords].sort((a, b) => a - b).join(","));
+      const used: string[] = [];
+      for (const s of ch.stages.slice(4)) {
+        expect(s.newWords, s.id).toEqual([]);
+        const own = s.ownWords ?? [];
+        expect(own, s.id).toHaveLength(6);
+        const a = [...own.slice(0, 3)].sort((x, y) => x - y).join(","), b = [...own.slice(3)].sort((x, y) => x - y).join(",");
+        expect(groups, `${s.id} first half is a sub-theme`).toContain(a);
+        expect(groups, `${s.id} second half is a sub-theme`).toContain(b);
+        used.push(a, b);
+      }
+      expect(used.sort()).toEqual([...groups].sort());
+      for (let i = 1; i < 6; i++) {
+        const p = ch.stages[i - 1], s = ch.stages[i];
+        expect(s.hp, s.id).toBeGreaterThan(p.hp);
+        expect(s.bot.accuracy, s.id).toBeGreaterThanOrEqual(p.bot.accuracy);
+        expect(s.bot.meanMs, s.id).toBeLessThan(p.bot.meanMs);
+      }
+    });
+
+    it("chapters start a little harder than the one before", () => {
+      const list = [...CHAPTERS, ...(CHAPTERS.includes(CHAPTER5_DRAFT) ? [] : [CHAPTER5_DRAFT])];
+      for (let i = 1; i < list.length; i++) {
+        const p = list[i - 1].stages[0], s = list[i].stages[0];
+        expect(s.hp).toBeGreaterThan(p.hp);
+        expect(s.bot.accuracy).toBeGreaterThan(p.bot.accuracy);
+        expect(s.bot.meanMs).toBeLessThan(p.bot.meanMs);
+      }
+    });
+
+    it("chapter 1 is regrouped into toast island, milk-tea river, cloud orchard, lunchbox island", () => {
+      const ch = CHAPTERS[0];
+      const en = (ix: number[]) => ix.map((i) => ch.words.en[i]);
+      expect(ch.stages.slice(0, 4).map((s) => en(s.newWords))).toEqual([
+        ["bread", "egg", "breakfast"], ["milk", "tea", "water"], ["apple", "fruit", "coffee"], ["rice", "fish", "meat"],
+      ]);
+      expect(en(ch.stages[4].ownWords!)).toEqual(["bread", "egg", "breakfast", "milk", "tea", "water"]);
+      expect(en(ch.stages[5].ownWords!)).toEqual(["apple", "fruit", "coffee", "rice", "fish", "meat"]);
+      expect(ch.stages.map((s) => s.monster)).toEqual(["paperBat", "grimoire", "candleGhost", "quillOwl", "waxCrab", "stoneGolem"]);
+    });
+
+    it("chapter 5 is ready but stays out of the playable list until its art and boss exist", () => {
+      expect(CHAPTER5_ENABLED).toBe(false);
+      expect(CHAPTERS.map((c) => c.id)).not.toContain("ch5");
+      expect(CHAPTER5_DRAFT.requires).toBe("ch4");
+      for (const lang of ["en", "ja", "es", "zh"] as const) {
+        expect(CHAPTER5_DRAFT.words[lang]).toHaveLength(12);
+        expect(new Set(CHAPTER5_DRAFT.words[lang]).size).toBe(12);
+      }
+    });
   });
 });

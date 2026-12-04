@@ -51,14 +51,24 @@ export const CHAPTERS: ChapterSpec[] = [
       es: ["agua", "leche", "té", "pan", "huevo", "arroz", "manzana", "fruta", "pescado", "carne", "café", "desayuno"],
       zh: ["水", "牛奶", "茶", "面包", "鸡蛋", "米饭", "苹果", "水果", "鱼", "肉", "咖啡", "早饭"],
     },
+    // Four sub-themes of 3 words (docs/單字與關卡.md, draft G in docs/通關與小主題.html; 小黑 has not answered G/H yet).
+    // Only the index groups changed, so the word list, saves and stage ids stay as they were. The sprites are the
+    // old style-A monsters until the food monsters are drawn; the intended monster is in each comment.
     stages: [
-      { id: "1-1", monster: "paperBat", hp: 60, bot: { rating: 900, accuracy: 0.4, meanMs: 5000 }, newWords: [0, 1, 2] },
-      { id: "1-2", monster: "grimoire", hp: 70, bot: { rating: 920, accuracy: 0.42, meanMs: 4800 }, newWords: [3, 4, 5] },
-      { id: "1-3", monster: "candleGhost", hp: 80, bot: { rating: 950, accuracy: 0.45, meanMs: 4600 }, newWords: [6, 7, 8] },
-      { id: "1-4", monster: "quillOwl", hp: 90, bot: { rating: 980, accuracy: 0.48, meanMs: 4400 }, newWords: [9, 10, 11] },
-      { id: "1-5", monster: "waxCrab", hp: 100, bot: { rating: 1000, accuracy: 0.5, meanMs: 4200 }, newWords: [] },
-      { id: "1-6", monster: "stoneGolem", hp: 110, bot: { rating: 1050, accuracy: 0.52, meanMs: 4200 }, newWords: [] },
+      // ① 烤麵包島 bread, egg, breakfast -> 荷包蛋史萊姆 (fried-egg slime)
+      { id: "1-1", monster: "paperBat", hp: 60, bot: { rating: 900, accuracy: 0.4, meanMs: 5000 }, newWords: [3, 4, 11] },
+      // ② 牛奶茶河 milk, tea, water -> 茶壺精 (teapot spirit)
+      { id: "1-2", monster: "grimoire", hp: 70, bot: { rating: 920, accuracy: 0.42, meanMs: 4800 }, newWords: [1, 2, 0] },
+      // ③ 雲上果園 apple, fruit, coffee -> 蘋果毛毛蟲 (apple caterpillar)
+      { id: "1-3", monster: "candleGhost", hp: 80, bot: { rating: 950, accuracy: 0.45, meanMs: 4600 }, newWords: [6, 7, 10] },
+      // ④ 便當島 rice, fish, meat -> 便當寶箱怪 (lunchbox mimic; replaces the rice-ball monster)
+      { id: "1-4", monster: "quillOwl", hp: 90, bot: { rating: 980, accuracy: 0.48, meanMs: 4400 }, newWords: [5, 8, 9] },
+      // mixed ①+② -> 牛奶吐司兔 (milk-toast rabbit), on the toast-crust pier
+      { id: "1-5", monster: "waxCrab", hp: 100, bot: { rating: 1000, accuracy: 0.5, meanMs: 4200 }, newWords: [], ownWords: [3, 4, 11, 1, 2, 0] },
+      // mixed ③+④ -> 果醬烏鴉 (jam crow), on the cloud bridge
+      { id: "1-6", monster: "stoneGolem", hp: 110, bot: { rating: 1050, accuracy: 0.52, meanMs: 4100 }, newWords: [], ownWords: [6, 7, 10, 5, 8, 9] },
     ],
+    // boss: gatekeeper sprite until 早餐大廚 (breakfast chef) is drawn; same 3-phase rules
     boss: "gatekeeper",
     rewardItem: "harvest_basket",
     levels: ["A1"],
@@ -97,11 +107,12 @@ export const CHAPTERS: ChapterSpec[] = [
       zh: ["火车", "公共汽车", "票", "地图", "路", "桥", "公园", "医院", "商店", "钱", "城市", "机场"],
     },
     stages: [
+      // mixed stages: ①+② and ③+④ like the other chapters (until 2026-12-04, 3-5 used ②+③ so ticket/train/airport never came back)
       { id: "3-1", monster: "ticketMoth", hp: 80, bot: { rating: 1000, accuracy: 0.48, meanMs: 4500 }, newWords: [2, 0, 11] },
       { id: "3-2", monster: "mapScroll", hp: 90, bot: { rating: 1030, accuracy: 0.5, meanMs: 4400 }, newWords: [3, 4, 10] },
       { id: "3-3", monster: "busSnail", hp: 100, bot: { rating: 1060, accuracy: 0.52, meanMs: 4300 }, newWords: [1, 5, 6] },
       { id: "3-4", monster: "coinPurse", hp: 110, bot: { rating: 1090, accuracy: 0.54, meanMs: 4200 }, newWords: [9, 8, 7] },
-      { id: "3-5", monster: "lampSprite", hp: 120, bot: { rating: 1120, accuracy: 0.56, meanMs: 4100 }, newWords: [], ownWords: [3, 4, 10, 1, 5, 6] },
+      { id: "3-5", monster: "lampSprite", hp: 120, bot: { rating: 1120, accuracy: 0.56, meanMs: 4100 }, newWords: [], ownWords: [2, 0, 11, 3, 4, 10] },
       { id: "3-6", monster: "bridgeTurtle", hp: 130, bot: { rating: 1150, accuracy: 0.58, meanMs: 4000 }, newWords: [], ownWords: [1, 5, 6, 9, 8, 7] },
     ],
     boss: "stationmaster",
@@ -124,6 +135,7 @@ export const CHAPTERS: ChapterSpec[] = [
       { id: "4-2", monster: "windKite", hp: 100, bot: { rating: 1080, accuracy: 0.52, meanMs: 4300 }, newWords: [3, 8, 5] },
       { id: "4-3", monster: "sunflowerImp", hp: 110, bot: { rating: 1110, accuracy: 0.54, meanMs: 4200 }, newWords: [0, 9, 6] },
       { id: "4-4", monster: "leafFox", hp: 120, bot: { rating: 1140, accuracy: 0.56, meanMs: 4100 }, newWords: [10, 11, 7] },
+      // mixed stages pair by look rather than by order: snow bunny = ①+④ (rain/snow + autumn/winter/cold), thunder drum = ②+③
       { id: "4-5", monster: "snowBunny", hp: 130, bot: { rating: 1170, accuracy: 0.58, meanMs: 4000 }, newWords: [], ownWords: [1, 4, 2, 10, 11, 7] },
       { id: "4-6", monster: "thunderDrum", hp: 140, bot: { rating: 1200, accuracy: 0.6, meanMs: 3900 }, newWords: [], ownWords: [3, 8, 5, 0, 9, 6] },
     ],
@@ -133,6 +145,48 @@ export const CHAPTERS: ChapterSpec[] = [
     requires: "ch3",
   },
 ];
+
+/**
+ * Chapter 5 鯨背港 (design doc §25), ready but NOT playable: its 6 monsters, the boss 霧笛船長 (fogCaptain, not in
+ * boss.ts yet), the reward furniture, the i18n names and the lobby are not made. Turn on CHAPTER5_ENABLED only when
+ * those exist; packages/content/test/chapters.test.ts then checks its words against the bank like the others.
+ * Words (checked 2026-12-04, all A1-A2 with an example in en/ja/es/zh): the draft's ship, port and duck are swapped,
+ * because en has no "ship" or "port", ja 港 is B1, zh 港口 is B2 and ja has no duck. ship -> boat (ja/zh 船, es barco),
+ * port -> swim, duck -> animal. Monster keys are proposals (docs/單字與關卡.md); ✎ alternatives wait on decision I.
+ */
+export const CHAPTER5_DRAFT: ChapterSpec = {
+  id: "ch5",
+  titleKey: "adv.ch5",
+  words: {
+    en: ["sea", "beach", "island", "boat", "swim", "bird", "dog", "cat", "horse", "cow", "animal", "rabbit"],
+    ja: ["海", "砂浜", "島", "船", "泳ぐ", "鳥", "犬", "猫", "馬", "牛", "動物", "うさぎ"],
+    es: ["mar", "playa", "isla", "barco", "nadar", "pájaro", "perro", "gato", "caballo", "vaca", "animal", "conejo"],
+    zh: ["海", "沙滩", "岛", "船", "游泳", "鸟", "狗", "猫", "马", "牛", "动物", "兔子"],
+  },
+  stages: [
+    // ① 鯨背沙灘 sea, beach, island -> 寄居蟹 (hermit crab)
+    { id: "5-1", monster: "hermitCrab", hp: 100, bot: { rating: 1100, accuracy: 0.52, meanMs: 4300 }, newWords: [0, 1, 2] },
+    // ② 碼頭 boat, swim, bird -> 海鷗 (seagull)
+    { id: "5-2", monster: "seagull", hp: 110, bot: { rating: 1130, accuracy: 0.54, meanMs: 4200 }, newWords: [3, 4, 5] },
+    // ③ 動物船 dog, cat, horse -> 救生圈精 (lifebuoy sprite; ✎ or 水手貓 sailor cat)
+    { id: "5-3", monster: "lifebuoySprite", hp: 120, bot: { rating: 1160, accuracy: 0.56, meanMs: 4100 }, newWords: [6, 7, 8] },
+    // ④ 牧場甲板 cow, animal, rabbit -> 章魚 (octopus; ✎ or 鴨子郵差 duck postman)
+    { id: "5-4", monster: "octopus", hp: 130, bot: { rating: 1190, accuracy: 0.58, meanMs: 4000 }, newWords: [9, 10, 11] },
+    // mixed ①+② -> 漂流瓶精 (message-bottle sprite)
+    { id: "5-5", monster: "bottleSprite", hp: 140, bot: { rating: 1220, accuracy: 0.6, meanMs: 3900 }, newWords: [], ownWords: [0, 1, 2, 3, 4, 5] },
+    // mixed ③+④ -> 海馬 (seahorse)
+    { id: "5-6", monster: "seahorse", hp: 150, bot: { rating: 1250, accuracy: 0.62, meanMs: 3800 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
+  ],
+  // proposed BOSSES entry: hp 165, bot { rating 1300, accuracy 0.62, meanMs 4100 }, same phase rules as the others
+  boss: "fogCaptain",
+  rewardItem: "ship_wheel",
+  levels: ["A1", "A2"],
+  requires: "ch4",
+};
+
+/** Chapter 5 joins CHAPTERS (and so the adventure map, rewards and server checks) only when this is true. */
+export const CHAPTER5_ENABLED = false;
+if (CHAPTER5_ENABLED) CHAPTERS.push(CHAPTER5_DRAFT);
 
 /** A chapter is open when it needs nothing, or the chapter it needs has its boss beaten. */
 export function chapterUnlocked(chapter: ChapterSpec, stars: Readonly<Record<string, number>>): boolean {
