@@ -60,6 +60,10 @@ import enAdv2 from "./en-adv2.js";
 import jaAdv2 from "./ja-adv2.js";
 import esAdv2 from "./es-adv2.js";
 import zhAdv2 from "./zh-adv2.js";
+import enCore1 from "./en-core1.js";
+import jaCore1 from "./ja-core1.js";
+import esCore1 from "./es-core1.js";
+import zhCore1 from "./zh-core1.js";
 export const BATCHES: { lang: LearningLang; name: string; text: string }[] = [
   { lang: "en", name: "en-a1", text: enA1 },
   { lang: "en", name: "en-a2", text: enA2 },
@@ -123,4 +127,9 @@ export const BATCHES: { lang: LearningLang; name: string; text: string }[] = [
   { lang: "ja", name: "ja-adv2", text: jaAdv2 },
   { lang: "es", name: "es-adv2", text: esAdv2 },
   { lang: "zh", name: "zh-adv2", text: zhAdv2 },
+  // core everyday words missing at A1 (2026-12-04, words-and-stages thread), drafts
+  { lang: "en", name: "en-core1", text: enCore1 },
+  { lang: "ja", name: "ja-core1", text: jaCore1 },
+  { lang: "es", name: "es-core1", text: esCore1 },
+  { lang: "zh", name: "zh-core1", text: zhCore1 },
 ];
