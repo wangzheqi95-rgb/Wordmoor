@@ -233,12 +233,15 @@ export class TownScene extends Phaser.Scene {
     if (this.input.keyboard) {
       const kb = this.input.keyboard;
       this.keys = kb.addKeys("UP,DOWN,LEFT,RIGHT,W,A,S,D") as Record<string, Phaser.Input.Keyboard.Key>;
-      kb.on("keydown-ENTER", () => { if (!this.chatInput) this.openChatInput(); });
+      // (not again right after a message was sent with Enter: that same key press must not open a new box)
+      kb.on("keydown-ENTER", () => { if (!this.chatInput && this.time.now - this.chatClosedAt > 400) this.openChatInput(); });
       const use = () => { if (this.nearSpot && !this.panel && !this.chatInput) this.openSpot(this.nearSpot); };
       kb.on("keydown-SPACE", use);
       kb.on("keydown-ESC", () => { if (this.panel) this.closePanel(); });
       kb.on("keydown-E", use);
     }
+    // a tap on the game closes the chat box (the game keeps focus on itself, so the box never lost focus)
+    this.input.on("pointerdown", () => { if (this.closeChat) this.closeChat(); });
     this.input.on("pointerup", (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length || this.panel || !this.me) return;
       const wp = this.cameras.main.getWorldPoint(p.x, p.y);
@@ -925,34 +928,67 @@ export class TownScene extends Phaser.Scene {
     this.toast(t(key[reason] ?? "error.generic"));
   }
 
+  /** When the chat box last closed (an Enter that sent a message must not reopen it). */
+  private chatClosedAt = -1e9;
+  private closeChat: (() => void) | null = null;
+
+  /**
+   * Chat box (小黑 2026-12-04: it stayed on screen after sending; no way to leave it): a text field with Send and ✕,
+   * closed by Enter (sends), Esc, ✕, or a tap anywhere on the game. Enter while an input method is still composing
+   * (Chinese / Japanese) only confirms the characters.
+   */
   private openChatInput(): void {
     if (this.chatInput || !this.me) return;
     this.closePanel();
     const canvas = this.game.canvas.getBoundingClientRect();
+    const box = document.createElement("div");
+    Object.assign(box.style, {
+      position: "fixed", left: `${canvas.left + 10}px`, width: `${canvas.width - 20}px`, top: `${canvas.top + canvas.height * 0.72}px`,
+      display: "flex", gap: "6px", zIndex: "10", padding: "6px", background: "#4a3123", border: "3px solid #140d08", outline: "2px solid #c89a5a", outlineOffset: "-5px",
+    } as CSSStyleDeclaration);
     const input = document.createElement("input");
     input.type = "text";
     input.maxLength = CHAT.maxChars;
     input.placeholder = t("town.chatPlaceholder");
-    Object.assign(input.style, {
-      position: "fixed", left: `${canvas.left + 10}px`, width: `${canvas.width - 20}px`, top: `${canvas.top + canvas.height * 0.72}px`,
-      font: "16px system-ui, sans-serif", padding: "10px", border: "3px solid #a99bb5", background: "#f2ecf7", color: "#1a1423", zIndex: "10",
-    } as CSSStyleDeclaration);
-    const close = () => { input.remove(); this.chatInput = null; };
+    Object.assign(input.style, { flex: "1", minWidth: "0", font: "16px system-ui, sans-serif", padding: "10px", border: "2px solid #140d08", background: "#fbf0dc", color: "#2b1d14" } as CSSStyleDeclaration);
+    const mkBtn = (label: string, aria: string) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = label; b.setAttribute("aria-label", aria);
+      Object.assign(b.style, { minWidth: "48px", minHeight: "44px", font: "bold 15px system-ui, sans-serif", border: "2px solid #140d08", background: "#c89a5a", color: "#2b1d14", cursor: "pointer", padding: "0 12px" } as CSSStyleDeclaration);
+      return b;
+    };
+    const send = mkBtn(t("town.say"), t("town.say"));
+    const cancel = mkBtn("✕", t("common.back"));
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      box.remove();
+      this.chatInput = null;
+      this.closeChat = null;
+      this.chatClosedAt = this.time.now;
+    };
+    const submit = () => {
+      const v = input.value.trim();
+      const err = v ? validateChatText(v) : null;
+      if (err) { this.onChatRejected(err); input.focus(); return; }
+      if (v) this.net?.chat({ kind: "text", text: v });
+      close();
+    };
     input.addEventListener("keydown", (e) => {
       e.stopPropagation();
-      if (e.key === "Escape") close();
-      if (e.key === "Enter") {
-        const v = input.value.trim();
-        const err = v ? validateChatText(v) : null;
-        if (err) { this.onChatRejected(err); return; }
-        if (v) this.net?.chat({ kind: "text", text: v });
-        close();
-      }
+      if (e.isComposing || e.keyCode === 229) return; // still choosing characters in an input method
+      if (e.key === "Escape") { e.preventDefault(); close(); }
+      if (e.key === "Enter") { e.preventDefault(); submit(); }
     });
-    input.addEventListener("blur", () => setTimeout(close, 150));
-    document.body.appendChild(input);
+    input.addEventListener("keyup", (e) => e.stopPropagation());
+    send.addEventListener("click", submit);
+    cancel.addEventListener("click", close);
+    box.append(input, send, cancel);
+    document.body.appendChild(box);
     input.focus();
     this.chatInput = input;
+    this.closeChat = close;
   }
 
   private openEmotes(): void {
@@ -1100,7 +1136,7 @@ export class TownScene extends Phaser.Scene {
 
   private cleanup(): void {
     if (this.me) saveTownPos({ x: this.me.p.x, y: this.me.p.y, facing: this.me.facing, flip: this.me.flip });
-    this.chatInput?.remove();
+    this.closeChat?.();
     this.chatInput = null;
     this.net?.leave();
     this.net = null;
