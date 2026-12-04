@@ -195,7 +195,7 @@ export class AdventureScene extends Phaser.Scene {
     const bx = x0 + (port ? 46 : 60);
     if (this.textures.exists("npc_oldink_bust")) items.push(this.add.image(bx, y0 + (port ? 72 : 92), "npc_oldink_bust").setScale(port ? 1.5 : 2));
     else items.push(this.inkwell(bx, y0 + 92, pw < 420 ? 5 : 6));
-    items.push(text(this, bx, y0 + (port ? 130 : 160), t("intro.name"), port ? 18 : 16, { origin: 0.5, color: "#5c3220", bold: true }));
+    items.push(text(this, bx, y0 + (port ? 142 : 160), t("intro.name"), port ? 18 : 16, { origin: 0.5, color: "#5c3220", bold: true }));
     const tx = x0 + (port ? 92 : 120), tw = pw - (port ? 108 : 140);
     const l1 = text(this, tx, y0 + 22, t("intro.line1"), fs, { color: "#2e1d10", wrap: tw });
     const l2 = text(this, tx, l1.y + l1.height + 12, t("intro.line2"), fs, { color: "#2e1d10", wrap: tw });
