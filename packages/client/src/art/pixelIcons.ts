@@ -11,6 +11,10 @@ const PAL: Record<string, string> = {
 };
 
 const ICONS: Record<string, string[]> = {
+  lock: [
+    "............", "....kkkk....", "...kSSSSk...", "..kS.kk.Sk..", "..kS....Sk..", ".kkkkkkkkkk.",
+    ".kyyyyyyyyk.", ".kyyykkyyyk.", ".kYYYkkYYYk.", ".kYYYYYYYYk.", ".kkkkkkkkkk.", "............",
+  ],
   trophy: [
     "............", ".kkkkkkkkkk.", "kykyyyyyywky", "kykyyyyyywky", ".kkyyyyyykk.", "..kyyyyyyk..",
     "...kyyyyk...", "....kYYk....", ".....kk.....", "....kyyk....", "...kYYYYk...", "...kkkkkk...",
@@ -80,7 +84,7 @@ const ICONS: Record<string, string[]> = {
 /** Emoji used across the HUD -> our icon (anything not listed keeps its text). */
 export const EMOJI_ICON: Record<string, string> = {
   "🏆": "trophy", "🏪": "shop", "🛒": "shop", "👕": "shirt", "👥": "friends", "☰": "menu", "⚙": "gear",
-  "🗺": "map", "⚔": "swords", "📖": "book", "🏠": "house", "💬": "chat", "☀": "sun", "🌙": "moon", "🎯": "target", "📍": "pin", "🏅": "medal",
+  "🗺": "map", "⚔": "swords", "📖": "book", "🏠": "house", "💬": "chat", "☀": "sun", "🌙": "moon", "🎯": "target", "📍": "pin", "🏅": "medal", "🔒": "lock",
 };
 
 /** Texture key for an icon (made once per game). */

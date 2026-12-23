@@ -18,6 +18,7 @@ import { sound } from "../sound";
 import { speakAlways } from "../speech";
 import { save, state } from "../state";
 import { button, fitSprite, isPortrait, panel, text } from "../ui";
+import { pixelIcon } from "../art/pixelIcons";
 
 /** The C chapter map (1376x768) and its 7 clearings, marked by hand on the art: market, bakery, bridge,
  *  orchard, fish market, farm kitchen, stone gate (boss). */
@@ -106,6 +107,7 @@ export class AdventureScene extends Phaser.Scene {
       const mapW = src.width * sc, mapH = src.height * sc;
       layer = this.add.container(0, portrait ? 56 : (H - mapH) / 2);
       layer.add(this.add.image(0, 0, mapKey).setOrigin(0).setScale(sc));
+      layer.add(this.fogOver(mapW, mapH));
       pts = map.spots.map(([x, y]) => ({ x: x * sc, y: y * sc }));
       if (map.clearing) this.cover = [map.clearing[0] * sc, map.clearing[1] * sc];
       const minX = Math.min(0, W - mapW);
@@ -131,6 +133,7 @@ export class AdventureScene extends Phaser.Scene {
         const img = this.add.image(W / 2, H / 2, mapKey);
         img.setScale(Math.max(W / img.width, H / img.height));
         this.add.rectangle(0, 0, W, H, 0x1a1423, 0.45).setOrigin(0);
+        this.fogOver(W, H);
       } else this.add.rectangle(0, 0, W, H, 0x2f5d3a).setOrigin(0);
       pts = Array.from({ length: n }, (_, k) => {
         const f = k / (n - 1);
@@ -154,16 +157,24 @@ export class AdventureScene extends Phaser.Scene {
     const bar = this.add.graphics();
     bar.fillStyle(UI.bg, 0.85).fillRect(0, 0, W, 56);
     // chapter badge (design doc §5.2.2) once the boss is beaten
-    const done = (stars[`${this.chapter.id}-boss`] ?? 0) > 0;
-    text(this, 16, 28, `${t(this.chapter.titleKey as I18nKey)}${done ? `  🏅 ${t("adv.chapterDone")}` : ""}`, 20, { origin: [0, 0.5], color: "#f5b453", bold: true });
-    button(this, W - 66, 28, 112, 36, t("common.back"), () => goHome(this), 15);
+    // the title names the fog tier and its progress (or 🏅 once this tier's boss is beaten)
+    const tierName = t(`adv.tier${this.tier}` as I18nKey);
+    const ids = [...this.chapter.stages.map((st) => withTier(st.id, this.tier)), bossStarId(this.chapter.id, this.tier)];
+    const cleared = ids.filter((id) => (stars[id] ?? 0) > 0).length;
+    const done = (stars[bossStarId(this.chapter.id, this.tier)] ?? 0) > 0;
+    const fs = (n: number) => (portrait ? Math.round(n * 1.4) : n); // phones: about 14 css px at least
+    const title = text(this, 16, 28, `${t(this.chapter.titleKey as I18nKey)} · ${tierName}${locked ? "" : done ? `  🏅 ${t("adv.tierDone")}` : `  ${cleared}/${ids.length}`}`, portrait ? 20 : 20, { origin: [0, 0.5], color: "#f5b453", bold: true });
+    const backW = portrait ? 120 : 112;
+    if (title.width > W - backW - 32) title.setScale((W - backW - 32) / title.width);
+    button(this, W - backW / 2 - 10, 28, backW, portrait ? 48 : 36, t("common.back"), () => goHome(this), fs(15));
     if (!locked) this.tierBar(stars);
     // chapter switcher
     const idx = CHAPTERS.indexOf(this.chapter);
     const prev = CHAPTERS[idx - 1], next = CHAPTERS[idx + 1];
     const by = H - 30;
-    if (prev) button(this, 80, by, 140, 36, t("adv.prevChapter"), () => this.scene.restart({ chapterId: prev.id }), 14);
-    if (next) button(this, W - 80, by, 140, 36, t("adv.nextChapter"), () => this.scene.restart({ chapterId: next.id }), 14);
+    const cw = portrait ? 180 : 140, ch = portrait ? 56 : 36, cy = portrait ? H - 38 : by;
+    if (prev) button(this, cw / 2 + 10, cy, cw, ch, t("adv.prevChapter"), () => this.scene.restart({ chapterId: prev.id }), fs(14));
+    if (next) button(this, W - cw / 2 - 10, cy, cw, ch, t("adv.nextChapter"), () => this.scene.restart({ chapterId: next.id }), fs(14));
     if (locked) {
       const box = this.add.graphics();
       box.fillStyle(0x1a1423, 0.8).fillRoundedRect(W / 2 - 220, H / 2 - 34, 440, 68, 10);
@@ -235,7 +246,8 @@ export class AdventureScene extends Phaser.Scene {
       g.fillStyle(fill, 1).fillCircle(x, y, r);
       g.lineStyle(3, 0xfff6dc, open ? 1 : 0.4).strokeCircle(x, y, r);
     }
-    made.push(text(this, x, y, open ? label : "🔒", boss ? 15 : 14, { origin: 0.5, color: open ? "#1a1423" : "#efe6c8", bold: true }));
+    const lock = open ? null : pixelIcon(this, x, y, "🔒", 2);
+    made.push(lock ?? text(this, x, y, open ? label : "🔒", boss ? 15 : 14, { origin: 0.5, color: open ? "#1a1423" : "#efe6c8", bold: true }));
     if (!boss || stars) made.push(...this.starRow(x, y + Math.max(r, this.cover?.[1] ?? 0) + 12, stars));
     const z = this.add.zone(x, y, r * 2 + 10, r * 2 + 10).setInteractive({ useHandCursor: open });
     made.push(z);
@@ -273,12 +285,12 @@ export class AdventureScene extends Phaser.Scene {
     const cm = `cm_${st.monster}`; // C monster (idle frame) when imported, else the older art
     if (this.textures.exists(cm)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, cm, 0), 120));
     else if (this.textures.exists(st.monster)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, st.monster), 110));
-    items.push(text(this, x0 + 150, y0 + 60, `HP ${pveRules(tierForStage(i)).monsterHp}`, 15, { color: UI.textDim }));
+    items.push(text(this, x0 + 150, y0 + (isPortrait(this) ? 50 : 60), `HP ${pveRules(tierForStage(i)).monsterHp}`, isPortrait(this) ? 20 : 15, { color: UI.textDim }));
     items.push(text(this, x0 + 150, y0 + 86, fresh.length ? t("adv.newWords") : t("adv.mixed"), 15, { color: "#a6dcef", bold: true }));
     fresh.forEach((e, k) => items.push(text(this, x0 + 150, y0 + 112 + k * 26, `${e.lemma}${e.reading && e.reading !== e.lemma ? ` (${e.reading})` : ""} — ${e.translations[state.native] ?? ""}`, 15, { wrap: pw - 170 })));
     const best = starsFor(state.learning!)[st.id] ?? 0; // st is the tier's stage, its id carries the tier
     items.push(text(this, W / 2, y0 + ph - 96, `${t("adv.best")} ${"★".repeat(best)}${"☆".repeat(3 - best)}`, 15, { origin: 0.5, color: "#f5b453" }));
-    items.push(text(this, W / 2, y0 + ph - 72, t("adv.starsHow"), 12, { origin: 0.5, color: UI.textDim, wrap: pw - 30, align: "center" }));
+    items.push(text(this, W / 2, y0 + ph - 72, t("adv.starsHow"), isPortrait(this) ? 19 : 12, { origin: 0.5, color: UI.textDim, wrap: pw - 30, align: "center" }));
     const go = () => this.startStage(i);
     items.push(button(this, W / 2 - 100, y0 + ph - 36, 180, 44, t("adv.start"), go, 17).container);
     items.push(button(this, W / 2 + 100, y0 + ph - 36, 180, 44, t("common.back"), () => this.closeOverlay(), 16).container);
@@ -296,22 +308,61 @@ export class AdventureScene extends Phaser.Scene {
     return this.chapter.stages[i].newWords.map((k) => words[k]).filter((e): e is WordEntry => !!e);
   }
 
-  /** Fog tiers under the title bar: the open ones, and the next one locked (beat this tier's boss to open it). */
+  /** Fog tiers under the title bar: the open ones (✓ once their boss is beaten), and the next one locked. */
   private tierBar(stars: Readonly<Record<string, number>>): void {
-    const W = this.scale.width;
+    const W = this.scale.width, portrait = isPortrait(this);
     const deepest = deepestFogTier(this.chapter, stars);
-    const shown = Math.min(FOG_TIERS, deepest + 2);
-    const bw = Math.min(118, (W - 20) / shown - 6), y = 80;
+    // the open tiers and the next (locked) one; a phone shows three of them around the current tier
+    const last = Math.min(FOG_TIERS - 1, deepest + 1);
+    let from = 0, to = last;
+    if (portrait && last > 2) { from = Math.max(0, Math.min(this.tier - 1, last - 2)); to = from + 2; }
+    const shown = to - from + 1;
+    const bh = portrait ? 60 : 34, y = 56 + 8 + bh / 2;
+    const bw = Math.min(portrait ? 200 : 130, (W - 20) / shown - 6);
     const x0 = W / 2 - (shown * (bw + 6) - 6) / 2 + bw / 2;
-    for (let k = 0; k < shown; k++) {
+    for (let k = from; k <= to; k++) {
       const open = k <= deepest, on = k === this.tier;
-      const label = `${on ? "▸ " : ""}${open ? "" : "🔒 "}${t(`adv.tier${k}` as I18nKey)}`;
-      const b = button(this, x0 + k * (bw + 6), y, bw, 32, label, () => {
+      const beaten = (stars[bossStarId(this.chapter.id, k)] ?? 0) > 0;
+      const label = `${beaten ? "✓ " : ""}${t(`adv.tier${k}` as I18nKey)}`;
+      const x = x0 + (k - from) * (bw + 6);
+      const b = button(this, x, y, bw, bh, label, () => {
         if (open && !on) this.scene.restart({ chapterId: this.chapter.id, tier: k });
         else if (!open) this.toast(t("adv.tierLocked"));
-      }, 13);
-      b.container.setAlpha(open ? 1 : 0.6);
+      }, portrait ? 20 : 14);
+      if (on) {
+        b.setTint("selected"); b.label.setColor("#e8b04a");
+        b.container.add(this.add.rectangle(0, 0, bw + 2, bh + 2).setStrokeStyle(3, 0xe8b04a));
+      }
+      if (!open) {
+        // locked: darkened (text stays readable) with a pixel lock
+        b.label.setColor("#b8a68e");
+        b.container.add(this.add.rectangle(0, 0, bw - 4, bh - 4, 0x1a1423, 0.35));
+        const ic = pixelIcon(this, -bw / 2 + (portrait ? 22 : 16), 0, "🔒", portrait ? 2 : 1);
+        if (ic) { b.container.add(ic); b.label.setX(portrait ? 12 : 8); }
+      }
     }
+  }
+
+  /**
+   * Fog over the map picture only (markers, stars, buttons and text stay above it): cool grey-blue, thicker each
+   * tier (art supervision 12/23: 0 / 15% / ~27% / ~32% / at most 35%), fading in, with a few slow fog bands at the edges.
+   */
+  private fogOver(w: number, h: number): Phaser.GameObjects.Container {
+    const alpha = [0, 0.15, 0.27, 0.32, 0.35][this.tier] ?? 0.35;
+    const c = this.add.container(0, 0);
+    if (!alpha) return c;
+    const veil = this.add.rectangle(0, 0, w, h, 0x8c9ba5, 1).setOrigin(0);
+    c.add(veil);
+    const bands = [[0.0, 0.08], [1.0, 0.9], [0.15, 0.95]].slice(0, this.tier >= 2 ? 3 : 2);
+    for (const [fx, fy] of bands) {
+      const g = this.add.ellipse(w * fx, h * fy, w * 0.7, h * 0.22, 0xc9d2d8, 0.35);
+      c.add(g);
+      this.tweens.add({ targets: g, x: g.x + (fx > 0.5 ? -60 : 60), duration: 9000, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    }
+    // the container's alpha is the tier's fog strength (the veil is opaque inside it); it fades in on entry
+    c.setAlpha(0);
+    this.tweens.add({ targets: c, alpha, duration: 400 });
+    return c;
   }
 
   private toast(msg: string): void {
