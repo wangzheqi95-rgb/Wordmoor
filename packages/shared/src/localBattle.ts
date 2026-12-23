@@ -57,6 +57,8 @@ export interface SessionOptions {
   wordIds?: readonly string[];
   /** Single-player only (accessibility setting): answer time ×1.5 or ×2; speed bonuses scale with it. Never for online. */
   timeScale?: number;
+  /** Adventure under deeper fog: this much less answer time per question (never below 3 s). */
+  timeCutMs?: number;
   /**
    * Adventure rules (pve.ts, decision B 2026-11-28): only the hero answers; a correct answer hits for base x speed;
    * the monster attacks after a miss (bosses also every few rounds) and the hero may dodge (dodge()).
@@ -266,7 +268,7 @@ export class BattleSession {
     this.used.add(prompt.id);
     const q = buildQuestion(this.deps.bank, prompt, natives, this.deps.rng, wanted, this.only);
     this.question = q;
-    this.roundCfg = { ...this.config, roundTimeMs: Math.round(KIND_TIME_MS[q.kind] * Math.min(2, Math.max(1, this.opts.timeScale ?? 1))) };
+    this.roundCfg = { ...this.config, roundTimeMs: Math.max(3000, Math.round(KIND_TIME_MS[q.kind] * Math.min(2, Math.max(1, this.opts.timeScale ?? 1))) - (this.opts.timeCutMs ?? 0)) };
     this.answers = [this.empty(), this.empty()];
     this.cardThisRound = [false, false];
     this.removed = [null, null];

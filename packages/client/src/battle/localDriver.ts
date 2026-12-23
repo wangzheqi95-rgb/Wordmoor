@@ -23,7 +23,7 @@ export class LocalDriver implements BattleDriver {
     /** Chapter boss instead of a random monster. */
     private boss?: BossSpec,
     /** Adventure: the stage's monster, the chapter's words (entry ids) and the stage's new words (entry ids). */
-    private stage?: { spec?: StageSpec; wordIds: string[]; newIds: string[]; ownIds?: string[]; levels: Cefr[] },
+    private stage?: { spec?: StageSpec; wordIds: string[]; newIds: string[]; ownIds?: string[]; levels: Cefr[]; timeCutMs?: number },
   ) {}
 
   start(h: BattleHandlers): void {
@@ -66,6 +66,7 @@ export class LocalDriver implements BattleDriver {
         ...((boss || st) && !state.settings.qte ? { noQte: true } : {}),
         // single-player accessibility: longer answer time (Settings); online battles never get this
         ...(state.settings.timeScale > 1 ? { timeScale: state.settings.timeScale } : {}),
+        ...(this.stage?.timeCutMs ? { timeCutMs: this.stage.timeCutMs } : {}),
         participants: [
           { native: this.native, card: { name: t("hero.you"), rating, isBot: false, sprite: "hero" }, reviewWeights: this.weights() },
           { native: this.native, card: { name: monster.nameKey, rating: bot.rating, isBot: true, sprite: monster.sprite }, bot },

@@ -4,7 +4,7 @@ import { goHome } from "../flow";
 import { music } from "../music";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
-import { baseId, BLANK, BOSSES, FOG_TIER_LEVELS, fogTierOf, CARDS, MONSTER_KEYS, type Cefr, type LearningLang, type StageSpec, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type CounterResultMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
+import { baseId, BLANK, BOSSES, FOG_TIER_LEVELS, FOG_TIER_TIME_CUT_MS, FOG_TIER_TINT, fogTierOf, CARDS, MONSTER_KEYS, type Cefr, type LearningLang, type StageSpec, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type CounterResultMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { queueBackground, queueMonsters } from "../art/lazy";
 import { BANK } from "../bank";
@@ -281,7 +281,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Adventure: the stage's monster and words, or (chapter boss) the chapter's words. */
-  private adventureWords(lang: LearningLang): { spec?: StageSpec; wordIds: string[]; newIds: string[]; ownIds?: string[]; levels: Cefr[] } | undefined {
+  private adventureWords(lang: LearningLang): { spec?: StageSpec; wordIds: string[]; newIds: string[]; ownIds?: string[]; levels: Cefr[]; timeCutMs?: number } | undefined {
     const found = this.stageId ? findStage(this.stageId) : null;
     const chapter = found?.chapter ?? (this.chapterId ? chapterById(this.chapterId) : undefined);
     if (!chapter) return undefined;
@@ -295,6 +295,7 @@ export class BattleScene extends Phaser.Scene {
         newIds: found && found.index < 4 ? tw.own.map((e) => e.id) : [],
         ownIds: tw.own.map((e) => e.id),
         levels: FOG_TIER_LEVELS[tier] ?? chapter.levels,
+        timeCutMs: FOG_TIER_TIME_CUT_MS[tier] ?? 0,
       };
     }
     const words = chapterWords(chapter, lang);
@@ -733,7 +734,7 @@ export class BattleScene extends Phaser.Scene {
   private flashWhite(sp: Phaser.GameObjects.Image): void {
     if (!sp?.active) return;
     sp.setTintFill(0xffffff);
-    this.time.delayedCall(90, () => sp.active && sp.clearTint());
+    this.time.delayedCall(90, () => { if (!sp.active) return; if (sp === this.oppSprite && this.fogTint !== 0xffffff) sp.setTint(this.fogTint); else sp.clearTint(); });
     if (motionOK()) this.tweens.add({ targets: sp, x: sp.x + 5, duration: 45, yoyo: true, repeat: 2 });
   }
 
@@ -827,8 +828,11 @@ export class BattleScene extends Phaser.Scene {
    */
   private platform: Phaser.GameObjects.Image | null = null;
   private light: ReturnType<typeof timeLight> | null = null;
+  /** Monsters under deeper fog wear its colour (FOG_TIER_TINT). */
+  private get fogTint(): number { return this.pve ? FOG_TIER_TINT[fogTierOf(this.stageId ?? this.chapterId ?? "")] ?? 0xffffff : 0xffffff; }
   private placeMonster(): void {
     const o = this.oppSprite, L = this.L;
+    if (this.fogTint !== 0xffffff) o.setTint(this.fogTint);
     let feet = L.oppSprite[1] + SPRITE_BOX / 2;
     if (L.oppFeet) {
       const top = isPortrait(this) ? 96 : 28; // keep the head clear of the screen edge / the portrait name plate

@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { sound } from "../sound";
 import { speak } from "../speech";
 import { adventureApi, flushOfflineBattles, goalsApi, isChildOffline, queueOfflineBattle } from "../net/api";
-import { findStage, recordStars } from "../adventure";
+import { chapterById, findStage, fogTitle, recordStars, starsFor } from "../adventure";
 import { reviewList, save, state, recordLearned } from "../state";
 import { button, panel, text } from "../ui";
 
@@ -52,8 +52,11 @@ export class ResultScene extends Phaser.Scene {
     } else if (data.chapterId && end.result === "win") {
       const bossStars = Math.max(1, end.stats?.stars ?? 3);
       const bossId = bossStarId(data.chapterId, fogTierOf(data.chapterId));
+      const firstWin = !(starsFor(lang)[bossId] > 0);
       recordStars(lang, bossId, bossStars);
       text(this, W / 2, y, t("adv.bossCleared"), 18, { origin: 0.5, color: "#f5b453" }); y += 30;
+      const ch = chapterById(data.chapterId);
+      if (ch && firstWin) { text(this, W / 2, y, t("adv.titleEarned", { title: fogTitle(ch, fogTierOf(data.chapterId)) }), 16, { origin: 0.5, color: "#e8b04a", bold: true }); y += 26; }
       this.reportClear(bossId, bossStars, y); y += 26;
     } else if (end.practice) {
       text(this, W / 2, y, t("result.practice"), 16, { origin: 0.5, color: "#a99bb5" }); y += 30;

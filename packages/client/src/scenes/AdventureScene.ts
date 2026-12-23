@@ -6,8 +6,8 @@
  */
 import Phaser from "phaser";
 import { goHome } from "../flow";
-import { BOSSES, bossStarId, pveRules, tierForStage, bossUnlocked, chapterUnlocked, CHAPTERS, deepestFogTier, FOG_TIERS, fogTierUnlocked, stageAtTier, stageUnlocked, withTier, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
-import { chapterWords, mergeStars, pushLocalClears, starsFor, tierStageWords } from "../adventure";
+import { BOSSES, bossStarId, FOG_TIER_TINT, pveRules, tierForStage, bossUnlocked, chapterUnlocked, CHAPTERS, deepestFogTier, FOG_TIERS, fogTierUnlocked, stageAtTier, stageUnlocked, withTier, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
+import { chapterWords, fogTitle, mergeStars, pushLocalClears, starsFor, tierStageWords } from "../adventure";
 import { adventureApi, ensureAccount, fetchProfile } from "../net/api";
 import { queueBackground, queueMonsters } from "../art/lazy";
 import { loadBackdrop, sceneEntry } from "../art/backdrop";
@@ -163,9 +163,17 @@ export class AdventureScene extends Phaser.Scene {
     const cleared = ids.filter((id) => (stars[id] ?? 0) > 0).length;
     const done = (stars[bossStarId(this.chapter.id, this.tier)] ?? 0) > 0;
     const fs = (n: number) => (portrait ? Math.round(n * 1.4) : n); // phones: about 14 css px at least
-    const title = text(this, 16, 28, `${t(this.chapter.titleKey as I18nKey)} · ${tierName}${locked ? "" : done ? `  🏅 ${t("adv.tierDone")}` : `  ${cleared}/${ids.length}`}`, portrait ? 20 : 20, { origin: [0, 0.5], color: "#f5b453", bold: true });
+    const title = text(this, 16, 28, `${t(this.chapter.titleKey as I18nKey)} · ${tierName}${locked || done ? "" : `  ${cleared}/${ids.length}`}`, 20, { origin: [0, 0.5], color: "#f5b453", bold: true });
     const backW = portrait ? 120 : 112;
-    if (title.width > W - backW - 32) title.setScale((W - backW - 32) / title.width);
+    // this tier's boss is beaten: a pixel medal, and (wide screens) the title it earned
+    const earned = done && !locked ? fogTitle(this.chapter, this.tier) : "";
+    const room = W - backW - 32 - (earned ? (portrait ? 40 : 40 + earned.length * 18) : 0);
+    if (title.width > room) title.setScale(room / title.width);
+    if (earned) {
+      const mx = 16 + title.displayWidth + 10;
+      pixelIcon(this, mx + 12, 28, "🏅", 2);
+      if (!portrait) text(this, mx + 30, 28, earned, 17, { origin: [0, 0.5], color: "#e8b04a", bold: true });
+    }
     button(this, W - backW / 2 - 10, 28, backW, portrait ? 48 : 36, t("common.back"), () => goHome(this), fs(15));
     if (!locked) this.tierBar(stars);
     // chapter switcher
@@ -173,8 +181,8 @@ export class AdventureScene extends Phaser.Scene {
     const prev = CHAPTERS[idx - 1], next = CHAPTERS[idx + 1];
     const by = H - 30;
     const cw = portrait ? 180 : 140, ch = portrait ? 56 : 36, cy = portrait ? H - 38 : by;
-    if (prev) button(this, cw / 2 + 10, cy, cw, ch, t("adv.prevChapter"), () => this.scene.restart({ chapterId: prev.id }), fs(14));
-    if (next) button(this, W - cw / 2 - 10, cy, cw, ch, t("adv.nextChapter"), () => this.scene.restart({ chapterId: next.id }), fs(14));
+    if (prev) button(this, cw / 2 + 10, cy, cw, ch, t("adv.prevChapter"), () => this.scene.restart({ chapterId: prev.id }), fs(14)).label.setFontStyle("bold");
+    if (next) button(this, W - cw / 2 - 10, cy, cw, ch, t("adv.nextChapter"), () => this.scene.restart({ chapterId: next.id }), fs(14)).label.setFontStyle("bold");
     if (locked) {
       const box = this.add.graphics();
       box.fillStyle(0x1a1423, 0.8).fillRoundedRect(W / 2 - 220, H / 2 - 34, 440, 68, 10);
@@ -283,11 +291,11 @@ export class AdventureScene extends Phaser.Scene {
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, 0x000000, 0.5).setOrigin(0).setInteractive(), panel(this, x0, y0, pw, ph)];
     items.push(text(this, W / 2, y0 + 24, `${this.chapter.stages[i].id}${this.tier ? ` · ${t(`adv.tier${this.tier}` as I18nKey)}` : ""} · ${t(`monster.${st.monster}` as I18nKey)}`, 20, { origin: 0.5, color: "#f5b453", bold: true }));
     const cm = `cm_${st.monster}`; // C monster (idle frame) when imported, else the older art
-    if (this.textures.exists(cm)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, cm, 0), 120));
+    if (this.textures.exists(cm)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, cm, 0), 120).setTint(FOG_TIER_TINT[this.tier] ?? 0xffffff));
     else if (this.textures.exists(st.monster)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, st.monster), 110));
     items.push(text(this, x0 + 150, y0 + (isPortrait(this) ? 50 : 60), `HP ${pveRules(tierForStage(i)).monsterHp}`, isPortrait(this) ? 20 : 15, { color: UI.textDim }));
     items.push(text(this, x0 + 150, y0 + 86, fresh.length ? t("adv.newWords") : t("adv.mixed"), 15, { color: "#a6dcef", bold: true }));
-    fresh.forEach((e, k) => items.push(text(this, x0 + 150, y0 + 112 + k * 26, `${e.lemma}${e.reading && e.reading !== e.lemma ? ` (${e.reading})` : ""} — ${e.translations[state.native] ?? ""}`, 15, { wrap: pw - 170 })));
+    fresh.forEach((e, k) => items.push(text(this, x0 + 150, y0 + 112 + k * (isPortrait(this) ? 30 : 26), `${e.lemma}${e.reading && e.reading !== e.lemma ? ` (${e.reading})` : ""} — ${e.translations[state.native] ?? ""}`, isPortrait(this) ? 19 : 15, { wrap: pw - 170 })));
     const best = starsFor(state.learning!)[st.id] ?? 0; // st is the tier's stage, its id carries the tier
     items.push(text(this, W / 2, y0 + ph - 96, `${t("adv.best")} ${"★".repeat(best)}${"☆".repeat(3 - best)}`, 15, { origin: 0.5, color: "#f5b453" }));
     items.push(text(this, W / 2, y0 + ph - 72, t("adv.starsHow"), isPortrait(this) ? 19 : 12, { origin: 0.5, color: UI.textDim, wrap: pw - 30, align: "center" }));

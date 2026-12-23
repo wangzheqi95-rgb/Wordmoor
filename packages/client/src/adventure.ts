@@ -1,7 +1,14 @@
 /** Client side of adventure chapters: the chapter's words as entry ids, and stars kept on this device. */
-import { baseId, bossStarId, CHAPTERS, FOG_TIERS, fogTierOf, stageAtTier, withTier, type ChapterSpec, type LearningLang, type StageSpec, type WordEntry } from "@lingo/shared";
+import { baseId, bossStarId, CHAPTERS, FOG_TIERS, fogTierOf, fogTitleKey, type I18nKey, stageAtTier, withTier, type ChapterSpec, type LearningLang, type StageSpec, type WordEntry } from "@lingo/shared";
 import { BANK, LEVELS } from "./bank";
 import { save, state } from "./state";
+import { t } from "./i18n";
+
+/** The title earned by beating a chapter's boss at a fog tier ("麵包谷・濃霧行者"). */
+export function fogTitle(chapter: ChapterSpec, tier: number): string {
+  const place = (t(chapter.titleKey as I18nKey).split(/[・·]/).pop() ?? "").trim();
+  return t("title.of", { place, title: t(fogTitleKey(tier) as I18nKey) });
+}
 
 /** A chapter by id; a tier suffix ("ch1@2", a boss fight under tier-2 fog) is ignored. */
 export function chapterById(id: string): ChapterSpec | undefined { const b = baseId(id); return CHAPTERS.find((c) => c.id === b); }

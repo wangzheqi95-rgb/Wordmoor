@@ -225,6 +225,17 @@ export const bossUnlocked = (chapter: ChapterSpec, stars: Readonly<Record<string
 export const FOG_TIERS = 5;
 /** CEFR levels the filler questions of a tier come from (tier 0 uses the chapter's own levels). */
 export const FOG_TIER_LEVELS: readonly Cefr[][] = [[], ["A2"], ["B1"], ["B2"], ["C1", "B2"]];
+/**
+ * Answer time taken off each question per tier, in ms (coordinator's pick 12/23: from 深霧 on, about 1 s less;
+ * easy to change here). The accessibility "longer answer time" setting is applied first.
+ */
+export const FOG_TIER_TIME_CUT_MS: readonly number[] = [0, 0, 1000, 1000, 1000];
+/** Tint laid over a monster per tier (cool grey-blue fog, thicker each tier; white = none). */
+export const FOG_TIER_TINT: readonly number[] = [0xffffff, 0xe3e8eb, 0xcfd7dc, 0xbfc9cf, 0xb0bcc3];
+
+/** Beating a tier's boss earns that chapter's title for the tier ("title.fog<tier>", shown as "<place>・<title>"). */
+export const fogTitleKey = (tier: number): string => `title.fog${Math.max(0, Math.min(FOG_TIERS - 1, tier))}`;
+
 export function withTier(id: string, tier: number): string { return tier > 0 ? `${id}@${tier}` : id; }
 /** The fog tier of a stage / boss / chapter reference ("1-2@1" -> 1, "1-2" -> 0). */
 export function fogTierOf(id: string): number { const m = /@(\d)$/.exec(id); return m ? Number(m[1]) : 0; }
