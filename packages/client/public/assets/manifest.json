@@ -1428,14 +1428,14 @@
     {
       "id": "jamCrow",
       "file": "monstersC/jamCrow.png",
-      "frameWidth": 372,
-      "frameHeight": 321
+      "frameWidth": 288,
+      "frameHeight": 246
     },
     {
       "id": "breakfastChef",
       "file": "monstersC/breakfastChef.png",
-      "frameWidth": 366,
-      "frameHeight": 372
+      "frameWidth": 276,
+      "frameHeight": 279
     }
   ],
   "avatarD": {
