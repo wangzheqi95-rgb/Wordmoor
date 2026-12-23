@@ -12,7 +12,7 @@ import { buildLanguageBank } from "./build.js";
 
 export * from "./schema.js";
 export * from "./validate.js";
-export { loadLanguageBank } from "./lazy.js";
+export { loadLanguageBank, loadLanguageLevels, type LanguageLevels } from "./lazy.js";
 
 export const SEED_SOURCES: Record<LearningLang, string> = { en, ja, es, zh };
 

@@ -1,8 +1,11 @@
 import type { LearningLang, WordEntry } from "@lingo/shared";
 import { buildLanguageBank } from "./build.js";
 
+/** Fog-tier stage words: chapter id -> tier -> the four single stages -> [name words, pool words] (lemmas). */
+export type LanguageLevels = Record<string, (string[][][] | null)[]>;
+
 // one dynamic import per language, so a bundler (the game client) ships each language as its own file
-const LOADERS: Record<LearningLang, () => Promise<{ seed: string; batches: { text: string }[]; examples: Record<string, string> }>> = {
+const LOADERS: Record<LearningLang, () => Promise<{ seed: string; batches: { text: string }[]; examples: Record<string, string>; levels: LanguageLevels }>> = {
   en: () => import("./data/lang-en.js"),
   ja: () => import("./data/lang-ja.js"),
   es: () => import("./data/lang-es.js"),
@@ -19,4 +22,9 @@ export function loadLanguageBank(lang: LearningLang): Promise<WordEntry[]> {
     pending.set(lang, p);
   }
   return p;
+}
+
+/** One learning language's fog-tier stage words (comes in the same file as its word bank). */
+export async function loadLanguageLevels(lang: LearningLang): Promise<LanguageLevels> {
+  return (await LOADERS[lang]()).levels;
 }

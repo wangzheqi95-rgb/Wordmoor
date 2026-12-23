@@ -6,8 +6,8 @@
  */
 import Phaser from "phaser";
 import { goHome } from "../flow";
-import { BOSSES, bossUnlocked, chapterUnlocked, CHAPTERS, stageUnlocked, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
-import { chapterWords, mergeStars, pushLocalClears, starsFor } from "../adventure";
+import { BOSSES, bossStarId, pveRules, tierForStage, bossUnlocked, chapterUnlocked, CHAPTERS, deepestFogTier, FOG_TIERS, fogTierUnlocked, stageAtTier, stageUnlocked, withTier, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
+import { chapterWords, mergeStars, pushLocalClears, starsFor, tierStageWords } from "../adventure";
 import { adventureApi, ensureAccount, fetchProfile } from "../net/api";
 import { queueBackground, queueMonsters } from "../art/lazy";
 import { loadBackdrop, sceneEntry } from "../art/backdrop";
@@ -39,6 +39,8 @@ const MAPS: Record<string, { key: string; spots: [number, number][]; clearing?: 
 
 export class AdventureScene extends Phaser.Scene {
   private chapter: ChapterSpec = CHAPTERS[0];
+  /** Fog tier being played (0 淡霧 .. 4 霧源): same map, new words. */
+  tier = 0;
   private overlay: Phaser.GameObjects.Container | null = null;
   /** Pixels dragged since the last press (portrait map panning). */
   private dragged = 0;
@@ -50,12 +52,15 @@ export class AdventureScene extends Phaser.Scene {
   constructor() { super("Adventure"); }
 
   /** Which chapter to show (default: the furthest open one). */
-  init(data: { chapterId?: string; intro?: boolean }): void {
+  init(data: { chapterId?: string; intro?: boolean; tier?: number }): void {
     // Phaser keeps the last start data when a later start passes none: show the intro only once
     this.intro = !!data?.intro && !state.introDone;
     const stars = state.learning ? starsFor(state.learning) : {};
     const open = CHAPTERS.filter((c) => chapterUnlocked(c, stars));
     this.chapter = CHAPTERS.find((c) => c.id === data?.chapterId) ?? open[open.length - 1] ?? CHAPTERS[0];
+    // the tier asked for when it is open, else the deepest open one
+    const want = data?.tier;
+    this.tier = typeof want === "number" && fogTierUnlocked(this.chapter, want, stars) ? want : deepestFogTier(this.chapter, stars);
   }
 
   /** This chapter's map and monsters (stage cards show them), loaded on entry (art/lazy.ts); no map yet -> the town backdrop. */
@@ -107,8 +112,8 @@ export class AdventureScene extends Phaser.Scene {
       if (portrait) {
         // start on the furthest open stage
         let focus = 0;
-        this.chapter.stages.forEach((_, k) => { if (stageUnlocked(this.chapter, k, stars)) focus = k; });
-        if (bossUnlocked(this.chapter, stars)) focus = n - 1;
+        this.chapter.stages.forEach((_, k) => { if (stageUnlocked(this.chapter, k, stars, this.tier)) focus = k; });
+        if (bossUnlocked(this.chapter, stars, this.tier)) focus = n - 1;
         layer.x = Phaser.Math.Clamp(W / 2 - pts[focus].x, minX, 0);
         this.input.on("pointerdown", () => { this.dragged = 0; });
         this.input.on("pointermove", (ptr: Phaser.Input.Pointer) => {
@@ -140,11 +145,11 @@ export class AdventureScene extends Phaser.Scene {
       path.strokePath();
     }
     this.chapter.stages.forEach((st, k) => {
-      const open = !locked && stageUnlocked(this.chapter, k, stars);
-      this.node(layer, pts[k].x, pts[k].y, st.id, stars[st.id] ?? 0, open, false, () => this.openStage(k));
+      const open = !locked && stageUnlocked(this.chapter, k, stars, this.tier);
+      this.node(layer, pts[k].x, pts[k].y, st.id, stars[withTier(st.id, this.tier)] ?? 0, open, false, () => this.openStage(k));
     });
-    const bossOpen = !locked && bossUnlocked(this.chapter, stars);
-    this.node(layer, pts[n - 1].x, pts[n - 1].y, t("adv.boss"), stars[`${this.chapter.id}-boss`] ? 3 : 0, bossOpen, true, () => this.openBoss());
+    const bossOpen = !locked && bossUnlocked(this.chapter, stars, this.tier);
+    this.node(layer, pts[n - 1].x, pts[n - 1].y, t("adv.boss"), stars[bossStarId(this.chapter.id, this.tier)] ? 3 : 0, bossOpen, true, () => this.openBoss());
     // title bar on top of the map
     const bar = this.add.graphics();
     bar.fillStyle(UI.bg, 0.85).fillRect(0, 0, W, 56);
@@ -152,6 +157,7 @@ export class AdventureScene extends Phaser.Scene {
     const done = (stars[`${this.chapter.id}-boss`] ?? 0) > 0;
     text(this, 16, 28, `${t(this.chapter.titleKey as I18nKey)}${done ? `  🏅 ${t("adv.chapterDone")}` : ""}`, 20, { origin: [0, 0.5], color: "#f5b453", bold: true });
     button(this, W - 66, 28, 112, 36, t("common.back"), () => goHome(this), 15);
+    if (!locked) this.tierBar(stars);
     // chapter switcher
     const idx = CHAPTERS.indexOf(this.chapter);
     const prev = CHAPTERS[idx - 1], next = CHAPTERS[idx + 1];
@@ -259,19 +265,18 @@ export class AdventureScene extends Phaser.Scene {
   private openStage(i: number): void {
     this.closeOverlay();
     const W = this.scale.width, H = this.scale.height;
-    const st = this.chapter.stages[i];
-    const words = chapterWords(this.chapter, state.learning!);
-    const fresh = st.newWords.map((k) => words[k]).filter((e): e is WordEntry => !!e);
+    const st = stageAtTier(this.chapter.stages[i], this.tier);
+    const fresh = this.freshWords(i);
     const pw = Math.min(520, W - 30), ph = 320, x0 = (W - pw) / 2, y0 = (H - ph) / 2;
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, 0x000000, 0.5).setOrigin(0).setInteractive(), panel(this, x0, y0, pw, ph)];
-    items.push(text(this, W / 2, y0 + 24, `${st.id} · ${t(`monster.${st.monster}` as I18nKey)}`, 20, { origin: 0.5, color: "#f5b453", bold: true }));
+    items.push(text(this, W / 2, y0 + 24, `${this.chapter.stages[i].id}${this.tier ? ` · ${t(`adv.tier${this.tier}` as I18nKey)}` : ""} · ${t(`monster.${st.monster}` as I18nKey)}`, 20, { origin: 0.5, color: "#f5b453", bold: true }));
     const cm = `cm_${st.monster}`; // C monster (idle frame) when imported, else the older art
     if (this.textures.exists(cm)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, cm, 0), 120));
     else if (this.textures.exists(st.monster)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, st.monster), 110));
-    items.push(text(this, x0 + 150, y0 + 60, `HP ${st.hp}`, 15, { color: UI.textDim }));
+    items.push(text(this, x0 + 150, y0 + 60, `HP ${pveRules(tierForStage(i)).monsterHp}`, 15, { color: UI.textDim }));
     items.push(text(this, x0 + 150, y0 + 86, fresh.length ? t("adv.newWords") : t("adv.mixed"), 15, { color: "#a6dcef", bold: true }));
     fresh.forEach((e, k) => items.push(text(this, x0 + 150, y0 + 112 + k * 26, `${e.lemma}${e.reading && e.reading !== e.lemma ? ` (${e.reading})` : ""} — ${e.translations[state.native] ?? ""}`, 15, { wrap: pw - 170 })));
-    const best = starsFor(state.learning!)[st.id] ?? 0;
+    const best = starsFor(state.learning!)[st.id] ?? 0; // st is the tier's stage, its id carries the tier
     items.push(text(this, W / 2, y0 + ph - 96, `${t("adv.best")} ${"★".repeat(best)}${"☆".repeat(3 - best)}`, 15, { origin: 0.5, color: "#f5b453" }));
     items.push(text(this, W / 2, y0 + ph - 72, t("adv.starsHow"), 12, { origin: 0.5, color: UI.textDim, wrap: pw - 30, align: "center" }));
     const go = () => this.startStage(i);
@@ -281,13 +286,46 @@ export class AdventureScene extends Phaser.Scene {
     this.onEnter = go;
   }
 
+  /** A stage's new words at the current tier (its name words under deeper fog; none for mixed stages). */
+  private freshWords(i: number): WordEntry[] {
+    if (this.tier > 0) {
+      const tw = tierStageWords(this.chapter, i, this.tier, state.learning!);
+      if (tw) return i < 4 ? tw.own : [];
+    }
+    const words = chapterWords(this.chapter, state.learning!);
+    return this.chapter.stages[i].newWords.map((k) => words[k]).filter((e): e is WordEntry => !!e);
+  }
+
+  /** Fog tiers under the title bar: the open ones, and the next one locked (beat this tier's boss to open it). */
+  private tierBar(stars: Readonly<Record<string, number>>): void {
+    const W = this.scale.width;
+    const deepest = deepestFogTier(this.chapter, stars);
+    const shown = Math.min(FOG_TIERS, deepest + 2);
+    const bw = Math.min(118, (W - 20) / shown - 6), y = 80;
+    const x0 = W / 2 - (shown * (bw + 6) - 6) / 2 + bw / 2;
+    for (let k = 0; k < shown; k++) {
+      const open = k <= deepest, on = k === this.tier;
+      const label = `${on ? "▸ " : ""}${open ? "" : "🔒 "}${t(`adv.tier${k}` as I18nKey)}`;
+      const b = button(this, x0 + k * (bw + 6), y, bw, 32, label, () => {
+        if (open && !on) this.scene.restart({ chapterId: this.chapter.id, tier: k });
+        else if (!open) this.toast(t("adv.tierLocked"));
+      }, 13);
+      b.container.setAlpha(open ? 1 : 0.6);
+    }
+  }
+
+  private toast(msg: string): void {
+    const W = this.scale.width;
+    const tx = text(this, W / 2, 118, msg, 14, { origin: 0.5, color: "#f5b453", bold: true }).setDepth(50);
+    this.tweens.add({ targets: tx, alpha: 0, delay: 1600, duration: 400, onComplete: () => tx.destroy() });
+  }
+
   /** Start a stage: new-word cards first when it has new words, then the fight (also used by tests). */
   startStage(i: number): void {
-    const st = this.chapter.stages[i];
-    const words = chapterWords(this.chapter, state.learning!);
-    const fresh = st.newWords.map((k) => words[k]).filter((e): e is WordEntry => !!e);
-    if (fresh.length) this.openCards(fresh, 0, st.id);
-    else this.scene.start("Battle", { mode: "stage", stageId: st.id });
+    const id = withTier(this.chapter.stages[i].id, this.tier);
+    const fresh = this.freshWords(i);
+    if (fresh.length) this.openCards(fresh, 0, id);
+    else this.scene.start("Battle", { mode: "stage", stageId: id });
   }
 
   /** Next card, or the fight after the last one (also used by tests). */
@@ -327,11 +365,11 @@ export class AdventureScene extends Phaser.Scene {
     const boss = BOSSES[this.chapter.boss];
     const pw = Math.min(480, W - 30), ph = 240, x0 = (W - pw) / 2, y0 = (H - ph) / 2;
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, 0x000000, 0.5).setOrigin(0).setInteractive(), panel(this, x0, y0, pw, ph)];
-    items.push(text(this, W / 2, y0 + 26, t(boss.nameKey as I18nKey), 22, { origin: 0.5, color: "#f08a5c", bold: true }));
-    items.push(text(this, W / 2, y0 + 86, t("adv.bossInfo", { hp: boss.hp, rounds: boss.rounds }), 15, { origin: 0.5, wrap: pw - 40, align: "center" }));
-    items.push(button(this, W / 2 - 100, y0 + ph - 36, 180, 44, t("adv.start"), () => this.scene.start("Battle", { mode: "boss", chapterId: this.chapter.id }), 17).container);
+    items.push(text(this, W / 2, y0 + 26, `${t(boss.nameKey as I18nKey)}${this.tier ? ` · ${t(`adv.tier${this.tier}` as I18nKey)}` : ""}`, 22, { origin: 0.5, color: "#f08a5c", bold: true }));
+    items.push(text(this, W / 2, y0 + 86, t("adv.bossInfo", { hp: pveRules("boss").monsterHp, rounds: pveRules("boss").rounds }), 15, { origin: 0.5, wrap: pw - 40, align: "center" }));
+    items.push(button(this, W / 2 - 100, y0 + ph - 36, 180, 44, t("adv.start"), () => this.scene.start("Battle", { mode: "boss", chapterId: withTier(this.chapter.id, this.tier) }), 17).container);
     items.push(button(this, W / 2 + 100, y0 + ph - 36, 180, 44, t("common.back"), () => this.closeOverlay(), 16).container);
     this.overlay = this.add.container(0, 0, items).setDepth(100);
-    this.onEnter = () => this.scene.start("Battle", { mode: "boss", chapterId: this.chapter.id });
+    this.onEnter = () => this.scene.start("Battle", { mode: "boss", chapterId: withTier(this.chapter.id, this.tier) });
   }
 }

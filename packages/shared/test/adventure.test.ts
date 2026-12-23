@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BattleSession, CHAPTER5_DRAFT, CHAPTER5_ENABLED, CHAPTERS, chapterUnlocked, createRng, MSG, stageStars, stageUnlocked, bossUnlocked, type MatchStartMsg, type RoundStartMsg, type WordEntry } from "../src/index.js";
+import { ADVENTURE_REWARDS, adventureRewardFor, baseId, bossStarId, clearAllowed, clearRewardItem, deepestFogTier, fogTierOf, fogTierUnlocked, recordClear, stageAtTier, withTier, BattleSession, CHAPTER5_DRAFT, CHAPTER5_ENABLED, CHAPTERS, chapterUnlocked, createRng, MSG, stageStars, stageUnlocked, bossUnlocked, type MatchStartMsg, type RoundStartMsg, type WordEntry } from "../src/index.js";
 
 const tr = (i: number) => ({ en: `word ${i}`, "zh-Hant": `字${i}`, "zh-Hans": `字${i}`, ja: `語${i}`, es: `palabra ${i}` });
 const bank: WordEntry[] = Array.from({ length: 50 }, (_, i) => ({ id: `en:w${i}x:noun`, lang: "en", lemma: `w${i}x`, pos: "noun", cefr: "A1", translations: tr(i) }) as unknown as WordEntry);
@@ -120,5 +120,36 @@ describe("adventure stages", () => {
         expect(new Set(CHAPTER5_DRAFT.words[lang]).size).toBe(12);
       }
     });
+  });
+});
+
+describe("fog tiers", () => {
+  const ch = CHAPTERS[0];
+  const allStages = (tier: number, stars: Record<string, number>) => { for (const s of ch.stages) stars[withTier(s.id, tier)] = 1; };
+  it("tier 1 opens after the tier-0 boss and keeps its own stars", () => {
+    const stars: Record<string, number> = {};
+    expect(fogTierUnlocked(ch, 1, stars)).toBe(false);
+    expect(clearAllowed("1-1@1", stars)).toBe(false);
+    allStages(0, stars); stars["ch1-boss"] = 1;
+    expect(deepestFogTier(ch, stars)).toBe(1);
+    expect(clearAllowed("1-1@1", stars)).toBe(true);
+    expect(clearAllowed("1-2@1", stars)).toBe(false); // previous stage of the same tier first
+    expect(recordClear(stars, "1-1@1", 2)).toBe(ADVENTURE_REWARDS.stage);
+    expect(clearAllowed("1-2@1", stars)).toBe(true);
+    expect(clearAllowed("ch1-boss@1", stars)).toBe(false);
+    allStages(1, stars);
+    expect(clearAllowed("ch1-boss@1", stars)).toBe(true);
+    expect(clearRewardItem("ch1-boss@1")).toBeNull(); // the furniture comes once, at tier 0
+  });
+  it("refuses ids that are not a tier", () => {
+    for (const id of ["1-1@0", "1-1@5", "1-1@1@1", "ch1-boss@9"]) expect(adventureRewardFor(id)).toBeNull();
+  });
+  it("a stage at a tier keeps its monster under a tier id", () => {
+    const s = stageAtTier(ch.stages[0], 2);
+    expect(s.id).toBe("1-1@2");
+    expect(s.monster).toBe(ch.stages[0].monster);
+    expect(fogTierOf(s.id)).toBe(2);
+    expect(baseId(s.id)).toBe("1-1");
+    expect(bossStarId("ch1", 3)).toBe("ch1-boss@3");
   });
 });

@@ -2,3 +2,4 @@
 export { default as seed } from "./zh.js";
 export { BATCHES_ZH as batches } from "./batches-zh.js";
 export { EXAMPLES_ZH as examples } from "./examples-zh.js";
+export { LEVELS_ZH as levels } from "./levels-zh.js";

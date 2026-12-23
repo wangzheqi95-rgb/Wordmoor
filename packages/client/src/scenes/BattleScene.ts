@@ -4,11 +4,11 @@ import { goHome } from "../flow";
 import { music } from "../music";
 import { defaultAvatar } from "../avatar/defaults";
 import { AvatarRenderer, AvatarSprite } from "../avatar/render";
-import { BLANK, BOSSES, CARDS, MONSTER_KEYS, type Cefr, type LearningLang, type StageSpec, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type CounterResultMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
+import { baseId, BLANK, BOSSES, FOG_TIER_LEVELS, fogTierOf, CARDS, MONSTER_KEYS, type Cefr, type LearningLang, type StageSpec, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, type BattleEndMsg, type Card, type CardUsedMsg, type CounterResultMsg, type MatchStartMsg, type RoundResult, type RoundResultMsg, type RoundStartMsg } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { queueBackground, queueMonsters } from "../art/lazy";
 import { BANK } from "../bank";
-import { chapterById, chapterWords, findStage } from "../adventure";
+import { chapterById, chapterWords, findStage, tierStageWords } from "../adventure";
 import type { BattleDriver, DriverStatus } from "../battle/driver";
 import { LocalDriver } from "../battle/localDriver";
 import { t } from "../i18n";
@@ -219,7 +219,7 @@ export class BattleScene extends Phaser.Scene {
   preload(): void {
     const found = this.stageId ? findStage(this.stageId) : null;
     const chapter = found?.chapter ?? (this.chapterId ? chapterById(this.chapterId) : undefined);
-    queueBackground(this, this.mode === "boss" ? (this.chapterId && BOSS_FIELD_BY_CHAPTER[this.chapterId]) || BOSS_FIELD : this.stageId ? FIELD_BY_STAGE[this.stageId] : undefined);
+    queueBackground(this, this.mode === "boss" ? (this.chapterId && BOSS_FIELD_BY_CHAPTER[baseId(this.chapterId)]) || BOSS_FIELD : this.stageId ? FIELD_BY_STAGE[baseId(this.stageId)] : undefined);
     queueBackground(this, MEADOW_KEY);
     const monsters = this.mode === "boss" ? [BOSSES[chapter?.boss ?? "gatekeeper"]?.sprite]
       : found ? [found.stage.monster]
@@ -285,6 +285,18 @@ export class BattleScene extends Phaser.Scene {
     const found = this.stageId ? findStage(this.stageId) : null;
     const chapter = found?.chapter ?? (this.chapterId ? chapterById(this.chapterId) : undefined);
     if (!chapter) return undefined;
+    // deeper fog: the tier's own words (and harder filler levels); falls back to the chapter's words if the table is missing
+    const tier = fogTierOf(this.stageId ?? this.chapterId ?? "");
+    const tw = tier > 0 ? tierStageWords(chapter, found ? found.index : -1, tier, lang) : null;
+    if (tw && tw.own.length) {
+      return {
+        ...(found ? { spec: found.stage } : {}),
+        wordIds: [...tw.own, ...tw.pool].map((e) => e.id),
+        newIds: found && found.index < 4 ? tw.own.map((e) => e.id) : [],
+        ownIds: tw.own.map((e) => e.id),
+        levels: FOG_TIER_LEVELS[tier] ?? chapter.levels,
+      };
+    }
     const words = chapterWords(chapter, lang);
     return {
       ...(found ? { spec: found.stage } : {}),
@@ -344,7 +356,7 @@ export class BattleScene extends Phaser.Scene {
 
   /** The battle field picture: the stage's (or the boss gate), else the meadow. */
   private field(): string {
-    const want = this.mode === "boss" ? (this.chapterId && BOSS_FIELD_BY_CHAPTER[this.chapterId]) || BOSS_FIELD : this.stageId ? FIELD_BY_STAGE[this.stageId] : undefined;
+    const want = this.mode === "boss" ? (this.chapterId && BOSS_FIELD_BY_CHAPTER[baseId(this.chapterId)]) || BOSS_FIELD : this.stageId ? FIELD_BY_STAGE[baseId(this.stageId)] : undefined;
     return want && this.textures.exists(want) ? want : MEADOW_KEY;
   }
 

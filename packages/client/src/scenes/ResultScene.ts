@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { goHome, homeLabelKey } from "../flow";
 import { music } from "../music";
-import { stageStars, recordCorrect, recordMiss, type BattleEndMsg, type PlayerCard } from "@lingo/shared";
+import { baseId, bossStarId, fogTierOf, stageStars, recordCorrect, recordMiss, type BattleEndMsg, type PlayerCard } from "@lingo/shared";
 import { t } from "../i18n";
 import { sound } from "../sound";
 import { speak } from "../speech";
@@ -51,9 +51,10 @@ export class ResultScene extends Phaser.Scene {
       if (stars > 0) { this.reportClear(data.stageId, stars, y); y += 26; } // a row for "first clear +coins"
     } else if (data.chapterId && end.result === "win") {
       const bossStars = Math.max(1, end.stats?.stars ?? 3);
-      recordStars(lang, `${data.chapterId}-boss`, bossStars);
+      const bossId = bossStarId(data.chapterId, fogTierOf(data.chapterId));
+      recordStars(lang, bossId, bossStars);
       text(this, W / 2, y, t("adv.bossCleared"), 18, { origin: 0.5, color: "#f5b453" }); y += 30;
-      this.reportClear(`${data.chapterId}-boss`, bossStars, y); y += 26;
+      this.reportClear(bossId, bossStars, y); y += 26;
     } else if (end.practice) {
       text(this, W / 2, y, t("result.practice"), 16, { origin: 0.5, color: "#a99bb5" }); y += 30;
     } else {
@@ -95,7 +96,7 @@ export class ResultScene extends Phaser.Scene {
     if (mode === "friendly") button(this, W / 2 - 130, by, 230, 50, t("menu.town"), () => this.scene.start("Town"), 20);
     else button(this, W / 2 - 130, by, 230, 50, t("result.again"), () => this.scene.start("Battle", { mode, stageId: data.stageId ?? undefined, chapterId: data.chapterId ?? undefined }), 20);
     const again = () => mode === "friendly" ? this.scene.start("Town") : this.scene.start("Battle", { mode, stageId: data.stageId ?? undefined, chapterId: data.chapterId ?? undefined });
-    const onward = () => adventure ? this.scene.start("Adventure", { chapterId: data.chapterId ?? (data.stageId ? findStage(data.stageId)?.chapter.id : undefined) }) : goHome(this);
+    const onward = () => adventure ? this.scene.start("Adventure", { chapterId: data.chapterId ? baseId(data.chapterId) : data.stageId ? findStage(data.stageId)?.chapter.id : undefined, tier: fogTierOf(data.stageId ?? data.chapterId ?? "") }) : goHome(this);
     if (adventure) button(this, W / 2 + 130, by, 230, 50, t("adv.map"), onward, 20);
     else button(this, W / 2 + 130, by, 230, 50, t(homeLabelKey()), onward, 20);
     // keyboard: Enter = map / menu, R = play again (the whole battle loop works without a mouse)

@@ -1,16 +1,34 @@
 /** Client side of adventure chapters: the chapter's words as entry ids, and stars kept on this device. */
-import { CHAPTERS, type ChapterSpec, type LearningLang, type StageSpec, type WordEntry } from "@lingo/shared";
-import { BANK } from "./bank";
+import { baseId, bossStarId, CHAPTERS, FOG_TIERS, fogTierOf, stageAtTier, withTier, type ChapterSpec, type LearningLang, type StageSpec, type WordEntry } from "@lingo/shared";
+import { BANK, LEVELS } from "./bank";
 import { save, state } from "./state";
 
-export function chapterById(id: string): ChapterSpec | undefined { return CHAPTERS.find((c) => c.id === id); }
+/** A chapter by id; a tier suffix ("ch1@2", a boss fight under tier-2 fog) is ignored. */
+export function chapterById(id: string): ChapterSpec | undefined { const b = baseId(id); return CHAPTERS.find((c) => c.id === b); }
 
-export function findStage(stageId: string): { chapter: ChapterSpec; stage: StageSpec; index: number } | null {
+/** A stage by id, tier included ("1-2@1": stage 1-2 under tier-1 fog, its monster a little tougher). */
+export function findStage(stageId: string): { chapter: ChapterSpec; stage: StageSpec; index: number; tier: number } | null {
+  const id = baseId(stageId), tier = fogTierOf(stageId);
   for (const chapter of CHAPTERS) {
-    const index = chapter.stages.findIndex((s) => s.id === stageId);
-    if (index >= 0) return { chapter, stage: chapter.stages[index], index };
+    const index = chapter.stages.findIndex((s) => s.id === id);
+    if (index >= 0) return { chapter, stage: stageAtTier(chapter.stages[index], tier), index, tier };
   }
   return null;
+}
+
+const entry = (lang: LearningLang, lemma: string) => BANK.find((e) => e.lang === lang && e.lemma === lemma);
+const entries = (lang: LearningLang, lemmas: readonly string[]) => lemmas.map((l) => entry(lang, l)).filter((e): e is WordEntry => !!e);
+
+/**
+ * The words of a stage (index 0-5) or of the boss (index -1) under fog tier >= 1: own = the monster's name words (asked
+ * most and shouted), pool = the rest of its words. Mixed stages take two single stages' words; the boss all four.
+ * Null when the tier's table is missing (tier 0 uses the chapter's own 12 words).
+ */
+export function tierStageWords(chapter: ChapterSpec, index: number, tier: number, lang: LearningLang): { own: WordEntry[]; pool: WordEntry[] } | null {
+  const t = LEVELS[lang]?.[chapter.id]?.[tier];
+  if (!t || tier < 1) return null;
+  const from = index < 0 ? [0, 1, 2, 3] : index < 4 ? [index] : index === 4 ? [0, 1] : [2, 3];
+  return { own: entries(lang, from.flatMap((k) => t[k][0])), pool: entries(lang, from.flatMap((k) => t[k][1])) };
 }
 
 /** The chapter's word entries for a learning language (in chapter order). */
@@ -47,8 +65,8 @@ export function mergeStars(lang: LearningLang, server: Record<string, number> | 
 export async function pushLocalClears(lang: LearningLang, server: Record<string, number> | undefined, send: (id: string, stars: number) => Promise<{ error?: string }>): Promise<number> {
   const local = starsFor(lang), have = server ?? {};
   let sent = 0;
-  for (const ch of CHAPTERS) {
-    for (const id of [...ch.stages.map((s) => s.id), `${ch.id}-boss`]) {
+  for (const ch of CHAPTERS) for (let tier = 0; tier < FOG_TIERS; tier++) {
+    for (const id of [...ch.stages.map((s) => withTier(s.id, tier)), bossStarId(ch.id, tier)]) {
       if ((local[id] ?? 0) <= (have[id] ?? 0)) continue;
       const r = await send(id, local[id]);
       if (r.error) return sent; // offline again, or out of order: try next time

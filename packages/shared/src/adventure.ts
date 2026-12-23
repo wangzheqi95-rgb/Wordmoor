@@ -209,12 +209,50 @@ export function stageStars(win: boolean, stats: BattleStats): number {
 }
 
 /** A stage is open when it is the first one or the previous stage has at least one star. */
-export function stageUnlocked(chapter: ChapterSpec, index: number, stars: Readonly<Record<string, number>>): boolean {
-  return index === 0 || (stars[chapter.stages[index - 1].id] ?? 0) > 0;
+export function stageUnlocked(chapter: ChapterSpec, index: number, stars: Readonly<Record<string, number>>, tier = 0): boolean {
+  return index === 0 || (stars[withTier(chapter.stages[index - 1].id, tier)] ?? 0) > 0;
 }
 
-export const bossUnlocked = (chapter: ChapterSpec, stars: Readonly<Record<string, number>>): boolean =>
-  (stars[chapter.stages[chapter.stages.length - 1].id] ?? 0) > 0;
+export const bossUnlocked = (chapter: ChapterSpec, stars: Readonly<Record<string, number>>, tier = 0): boolean =>
+  (stars[withTier(chapter.stages[chapter.stages.length - 1].id, tier)] ?? 0) > 0;
+
+// ---- fog tiers (小黑 2026-12-04: "15 章，字池隨霧變大") ----------------------------------------------------------------
+/**
+ * Every chapter is played again under deeper fog: same map and monsters, new words, more of them, harder levels.
+ * 0 淡霧 (the chapter's own 12 words) .. 4 霧源. Beating a tier's boss opens the next tier. Stars of tier t > 0 are kept
+ * under "<id>@<t>" (stage "1-2@1", boss "ch1-boss@1"), so tier 0 keeps the ids saves already have.
+ */
+export const FOG_TIERS = 5;
+/** CEFR levels the filler questions of a tier come from (tier 0 uses the chapter's own levels). */
+export const FOG_TIER_LEVELS: readonly Cefr[][] = [[], ["A2"], ["B1"], ["B2"], ["C1", "B2"]];
+export function withTier(id: string, tier: number): string { return tier > 0 ? `${id}@${tier}` : id; }
+/** The fog tier of a stage / boss / chapter reference ("1-2@1" -> 1, "1-2" -> 0). */
+export function fogTierOf(id: string): number { const m = /@(\d)$/.exec(id); return m ? Number(m[1]) : 0; }
+/** The id without its tier ("1-2@1" -> "1-2"). */
+export function baseId(id: string): string { return id.replace(/@\d$/, ""); }
+/** Star id of a chapter's boss at a tier. */
+export const bossStarId = (chapterId: string, tier = 0): string => withTier(`${baseId(chapterId)}-boss`, tier);
+
+/** Tier t of a chapter is open when t is 0 or the boss of tier t-1 is beaten. */
+export function fogTierUnlocked(chapter: ChapterSpec, tier: number, stars: Readonly<Record<string, number>>): boolean {
+  if (!Number.isInteger(tier) || tier < 0 || tier >= FOG_TIERS) return false;
+  return tier === 0 || (stars[bossStarId(chapter.id, tier - 1)] ?? 0) > 0;
+}
+
+/** The deepest open tier of a chapter. */
+export function deepestFogTier(chapter: ChapterSpec, stars: Readonly<Record<string, number>>): number {
+  let t = 0;
+  while (t + 1 < FOG_TIERS && fogTierUnlocked(chapter, t + 1, stars)) t++;
+  return t;
+}
+
+/**
+ * A stage at a tier: the same monster and adventure rules (pve.ts); what gets harder is the words (more of them,
+ * higher levels). Only the id changes, so its stars are kept per tier.
+ */
+export function stageAtTier(stage: StageSpec, tier: number): StageSpec {
+  return tier > 0 ? { ...stage, id: withTier(stage.id, tier) } : stage;
+}
 
 /**
  * First-clear rewards (design doc §10.2: one-time 50-200 coins, outside the daily battle cap). Stages are played
@@ -224,7 +262,9 @@ export const bossUnlocked = (chapter: ChapterSpec, stars: Readonly<Record<string
 export const ADVENTURE_REWARDS = { stage: 50, boss: 200 } as const;
 
 /** Every stage id and boss id ("ch1-boss") with its first-clear reward. */
-export function adventureRewardFor(id: string): number | null {
+export function adventureRewardFor(rawId: string): number | null {
+  if (typeof rawId !== "string" || /@0$/.test(rawId) || fogTierOf(rawId) >= FOG_TIERS || /@/.test(baseId(rawId))) return null;
+  const id = baseId(rawId);
   for (const ch of CHAPTERS) {
     if (ch.stages.some((s) => s.id === id)) return ADVENTURE_REWARDS.stage;
     if (id === `${ch.id}-boss`) return ADVENTURE_REWARDS.boss;
@@ -246,11 +286,14 @@ export function recordClear(stars: Record<string, number>, id: string, got: numb
  * so the server cannot see the battle, but it does insist on the unlock order (chapter open, previous stage cleared,
  * boss after the last stage). Together with the one-time reward this caps what a modified client can claim.
  */
-export function clearAllowed(id: string, stars: Readonly<Record<string, number>>): boolean {
+export function clearAllowed(rawId: string, stars: Readonly<Record<string, number>>): boolean {
+  if (adventureRewardFor(rawId) === null) return false;
+  const id = baseId(rawId), tier = fogTierOf(rawId);
   for (const ch of CHAPTERS) {
+    const open = chapterUnlocked(ch, stars) && fogTierUnlocked(ch, tier, stars);
     const i = ch.stages.findIndex((s) => s.id === id);
-    if (i >= 0) return chapterUnlocked(ch, stars) && stageUnlocked(ch, i, stars);
-    if (id === `${ch.id}-boss`) return chapterUnlocked(ch, stars) && bossUnlocked(ch, stars);
+    if (i >= 0) return open && stageUnlocked(ch, i, stars, tier);
+    if (id === `${ch.id}-boss`) return open && bossUnlocked(ch, stars, tier);
   }
   return false;
 }
