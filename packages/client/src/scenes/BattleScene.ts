@@ -494,7 +494,10 @@ export class BattleScene extends Phaser.Scene {
     const cm = `cm_${m.opponent.sprite}`;
     if (this.textures.exists(cm)) {
       // C monster strip (idle / attack / hurt), drawn 1:1 (crisp) with its feet on its platform
-      this.oppSprite.setTexture(cm, 0).setOrigin(0.5, 1).setScale(1).setVisible(true);
+      // strips are x3 of the native art; one too tall for the field (head off the top) is drawn at native x2 instead,
+      // still whole pixels, until the art thread decides its size (2026-12-23: jam crow and breakfast chef)
+      const tall = this.textures.get(cm).get(0).height > 300;
+      this.oppSprite.setTexture(cm, 0).setOrigin(0.5, 1).setScale(tall ? 2 / 3 : 1).setVisible(true);
       this.placeMonster();
     } else if (this.textures.exists("cm_stoneGolem") && !this.textures.exists(m.opponent.sprite)) {
       // art not made yet (e.g. a new boss): a C monster stands in
@@ -823,7 +826,9 @@ export class BattleScene extends Phaser.Scene {
       feet = Math.max(L.oppFeet[0], Math.min(L.oppFeet[1], Math.round(o.displayHeight + top)));
     }
     o.setY(feet);
-    const w = Math.min(240, Math.max(140, Math.round(o.displayWidth * 1.1)));
+    // a boss stands on a platform one size up (art supervision 2026-12-23)
+    const boss = this.mode === "boss";
+    const w = Math.min(boss ? 300 : 240, Math.max(boss ? 190 : 140, Math.round(o.displayWidth * (boss ? 1.3 : 1.1))));
     this.platform?.destroy();
     this.platform = this.add.image(L.oppSprite[0], feet + Math.round(w * 0.06), platformTexture(this, w)).setOrigin(0.5, 0.5);
     this.children.moveBelow(this.platform as never, o as never);

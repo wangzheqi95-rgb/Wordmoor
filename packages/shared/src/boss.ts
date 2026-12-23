@@ -35,6 +35,11 @@ export const BOSSES: Record<string, BossSpec> = {
     id: "gatekeeper", nameKey: "boss.gatekeeper", sprite: "gatekeeper",
     hp: 140, rounds: 12, bot: { rating: 1100, accuracy: 0.55, meanMs: 4500 }, frenzySpeed: 0.75, shieldFactor: 0.6, sealFactor: 0.8,
   },
+  // chapter 1 boss 早餐大廚 (art thread 2026-12-23): the gatekeeper's numbers, its own art
+  breakfastChef: {
+    id: "breakfastChef", nameKey: "boss.breakfastChef", sprite: "breakfastChef",
+    hp: 140, rounds: 12, bot: { rating: 1100, accuracy: 0.55, meanMs: 4500 }, frenzySpeed: 0.75, shieldFactor: 0.6, sealFactor: 0.8,
+  },
   // chapter 2 boss: a little tougher (more HP, better answers); C art is requested (stone golem stands in)
   clockkeeper: {
     id: "clockkeeper", nameKey: "boss.clockkeeper", sprite: "clockkeeper",

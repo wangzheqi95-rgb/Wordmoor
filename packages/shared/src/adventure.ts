@@ -66,10 +66,10 @@ export const CHAPTERS: ChapterSpec[] = [
       // mixed ①+② -> 牛奶吐司兔 (milk-toast rabbit), on the toast-crust pier
       { id: "1-5", monster: "milkToastBunny", hp: 100, bot: { rating: 1000, accuracy: 0.5, meanMs: 4200 }, newWords: [], ownWords: [3, 4, 11, 1, 2, 0] },
       // mixed ③+④ -> 果醬烏鴉 (jam crow), on the cloud bridge
-      { id: "1-6", monster: "stoneGolem", hp: 110, bot: { rating: 1050, accuracy: 0.52, meanMs: 4100 }, newWords: [], ownWords: [6, 7, 10, 5, 8, 9] },
+      { id: "1-6", monster: "jamCrow", hp: 110, bot: { rating: 1050, accuracy: 0.52, meanMs: 4100 }, newWords: [], ownWords: [6, 7, 10, 5, 8, 9] },
     ],
-    // boss: gatekeeper sprite until 早餐大廚 (breakfast chef) is drawn; same 3-phase rules
-    boss: "gatekeeper",
+    // boss: 早餐大廚 (breakfast chef), same 3-phase rules as the gatekeeper
+    boss: "breakfastChef",
     rewardItem: "harvest_basket",
     levels: ["A1"],
   },

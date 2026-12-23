@@ -1424,6 +1424,18 @@
       "file": "monstersC/windKite.png",
       "frameWidth": 174,
       "frameHeight": 146
+    },
+    {
+      "id": "jamCrow",
+      "file": "monstersC/jamCrow.png",
+      "frameWidth": 372,
+      "frameHeight": 321
+    },
+    {
+      "id": "breakfastChef",
+      "file": "monstersC/breakfastChef.png",
+      "frameWidth": 366,
+      "frameHeight": 372
     }
   ],
   "avatarD": {
