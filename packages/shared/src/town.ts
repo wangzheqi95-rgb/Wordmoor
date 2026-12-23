@@ -147,6 +147,12 @@ export const TOWN = {
   maxPlayersPerRoom: 50,
   /** Minimum ms between accepted single-tile steps (anti speed-hack). */
   minStepMs: 90,
+  /**
+   * Who you see (and are sent about): players within viewEnterCells (square distance, in cells) appear, and disappear
+   * past viewLeaveCells (the gap stops flicker at the edge). A wide desktop screen is about 34 x 19 cells.
+   */
+  viewEnterCells: 20,
+  viewLeaveCells: 24,
 };
 
 // ---- protocol -------------------------------------------------------------

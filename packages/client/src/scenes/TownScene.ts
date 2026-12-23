@@ -295,10 +295,11 @@ export class TownScene extends Phaser.Scene {
       for (let k = 0; k < 14; k++) {
         g.fillStyle(0xf6f5ee, 0.1 + 0.16 * fog).fillEllipse(o.x + rnd.between(0, W), o.y + rnd.between(0, H), rnd.between(260, 520), rnd.between(90, 180));
       }
-      if (d.chapter > 0) {
+      if (d.chapter !== 0) {
         const cx = o.x + W / 2, cy = o.y + H / 2;
-        const status = fog >= 1 ? `🔒 ${t("city.fog")}` : fog > 0 ? t("city.thinFog") : t("city.building");
-        this.world(text(this, cx, cy - 22, t(`city.ch${d.chapter}` as I18nKey), 44, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2e1d10", 8).setDepth(-2));
+        const status = d.chapter < 0 ? t("city.building") : fog >= 1 ? `🔒 ${t("city.fog")}` : fog > 0 ? t("city.thinFog") : t("city.building");
+        const name = (d.chapter > 0 ? `city.ch${d.chapter}` : `city.${d.id}`) as I18nKey;
+        this.world(text(this, cx, cy - 22, t(name), 44, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2e1d10", 8).setDepth(-2));
         this.world(text(this, cx, cy + 28, status, 24, { origin: 0.5, color: "#fff6dc" }).setStroke("#2e1d10", 6).setDepth(-2));
       }
     }

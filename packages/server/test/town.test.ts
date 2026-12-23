@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client, type Room } from "@colyseus/sdk";
-import { CHAT, findPath, MSG, TOWN, TOWN_MSG, TOWN_SPAWN, type ChatBubble, type TownInitMsg, type BattleEndMsg } from "@lingo/shared";
+import { CHAT, findPath, lobbyPath, DEFAULT_LOBBY, MSG, TOWN, TOWN_MSG, TOWN_SPAWN, type ChatBubble, type TownInitMsg, type BattleEndMsg } from "@lingo/shared";
 import { startGameServer, type GameServer } from "../src/index.js";
 import { LocalJsonRepository } from "../src/repo/jsonRepo.js";
 
@@ -9,7 +9,7 @@ let base: string;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 beforeAll(async () => {
-  server = await startGameServer({ port: 0, dataFile: null, introMs: 20 }, new LocalJsonRepository(null));
+  server = await startGameServer({ port: 0, dataFile: null, introMs: 20, guestsPerIpPerHour: 1000 }, new LocalJsonRepository(null));
   base = `localhost:${server.port}`;
 });
 afterAll(async () => { await server?.close(); });
@@ -91,7 +91,7 @@ describe("town", () => {
     expect(b.inbox.some((x) => x.type === TOWN_MSG.bubble)).toBe(false);
     expect((await server.context.repo.getUser(b.g.userId))!.social.blocked).toContain(a.g.userId);
     await a.room.leave(); await b.room.leave();
-  });
+  }, 20_000); // waits out the chat refill several times (about 6 s)
 
   it("speech bubbles only reach players nearby", async () => {
     const a = await enter();
@@ -110,6 +110,54 @@ describe("town", () => {
     expect(far.inbox.some((m) => m.type === TOWN_MSG.bubble)).toBe(false);
     for (const p of [a, far, near]) await p.room.leave();
   });
+
+  it("only nearby players are sent moves; players appear and disappear at the view edge", async () => {
+    const a = await enter();
+    const b = await enter();
+    await waitFor(a, TOWN_MSG.joined, (m) => m.id === b.g.userId);
+    // b walks west out of view (the plaza's west edge is 25 cells from the spawn)
+    const route = lobbyPath(DEFAULT_LOBBY, TOWN_SPAWN, { x: 0, y: 19 });
+    let prev = TOWN_SPAWN;
+    await walk(b, route.map((c) => { const d: [number, number] = [c.x - prev.x, c.y - prev.y]; prev = c; return d; }));
+    await waitFor(a, TOWN_MSG.left, (m) => m.id === b.g.userId);
+    await waitFor(b, TOWN_MSG.left, (m) => m.id === a.g.userId);
+    a.inbox.length = 0;
+    // moves out of view are not sent
+    b.room.send(TOWN_MSG.move, { x: 0, y: 18 });
+    await sleep(300);
+    expect(a.inbox.some((x) => x.type === TOWN_MSG.moved)).toBe(false);
+    // a newcomer at the spawn is told about a, not about b
+    const c = await enter();
+    expect(c.init.players.some((p) => p.id === a.g.userId)).toBe(true);
+    expect(c.init.players.some((p) => p.id === b.g.userId)).toBe(false);
+    // b walks back into view and both sides see each other again
+    let at = { x: 0, y: 18 };
+    const back = lobbyPath(DEFAULT_LOBBY, at, TOWN_SPAWN);
+    for (const s of back) { b.room.send(TOWN_MSG.move, s); at = s; await sleep(TOWN.minStepMs + 15); }
+    await waitFor(a, TOWN_MSG.joined, (m) => m.id === b.g.userId);
+    for (const p of [a, b, c]) await p.room.leave();
+  }, 30_000);
+
+  it("a channel holds 50; the 51st goes to a new channel; 50 walking players stay responsive", async () => {
+    const ps: P[] = [];
+    for (let i = 0; i < 51; i++) ps.push(await enter());
+    const rooms = new Set(ps.map((p) => p.room.roomId));
+    expect(rooms.size).toBe(2);
+    const full = ps.filter((p) => p.room.roomId === ps[0].room.roomId);
+    expect(full.length).toBe(50);
+    // everyone takes 6 steps back and forth at once; every move must be answered within the step budget
+    const t0 = Date.now();
+    for (let k = 0; k < 6; k++) {
+      for (const p of full) p.room.send(TOWN_MSG.move, { x: TOWN_SPAWN.x + (k % 2 ? 0 : 1), y: TOWN_SPAWN.y });
+      await sleep(TOWN.minStepMs + 15);
+    }
+    await sleep(300);
+    expect(full.some((p) => p.inbox.some((x) => x.type === TOWN_MSG.moveRejected))).toBe(false);
+    const got = full[0].inbox.filter((x) => x.type === TOWN_MSG.moved).length;
+    expect(got).toBeGreaterThan(49 * 5); // all 49 others are in view at the spawn
+    expect(Date.now() - t0).toBeLessThan(5000);
+    for (const p of ps) await p.room.leave();
+  }, 60_000);
 
   it("three distinct reports auto-mute the sender", async () => {
     const bad = await enter();

@@ -17,14 +17,33 @@ export interface CityDistrict {
 export const CITY_DISTRICTS: readonly CityDistrict[] = [
   { id: "plaza", at: [1, 1], chapter: 0 },
   { id: "ch1", at: [0, 1], chapter: 1 }, // 麵包谷 (west)
-  { id: "ch2", at: [1, 0], chapter: 2 }, // 浮空學院 (north)
+  { id: "market", at: [1, 0], chapter: -1 }, // 市集 (north, joins the plaza; 小黑 2026-12-23 chose market / arena / homes)
+  { id: "ch2", at: [0, 0], chapter: 2 }, // 浮空學院 (north-west)
   { id: "ch3", at: [2, 1], chapter: 3 }, // 蝸牛鐵道 (east)
   { id: "ch4", at: [1, 2], chapter: 4 }, // 天氣工坊 (south)
   { id: "ch5", at: [2, 2], chapter: 5 }, // 鯨背港 (south-east, the coast)
-  { id: "woods-nw", at: [0, 0], chapter: -1 },
-  { id: "woods-ne", at: [2, 0], chapter: -1 },
-  { id: "woods-sw", at: [0, 2], chapter: -1 },
+  { id: "arena", at: [2, 0], chapter: -1 }, // 對決場 (north-east)
+  { id: "homes", at: [0, 2], chapter: -1 }, // 住宅區 (south-west)
 ];
+
+/**
+ * Walkable cells outside the plaza, in plaza cell coordinates (the plaza's cells are TOWN_GRID, x 0..47, y 0..25; the
+ * whole city spans x -48..95, y -27..53). One entry per district whose art is in: x0 / y0 is the grid's top-left cell.
+ * Generated from each district's clean-ground walk mask when its art arrives; a district without one is not walkable.
+ */
+export const DISTRICT_GRIDS: Record<string, { x0: number; y0: number; rows: readonly string[] }> = {};
+
+/** Cell range of the whole city in plaza cell coordinates. */
+export const CITY_CELLS = { x0: -48, y0: -27, x1: 96, y1: 54 } as const;
+
+/** Walkable outside the plaza (a district with its walk grid in). */
+export function districtWalkable(x: number, y: number): boolean {
+  for (const g of Object.values(DISTRICT_GRIDS)) {
+    const r = g.rows[y - g.y0];
+    if (r !== undefined && x >= g.x0 && x - g.x0 < r.length) return r[x - g.x0] === "1";
+  }
+  return false;
+}
 
 /** Top-left of a district in plaza coordinates (the plaza's own top-left is 0, 0). */
 export function districtOrigin(d: CityDistrict): { x: number; y: number } {
@@ -33,11 +52,11 @@ export function districtOrigin(d: CityDistrict): { x: number; y: number } {
 
 /**
  * How much fog still covers a district for a player with these adventure stars: 1 = locked (thick fog), 0.5 = its
- * chapter is open but its boss still stands (thin fog), 0 = clear. The woods follow the lowest neighbouring chapter.
+ * chapter is open but its boss still stands (thin fog), 0 = clear. Market, arena and homes need no chapter.
  */
 export function districtFog(d: CityDistrict, stars: Readonly<Record<string, number>> | undefined): number {
   if (d.chapter === 0) return 0;
-  if (d.chapter < 0) return 1;
+  if (d.chapter < 0) return DISTRICT_GRIDS[d.id] ? 0 : 1; // market / arena / homes: open to all once built
   const open = d.chapter === 1 || (stars?.[`ch${d.chapter - 1}-boss`] ?? 0) > 0;
   if (!open) return 1;
   return (stars?.[`ch${d.chapter}-boss`] ?? 0) > 0 ? 0 : 0.5;

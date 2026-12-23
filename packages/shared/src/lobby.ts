@@ -7,6 +7,7 @@
  */
 import { TOWN_ENTRANCES, TOWN_SPAWN, feetInCell } from "./town.js";
 import { TOWN_GRID } from "./townGrid.js";
+import { CITY_CELLS, districtWalkable } from "./city.js";
 
 export interface LobbyDef {
   id: string;
@@ -45,8 +46,35 @@ export function lobbyOrDefault(id: unknown): LobbyDef {
 
 export function lobbyWalkable(id: string, x: number, y: number): boolean {
   const g = lobbyById(id)?.grid;
-  if (!g || !Number.isInteger(x) || !Number.isInteger(y) || y < 0 || y >= g.length || x < 0 || x >= g[0].length) return false;
-  return g[y][x] === "1";
+  if (!g || !Number.isInteger(x) || !Number.isInteger(y)) return false;
+  if (y >= 0 && y < g.length && x >= 0 && x < g[0].length) return g[y][x] === "1";
+  // the main city (2026-12-04): districts around the plaza with their walk grid in
+  return id === DEFAULT_LOBBY && districtWalkable(x, y);
+}
+
+/** Shortest walkable path in a lobby (4-neighbour BFS over the whole city), excluding the start; [] if unreachable. */
+export function lobbyPath(id: string, from: { x: number; y: number }, to: { x: number; y: number }, maxNodes = 20000): { x: number; y: number }[] {
+  if (!lobbyWalkable(id, to.x, to.y)) return [];
+  const W = CITY_CELLS.x1 - CITY_CELLS.x0;
+  const key = (x: number, y: number) => (y - CITY_CELLS.y0) * W + (x - CITY_CELLS.x0);
+  const cell = (k: number) => ({ x: (k % W) + CITY_CELLS.x0, y: Math.floor(k / W) + CITY_CELLS.y0 });
+  const prev = new Map<number, number>();
+  const start = key(from.x, from.y), end = key(to.x, to.y);
+  const queue = [start];
+  prev.set(start, -1);
+  for (let i = 0; i < queue.length && prev.size < maxNodes; i++) {
+    const k = queue[i];
+    if (k === end) break;
+    const { x, y } = cell(k);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy, nk = key(nx, ny);
+      if (!prev.has(nk) && lobbyWalkable(id, nx, ny)) { prev.set(nk, k); queue.push(nk); }
+    }
+  }
+  if (!prev.has(end)) return [];
+  const path: { x: number; y: number }[] = [];
+  for (let k = end; k !== start; k = prev.get(k)!) path.unshift(cell(k));
+  return path;
 }
 
 /** Unlocked for a player whose adventure stars (stage / boss id -> 1..3) are these. */

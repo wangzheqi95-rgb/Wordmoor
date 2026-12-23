@@ -23,7 +23,11 @@ interface Present {
   bucket?: Bucket;
   blocked: Set<string>;
   chatFreeText: boolean;
+  /** Players this client is shown (and sent moves of): within the view range, see TOWN.viewEnterCells. */
+  seen: Set<string>;
 }
+
+const cellDist = (a: TownPlayer, b: TownPlayer) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 /** Everyone currently in any town room (for friend presence and invites across rooms). */
 const online = new Map<string, Present>();
@@ -65,19 +69,24 @@ export class TownRoom extends Room {
     const old = online.get(user.id);
     if (old) old.client.leave(4001);
     const player: TownPlayer = { id: user.id, name: user.name, ...lobbySpawn(this.lobby, options?.at, options?.pos), sprite: "hero_town", learning, native };
-    const me: Present = { player, client, room: this, lastStep: 0, blocked: new Set(user.social.blocked), chatFreeText: user.settings.chatFreeText };
+    const me: Present = { player, client, room: this, lastStep: 0, blocked: new Set(user.social.blocked), chatFreeText: user.settings.chatFreeText, seen: new Set() };
     client.userData = { userId: user.id };
     online.set(user.id, me);
     const { repo } = ctx();
     const names = async (ids: string[]) => (await Promise.all(ids.map((id) => repo.getUser(id)))).filter((x): x is UserRecord => !!x);
     client.send(TOWN_MSG.init, {
       you: player,
-      players: this.presentHere().filter((p) => p.player.id !== user.id).map((p) => p.player),
+      // only the players nearby (a channel of ~50 spread over the city): the rest appear as they come into view
+      players: this.presentHere().filter((p) => p.player.id !== user.id && cellDist(p.player, player) <= TOWN.viewEnterCells).map((p) => p.player),
       friends: (await names(user.social.friends)).map((f) => ({ id: f.id, name: f.name, online: online.has(f.id) })),
       requests: (await names(user.social.requests)).map((f) => ({ id: f.id, name: f.name })),
       blocked: user.social.blocked,
     });
-    this.broadcast(TOWN_MSG.joined, player, { except: client });
+    for (const p of this.presentHere()) {
+      if (p === me || cellDist(p.player, player) > TOWN.viewEnterCells) continue;
+      me.seen.add(p.player.id); p.seen.add(player.id);
+      p.client.send(TOWN_MSG.joined, player);
+    }
     for (const fid of user.social.friends) online.get(fid)?.client.send(TOWN_MSG.friendUpdate, { id: user.id, name: user.name, online: true });
   }
 
@@ -86,7 +95,7 @@ export class TownRoom extends Room {
     const me = id ? online.get(id) : undefined;
     if (!id || !me || me.client !== client) return;
     online.delete(id);
-    this.broadcast(TOWN_MSG.left, { id });
+    for (const p of this.presentHere()) if (p.seen.delete(id)) p.client.send(TOWN_MSG.left, { id });
     const u = await ctx().repo.getUser(id);
     for (const fid of u?.social.friends ?? []) online.get(fid)?.client.send(TOWN_MSG.friendUpdate, { id, name: me.player.name, online: false });
   }
@@ -130,7 +139,21 @@ export class TownRoom extends Room {
     me.player.x = m.x;
     me.player.y = m.y;
     if (f) { me.player.px = f.px; me.player.py = f.py; } else { delete me.player.px; delete me.player.py; }
-    this.broadcast(TOWN_MSG.moved, { id: me.player.id, x: m.x, y: m.y, ...(f ?? {}) }, { except: c });
+    // nearby players get the move; players crossing the view edge appear / disappear for each other
+    const moved = { id: me.player.id, x: m.x, y: m.y, ...(f ?? {}) };
+    for (const p of this.presentHere()) {
+      if (p === me) continue;
+      const d = cellDist(p.player, me.player), id = p.player.id;
+      if (me.seen.has(id)) {
+        if (d > TOWN.viewLeaveCells) {
+          me.seen.delete(id); p.seen.delete(me.player.id);
+          c.send(TOWN_MSG.left, { id }); p.client.send(TOWN_MSG.left, { id: me.player.id });
+        } else p.client.send(TOWN_MSG.moved, moved);
+      } else if (d <= TOWN.viewEnterCells) {
+        me.seen.add(id); p.seen.add(me.player.id);
+        c.send(TOWN_MSG.joined, p.player); p.client.send(TOWN_MSG.joined, me.player);
+      }
+    }
   }
 
   // ---- chat -------------------------------------------------------------------
