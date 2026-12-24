@@ -22,6 +22,8 @@ export interface LocalState {
   adventure?: Partial<Record<LearningLang, Record<string, number>>>;
   /** Words answered correctly at least once, per learning language (the "words learned" count). */
   learned?: Partial<Record<LearningLang, string[]>>;
+  /** Stage ids (tier included) whose practice was finished, per learning language (PracticeScene). */
+  practiced?: Partial<Record<LearningLang, string[]>>;
   /** Offline adventure battles not yet sent to the friends' weekly board (sent when next online). */
   pendingWeekly?: OfflineBattleEntry[];
   /** The chapter lobby the player is in (design doc §24; "ch1" when unset). */

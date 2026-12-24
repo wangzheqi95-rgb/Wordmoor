@@ -8,6 +8,7 @@ import { ResultScene } from "./scenes/ResultScene";
 import { ReviewScene } from "./scenes/ReviewScene";
 import { SpellScene } from "./scenes/SpellScene";
 import { AdventureScene } from "./scenes/AdventureScene";
+import { PracticeScene } from "./scenes/PracticeScene";
 import { HouseScene } from "./scenes/HouseScene";
 import { ShopScene } from "./scenes/ShopScene";
 import { LeaderboardScene } from "./scenes/LeaderboardScene";
@@ -36,7 +37,7 @@ const game = new Phaser.Game({
   pixelArt: true,
   roundPixels: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, TitleScene, AvatarScene, LanguageScene, PlacementScene, MenuScene, BattleScene, ResultScene, ReviewScene, SpellScene, AdventureScene, HouseScene, ShopScene, LeaderboardScene, SettingsScene, TownScene, ArtSampleScene, BackdropScene],
+  scene: [BootScene, TitleScene, AvatarScene, LanguageScene, PlacementScene, MenuScene, BattleScene, ResultScene, ReviewScene, SpellScene, AdventureScene, PracticeScene, HouseScene, ShopScene, LeaderboardScene, SettingsScene, TownScene, ArtSampleScene, BackdropScene],
 });
 
 // Expose for automated browser tests / debugging.

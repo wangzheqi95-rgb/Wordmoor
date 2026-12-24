@@ -19,6 +19,7 @@ import { speakAlways } from "../speech";
 import { save, state } from "../state";
 import { button, fitSprite, isPortrait, panel, text } from "../ui";
 import { pixelIcon } from "../art/pixelIcons";
+import { practiceSkippable, stagePracticeWords } from "./PracticeScene";
 
 /** The C chapter map (1376x768) and its 7 clearings, marked by hand on the art: market, bakery, bridge,
  *  orchard, fish market, farm kitchen, stone gate (boss). */
@@ -300,8 +301,18 @@ export class AdventureScene extends Phaser.Scene {
     items.push(text(this, W / 2, y0 + ph - 96, `${t("adv.best")} ${"★".repeat(best)}${"☆".repeat(3 - best)}`, 15, { origin: 0.5, color: "#f5b453" }));
     items.push(text(this, W / 2, y0 + ph - 72, t("adv.starsHow"), isPortrait(this) ? 19 : 12, { origin: 0.5, color: UI.textDim, wrap: pw - 30, align: "center" }));
     const go = () => this.startStage(i);
-    items.push(button(this, W / 2 - 100, y0 + ph - 36, 180, 44, t("adv.start"), go, 17).container);
-    items.push(button(this, W / 2 + 100, y0 + ph - 36, 180, 44, t("common.back"), () => this.closeOverlay(), 16).container);
+    const id = withTier(this.chapter.stages[i].id, this.tier);
+    if (this.tier > 0) {
+      // deeper fog: start (practice first, the first time), the stage's word list, back
+      const bw = Math.min(160, (pw - 40) / 3);
+      const first = i < 4 && !practiceSkippable(id);
+      items.push(button(this, W / 2 - bw - 8, y0 + ph - 36, bw, 44, first ? t("practice.first") : t("adv.start"), go, 16).container);
+      items.push(button(this, W / 2, y0 + ph - 36, bw, 44, t("practice.list"), () => this.scene.start("Practice", { stageId: id, listOnly: true }), 16).container);
+      items.push(button(this, W / 2 + bw + 8, y0 + ph - 36, bw, 44, t("common.back"), () => this.closeOverlay(), 16).container);
+    } else {
+      items.push(button(this, W / 2 - 100, y0 + ph - 36, 180, 44, t("adv.start"), go, 17).container);
+      items.push(button(this, W / 2 + 100, y0 + ph - 36, 180, 44, t("common.back"), () => this.closeOverlay(), 16).container);
+    }
     this.overlay = this.add.container(0, 0, items).setDepth(100);
     this.onEnter = go;
   }
@@ -382,6 +393,8 @@ export class AdventureScene extends Phaser.Scene {
   /** Start a stage: new-word cards first when it has new words, then the fight (also used by tests). */
   startStage(i: number): void {
     const id = withTier(this.chapter.stages[i].id, this.tier);
+    // deeper fog, single stages: practice (word list + drill) before the fight; skippable once done (PracticeScene)
+    if (this.tier > 0 && i < 4 && stagePracticeWords(id)) { this.scene.start("Practice", { stageId: id }); return; }
     const fresh = this.freshWords(i);
     if (fresh.length) this.openCards(fresh, 0, id);
     else this.scene.start("Battle", { mode: "stage", stageId: id });
