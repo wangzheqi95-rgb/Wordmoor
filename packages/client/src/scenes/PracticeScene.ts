@@ -193,13 +193,13 @@ export class PracticeScene extends Phaser.Scene {
       this.header(c, t("practice.left", { n: queue.length + 1 }));
       // progress bar
       const pw = W - 180, py = portrait ? 92 : 76;
-      c.add(this.add.rectangle(20, py, pw, 8, 0x3e2838).setOrigin(0, 0.5));
-      c.add(this.add.rectangle(20, py, Math.max(4, pw * right / total), 8, 0xf5b453).setOrigin(0, 0.5));
+      c.add(this.add.rectangle(20, py, pw, 14, 0x0e0a12).setOrigin(0, 0.5).setStrokeStyle(2, 0xc89a5a));
+      c.add(this.add.rectangle(22, py, Math.max(4, (pw - 4) * right / total), 10, 0xf5b453).setOrigin(0, 0.5));
       const wy = H * (portrait ? 0.24 : 0.27);
       c.add(text(this, W / 2, wy, e.lemma, portrait ? 56 : 44, { origin: 0.5, color: "#fff3d6", bold: true }));
       if (e.reading && e.reading !== e.lemma) c.add(text(this, W / 2, wy + (portrait ? 48 : 38), e.reading, this.fs(16), { origin: 0.5, color: UI.textDim }));
       c.add(button(this, W / 2 + (portrait ? 190 : 230), wy, portrait ? 64 : 52, portrait ? 56 : 40, "🔊", () => speakAlways(e.lemma, state.learning!), 16).container);
-      c.add(text(this, W / 2, H * (portrait ? 0.34 : 0.4), t("practice.prompt"), this.fs(14), { origin: 0.5, color: UI.textDim }));
+      c.add(text(this, W / 2, H * (portrait ? 0.34 : 0.4), t("practice.prompt"), this.fs(15), { origin: 0.5, color: "#e8dcc0", bold: true }));
       speakAlways(e.lemma, state.learning!);
       // three other meanings from this stage's words (different text from the answer)
       const others = shuffle(this.rng, this.words.filter((o) => o.id !== e.id && this.meaning(o) && this.meaning(o) !== this.meaning(e)));
