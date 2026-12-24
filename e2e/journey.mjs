@@ -141,11 +141,28 @@ async function journey(tag, viewport) {
   assert(true, `${tag}: walked to the adventure gate in the town and it opened`);
   await page.waitForTimeout(600);
   await tap(page, "1-1");
-  await tap(page, "開始");
-  await tap(page, "下一張");
-  await tap(page, "下一張");
+  await tap(page, "先練習");
+  await waitScene(page, "Practice", 20000);
   await shot("5-card");
-  await tap(page, "開戰！");
+  // practice before the fight (小黑 12/24): each group's list, then its drill (answers clicked on the canvas)
+  for (let n = 0; n < 120; n++) {
+    const phase = await page.evaluate(() => window.__game.scene.isActive("Practice") ? window.__game.scene.getScene("Practice").phase : "gone");
+    if (phase === "done" || phase === "gone") break;
+    if (phase === "list") { await tap(page, "開始練習"); await page.waitForTimeout(300); continue; }
+    const at = await page.evaluate(() => {
+      const game = window.__game, s = game.scene.getScene("Practice");
+      const label = `${s.answerIndex + 1}. `;
+      const all = []; const walk = (l) => { for (const o of l) { all.push(o); if (o.list) walk(o.list); } }; walk(s.children.list);
+      const o = all.find((x) => x.type === "Text" && x.text.startsWith(label));
+      if (!o) return null;
+      const b = o.getBounds(), r = game.canvas.getBoundingClientRect();
+      return { x: r.left + b.centerX * r.width / game.scale.width, y: r.top + b.centerY * r.height / game.scale.height };
+    });
+    if (at) await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(600);
+  }
+  assert(await page.evaluate(() => window.__game.scene.getScene("Practice").phase === "done"), `${tag}: the stage's practice (word list + drill) was finished`);
+  await tap(page, "去打怪！");
   await waitScene(page, "Battle", 20000);
   await page.waitForTimeout(1500);
   await shot("5b-battle");
