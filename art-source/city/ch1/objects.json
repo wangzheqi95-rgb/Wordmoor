@@ -381,9 +381,9 @@
    ],
    "bbox": [
     778,
-    460,
+    489,
     596,
-    306
+    279
    ],
    "file": "district-0-1-breadvalley-fg-forest-se.png",
    "collide": [
@@ -454,10 +454,10 @@
    "to": 642
   },
   "E": {
-   "width": 208,
+   "width": 338,
    "from": 283,
-   "to": 490
+   "to": 620
   }
  },
- "walkable_fraction": 0.374
+ "walkable_fraction": 0.402
 }

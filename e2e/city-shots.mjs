@@ -66,14 +66,15 @@ try {
   assert(hidden, "standing behind a market stall, the stall covers the hero (see-through copy shown)");
   await page.screenshot({ path: `${outDir}city-market-behind-stall.png` });
 
-  // 麵包谷: the plaza's west edge does not meet its east exit yet (plaza art), so look at it by moving the camera and
-  // the hero there without telling the server
-  await page.evaluate(() => {
-    const t = window.__game.scene.getScene("Town");
-    if (t.net) t.net.move = () => {};
-    t.path = []; t.me.pos = { x: -1376 + 1290, y: 400 };
-  });
-  await page.waitForTimeout(1500);
+  // 麵包谷: back to the plaza and out through its west edge (opened 12/26) into 麵包谷's east exit, on foot
+  await page.evaluate(() => { const t = window.__game.scene.getScene("Town"); t.path = []; t.me.pos = { x: 731, y: 445 }; });
+  await page.waitForTimeout(800);
+  const len2 = await page.evaluate(() => { const t = window.__game.scene.getScene("Town"); t.path = t.walk.path(t.me.pos, { x: -90, y: 500 }); return t.path.length; });
+  assert(len2 > 0, `a path leads from the plaza through its west edge into 麵包谷 (${len2} waypoints)`);
+  await page.waitForFunction(() => { const t = window.__game.scene.getScene("Town"); return !t.path.length && t.me.speed === 0; }, null, { timeout: 40000 });
+  await page.waitForTimeout(1200);
+  const bx = await page.evaluate(() => window.__game.scene.getScene("Town").me.pos.x);
+  assert(bx < 0, `the hero walked into 麵包谷 (x ${Math.round(bx)})`);
   await page.screenshot({ path: `${outDir}city-breadvalley-east-exit.png` });
   await page.evaluate(() => { const t = window.__game.scene.getScene("Town"); t.me.pos = { x: -1376 + 470, y: 300 }; });
   await page.waitForTimeout(1500);
@@ -81,6 +82,18 @@ try {
   await page.evaluate(() => { const t = window.__game.scene.getScene("Town"); t.me.pos = { x: -1376 + 688, y: 700 }; });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${outDir}city-breadvalley-south-exit.png` });
+  // standing on the two joins (art supervision 12/26): 麵包谷 | plaza at y 410-610, plaza | market at x 810-985
+  for (const [name, x, y, sx, sy] of [["city-seam-west", 2, 510, -120, 500], ["city-seam-north", 900, 4, 900, 120]]) {
+    await page.evaluate(([sx, sy]) => { const t = window.__game.scene.getScene("Town"); t.path = []; t.me.pos = { x: sx, y: sy }; }, [sx, sy]);
+    await page.waitForTimeout(600);
+    const n = await page.evaluate(([x, y]) => { const t = window.__game.scene.getScene("Town"); const from = { ...t.me.pos }; t.path = t.walk.path(t.me.pos, { x, y }); return JSON.stringify(from) + JSON.stringify(t.path.map((p) => [Math.round(p.x), Math.round(p.y)])); }, [x, y]);
+    console.log(name, n);
+    await page.waitForFunction(() => { const t = window.__game.scene.getScene("Town"); return !t.path.length && t.me.speed === 0; }, null, { timeout: 40000 }).catch(async () => console.log("stuck", await page.evaluate(() => { const t = window.__game.scene.getScene("Town"); return JSON.stringify({ pos: t.me.pos, path: t.path, speed: t.me.speed }); })));
+    await page.waitForTimeout(1200);
+    const at = await page.evaluate(() => { const p = window.__game.scene.getScene("Town").me.pos; return { x: Math.round(p.x), y: Math.round(p.y) }; });
+    assert(Math.abs(at.x - x) < 30 && Math.abs(at.y - y) < 30, `${name}: the hero walked onto the join (${at.x},${at.y})`);
+    await page.screenshot({ path: `${outDir}${name}.png` });
+  }
   assert(!errors.length, `no page errors ${errors.slice(0, 2).join(" | ")}`);
   await ctx.close();
 } catch (e) {

@@ -8,10 +8,14 @@ describe("main city districts (art in 2026-12-26)", () => {
     expect(DISTRICT_GRIDS.ch1.x0).toBe(-48);
   });
   it("the server lets you walk from the plaza up the north steps into the market", () => {
-    expect(lobbyWalkable(DEFAULT_LOBBY, 29, 0)).toBe(true); // the steps at the plaza's top edge
+    expect(lobbyWalkable(DEFAULT_LOBBY, 29, 0)).toBe(true); // the widened steps at the plaza's top edge
     const path = lobbyPath(DEFAULT_LOBBY, TOWN_SPAWN, { x: 24, y: -4 });
     expect(path.length).toBeGreaterThan(0);
     expect(path[path.length - 1]).toEqual({ x: 24, y: -4 });
+  });
+  it("the server lets you walk out of the plaza's west edge into 麵包谷 (opened 12/26)", () => {
+    const path = lobbyPath(DEFAULT_LOBBY, TOWN_SPAWN, { x: -4, y: 17 });
+    expect(path.length).toBeGreaterThan(0);
   });
   it("other lobbies are not widened by the city", () => {
     expect(lobbyWalkable("ch2", 29, 0)).toBe(false);

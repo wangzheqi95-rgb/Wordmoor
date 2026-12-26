@@ -37,11 +37,10 @@ export const DISTRICT_GRIDS: Record<string, { x0: number; y0: number; rows: read
 
 /**
  * Plaza cells opened where a district joins it, beyond the plaza's own walk grid, in plaza cells and (for the client's
- * feet) plaza px. North: the stone steps at the top of the plaza go on into the market (x 804-888).
+ * feet) plaza px. The plaza's own walk grid now reaches its north and west edges (art 12/26: the north steps widened
+ * to x 810-985 into the market; the west edge opened at y 410-610 into 麵包谷), so no extra cells are needed.
  */
-export const CITY_SEAMS: readonly { district: string; cells: readonly [number, number][]; px: readonly [number, number, number, number] }[] = [
-  { district: "market", cells: [[28, 0], [29, 0], [30, 0]], px: [804, 0, 84, 36] },
-];
+export const CITY_SEAMS: readonly { district: string; cells: readonly [number, number][]; px: readonly [number, number, number, number] }[] = [];
 
 /** Cell range of the whole city in plaza cell coordinates. */
 export const CITY_CELLS = { x0: -48, y0: -27, x1: 96, y1: 54 } as const;

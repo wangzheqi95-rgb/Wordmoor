@@ -19,7 +19,7 @@ export const CITY_ART: Record<string, readonly { id: string; x: number; y: numbe
     { id: "stall-crates", x: 276, y: 563, foot: 663 },
     { id: "stall-goods-front", x: 305, y: 650, foot: 758 },
     { id: "stall", x: 370, y: 532, foot: 718 },
-    { id: "forest-se", x: 778, y: 460, foot: 768 },
+    { id: "forest-se", x: 778, y: 489, foot: 768 },
     { id: "forest-sw", x: 2, y: 631, foot: 768 },
     { id: "forest-w", x: 2, y: 200, foot: 380 },
   ],
