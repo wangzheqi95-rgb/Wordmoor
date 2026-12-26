@@ -86,6 +86,27 @@
    "note": ""
   },
   {
+   "id": "seam-n-right2",
+   "file": "seam-n-right2.png",
+   "world_bbox": [
+    1114,
+    -43,
+    148,
+    74
+   ],
+   "foot": [
+    1185,
+    27
+   ],
+   "collide": [
+    1120,
+    9,
+    136,
+    20
+   ],
+   "note": ""
+  },
+  {
    "id": "seam-w-upper",
    "file": "seam-w-upper.png",
    "world_bbox": [
