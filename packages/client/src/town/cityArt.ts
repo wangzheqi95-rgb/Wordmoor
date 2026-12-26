@@ -54,3 +54,15 @@ export const CITY_ART: Record<string, readonly { id: string; x: number; y: numbe
     { id: "bushes-w", x: 0, y: 484, foot: 600 },
   ],
 };
+
+/** Pieces across the joins between pictures (assets/city/seams/<id>.webp): top-left x / y and foot line y, world px. */
+export const CITY_SEAM_PROPS: readonly { id: string; x: number; y: number; foot: number }[] = [
+  { id: "seam-n-roof", x: 393, y: -43, foot: 23 },
+  { id: "seam-n-roof2", x: 546, y: -41, foot: 23 },
+  { id: "seam-n-left", x: 683, y: -41, foot: 23 },
+  { id: "seam-n-right", x: 989, y: -43, foot: 27 },
+  { id: "seam-w-upper", x: -61, y: 69, foot: 139 },
+  { id: "seam-w-mid", x: -67, y: 189, foot: 261 },
+  { id: "seam-w-top", x: -65, y: 307, foot: 379 },
+  { id: "seam-w-bottom", x: -81, y: 619, foot: 701 },
+];

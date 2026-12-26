@@ -86,9 +86,8 @@ try {
   for (const [name, x, y, sx, sy] of [["city-seam-west", 2, 510, -120, 500], ["city-seam-north", 900, 4, 900, 120]]) {
     await page.evaluate(([sx, sy]) => { const t = window.__game.scene.getScene("Town"); t.path = []; t.me.pos = { x: sx, y: sy }; }, [sx, sy]);
     await page.waitForTimeout(600);
-    const n = await page.evaluate(([x, y]) => { const t = window.__game.scene.getScene("Town"); const from = { ...t.me.pos }; t.path = t.walk.path(t.me.pos, { x, y }); return JSON.stringify(from) + JSON.stringify(t.path.map((p) => [Math.round(p.x), Math.round(p.y)])); }, [x, y]);
-    console.log(name, n);
-    await page.waitForFunction(() => { const t = window.__game.scene.getScene("Town"); return !t.path.length && t.me.speed === 0; }, null, { timeout: 40000 }).catch(async () => console.log("stuck", await page.evaluate(() => { const t = window.__game.scene.getScene("Town"); return JSON.stringify({ pos: t.me.pos, path: t.path, speed: t.me.speed }); })));
+    await page.evaluate(([x, y]) => { const t = window.__game.scene.getScene("Town"); t.path = t.walk.path(t.me.pos, { x, y }); }, [x, y]);
+    await page.waitForFunction(() => { const t = window.__game.scene.getScene("Town"); return !t.path.length && t.me.speed === 0; }, null, { timeout: 40000 });
     await page.waitForTimeout(1200);
     const at = await page.evaluate(() => { const p = window.__game.scene.getScene("Town").me.pos; return { x: Math.round(p.x), y: Math.round(p.y) }; });
     assert(Math.abs(at.x - x) < 30 && Math.abs(at.y - y) < 30, `${name}: the hero walked onto the join (${at.x},${at.y})`);

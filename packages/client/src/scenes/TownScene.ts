@@ -5,7 +5,8 @@ import { addAmbient, addParticles, addSway, flicker } from "../art/sceneMotion";
 import { buildLayers, type LayersFile, type StaticShape, type SwayLayer } from "../art/townLayers";
 import { addShade, buildLampPool, buildShafts, shadeAt, sunVector } from "../art/townShade";
 import { WalkMask, type FineGrid } from "../town/walkMask";
-import { CITY_ART } from "../town/cityArt";
+import { CITY_ART, CITY_SEAM_PROPS } from "../town/cityArt";
+import { seamBlend } from "../town/citySeams";
 import { music } from "../music";
 import {
   CHAT, CITY, CITY_DISTRICTS, CITY_SEAMS, TOWN_SPAWN, DEFAULT_LOBBY, districtFog, districtOrigin, dueCount, EMOTES, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, LOBBIES, lobbyOrDefault, lobbyReady, lobbyUnlocked, lobbyWalkable, type LobbyDef,
@@ -172,6 +173,7 @@ export class TownScene extends Phaser.Scene {
         this.load.json(`city_${id}_walk`, `assets/city/${id}/walkfine.json`);
         for (const p of pieces) this.load.image(`city_${id}_${p.id}`, `assets/city/${id}/fg/${p.id}.webp`);
       }
+      for (const p of CITY_SEAM_PROPS) this.load.image(`city_seam_${p.id}`, `assets/city/seams/${p.id}.webp`);
     }
   }
 
@@ -322,6 +324,36 @@ export class TownScene extends Phaser.Scene {
       }
       const walk = this.cache.json.get(`city_${d.id}_walk`) as FineGrid | undefined;
       if (walk && fog < 1) { parts.push({ mask: WalkMask.fromFine(walk), x: o.x, y: o.y }); open.add(d.id); }
+    }
+    // pieces across the joins (bushes, crowns) hide where houses and trees are cut by the edge of a picture
+    for (const p of CITY_SEAM_PROPS) {
+      const key = `city_seam_${p.id}`;
+      if (this.textures.exists(key)) this.cityPieces.push(this.world(this.add.image(p.x, p.y, key).setOrigin(0).setDepth(p.foot)));
+    }
+    // blend the ground across each join between the plaza and a district with art (drawing only)
+    const plazaKey = `scene_${sceneEntry(this, this.lobby.scene)?.name ?? "town-d"}`;
+    if (this.textures.exists(plazaKey)) {
+      const src = (k: string) => this.textures.get(k).getSourceImage() as HTMLImageElement;
+      for (const d of CITY_DISTRICTS) {
+        if (d.id === "plaza" || !CITY_ART[d.id] || !this.textures.exists(`city_${d.id}_ground`)) continue;
+        const dx = d.at[0] - 1, dy = d.at[1] - 1;
+        if (Math.abs(dx) + Math.abs(dy) !== 1) continue; // only districts that share an edge with the plaza
+        const vertical = dx !== 0, plazaFirst = dx > 0 || dy > 0;
+        const A = plazaFirst ? plazaKey : `city_${d.id}_ground`, B = plazaFirst ? `city_${d.id}_ground` : plazaKey;
+        const bl = seamBlend(src(A), src(B), vertical, vertical ? H : W, d.id.length * 7919 + d.at[0] * 31 + d.at[1]);
+        // the line between the two pictures, in world px
+        const lx = vertical ? (dx > 0 ? W : 0) : 0, ly = vertical ? 0 : (dy > 0 ? H : 0);
+        const put = (cv: HTMLCanvasElement, side: "a" | "b") => {
+          const key = `seam_${d.id}_${side}`;
+          if (this.textures.exists(key)) this.textures.remove(key);
+          this.textures.addCanvas(key, cv);
+          const x = vertical ? (side === "a" ? lx - cv.width : lx) : lx, y = vertical ? ly : (side === "a" ? ly - cv.height : ly);
+          // just above the ground of the side it is drawn on (the plaza's ground is at -1, a district's at -100000)
+          const onPlaza = (side === "a") === plazaFirst;
+          this.world(this.add.image(x, y, key).setOrigin(0).setDepth(onPlaza ? -0.95 : -99999));
+        };
+        put(bl.a, "a"); put(bl.b, "b");
+      }
     }
     if (parts.length) {
       const seams = CITY_SEAMS.filter((s) => open.has(s.district)).map((s) => s.px);

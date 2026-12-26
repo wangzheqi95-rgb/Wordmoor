@@ -1,0 +1,173 @@
+{
+ "note": "Cross-seam occluders. Coordinates are WORLD pixels (plaza top-left = 0,0; bread valley x<0; market y<0). Draw like other fg pieces: sorted by foot y with characters; collide is a 20px band at the foot. Base maps are unchanged.",
+ "objects": [
+  {
+   "id": "seam-n-roof",
+   "file": "seam-n-roof.png",
+   "world_bbox": [
+    393,
+    -43,
+    154,
+    70
+   ],
+   "foot": [
+    470,
+    23
+   ],
+   "collide": [
+    399,
+    5,
+    142,
+    20
+   ],
+   "note": ""
+  },
+  {
+   "id": "seam-n-roof2",
+   "file": "seam-n-roof2.png",
+   "world_bbox": [
+    546,
+    -41,
+    140,
+    68
+   ],
+   "foot": [
+    615,
+    23
+   ],
+   "collide": [
+    552,
+    5,
+    128,
+    20
+   ],
+   "note": ""
+  },
+  {
+   "id": "seam-n-left",
+   "file": "seam-n-left.png",
+   "world_bbox": [
+    683,
+    -41,
+    124,
+    68
+   ],
+   "foot": [
+    742,
+    23
+   ],
+   "collide": [
+    689,
+    5,
+    112,
+    20
+   ],
+   "note": ""
+  },
+  {
+   "id": "seam-n-right",
+   "file": "seam-n-right.png",
+   "world_bbox": [
+    989,
+    -43,
+    138,
+    74
+   ],
+   "foot": [
+    1050,
+    27
+   ],
+   "collide": [
+    995,
+    9,
+    126,
+    20
+   ],
+   "note": ""
+  },
+  {
+   "id": "seam-w-upper",
+   "file": "seam-w-upper.png",
+   "world_bbox": [
+    -61,
+    69,
+    126,
+    74
+   ],
+   "foot": [
+    0,
+    139
+   ],
+   "collide": [
+    -55,
+    121,
+    114,
+    20
+   ],
+   "note": ""
+  },
+  {
+   "id": "seam-w-mid",
+   "file": "seam-w-mid.png",
+   "world_bbox": [
+    -67,
+    189,
+    134,
+    76
+   ],
+   "foot": [
+    -2,
+    261
+   ],
+   "collide": [
+    -61,
+    243,
+    122,
+    20
+   ],
+   "note": ""
+  },
+  {
+   "id": "seam-w-top",
+   "file": "seam-w-top.png",
+   "world_bbox": [
+    -65,
+    307,
+    134,
+    76
+   ],
+   "foot": [
+    0,
+    379
+   ],
+   "collide": [
+    -59,
+    361,
+    122,
+    20
+   ],
+   "note": ""
+  },
+  {
+   "id": "seam-w-bottom",
+   "file": "seam-w-bottom.png",
+   "world_bbox": [
+    -81,
+    619,
+    156,
+    86
+   ],
+   "foot": [
+    -4,
+    701
+   ],
+   "collide": [
+    -75,
+    683,
+    144,
+    20
+   ],
+   "note": ""
+  }
+ ]
+}
