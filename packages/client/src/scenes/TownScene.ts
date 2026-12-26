@@ -5,9 +5,10 @@ import { addAmbient, addParticles, addSway, flicker } from "../art/sceneMotion";
 import { buildLayers, type LayersFile, type StaticShape, type SwayLayer } from "../art/townLayers";
 import { addShade, buildLampPool, buildShafts, shadeAt, sunVector } from "../art/townShade";
 import { WalkMask, type FineGrid } from "../town/walkMask";
+import { CITY_ART } from "../town/cityArt";
 import { music } from "../music";
 import {
-  CHAT, CITY, CITY_DISTRICTS, TOWN_SPAWN, DEFAULT_LOBBY, districtFog, districtOrigin, dueCount, EMOTES, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, LOBBIES, lobbyOrDefault, lobbyReady, lobbyUnlocked, lobbyWalkable, type LobbyDef,
+  CHAT, CITY, CITY_DISTRICTS, CITY_SEAMS, TOWN_SPAWN, DEFAULT_LOBBY, districtFog, districtOrigin, dueCount, EMOTES, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, LOBBIES, lobbyOrDefault, lobbyReady, lobbyUnlocked, lobbyWalkable, type LobbyDef,
   type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer,
 } from "@lingo/shared";
 import { buildObjectOcclusion, buildOcclusion, gridToBools, loadBackdrop, sceneEntry, type CellGrid } from "../art/backdrop";
@@ -120,6 +121,8 @@ export class TownScene extends Phaser.Scene {
   private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
   /** Cut-out objects (board, lamp, bench): faded while the player stands behind one, so you always see yourself. */
   private objectPieces: Phaser.GameObjects.Image[] = [];
+  /** Main-city districts' foreground pieces (sorted with the characters by their foot line). */
+  private cityPieces: Phaser.GameObjects.Image[] = [];
   private objectFaded = new Set<number>();
   /** Floating place signs: they fade too while they cover the player. */
   private spotSigns: Phaser.GameObjects.Container[] = [];
@@ -162,6 +165,14 @@ export class TownScene extends Phaser.Scene {
     if (e) loadBackdrop(this, e);
     // 老墨水 in the plaza (art thread 2026-12-04): town-size art (about 0.9x the hero), idle / talking / side, feet at (12, 26) of each 24x27 frame
     if (this.lobby.id === DEFAULT_LOBBY) this.load.spritesheet("npc_oldink", "assets/sprites/npc/oldink-town.png", { frameWidth: 24, frameHeight: 27 });
+    // main-city districts with their art in (ground, foreground pieces, feet mask); a few MB, so only for the city
+    if (this.lobby.id === DEFAULT_LOBBY) {
+      for (const [id, pieces] of Object.entries(CITY_ART)) {
+        this.load.image(`city_${id}_ground`, `assets/city/${id}/ground.webp`);
+        this.load.json(`city_${id}_walk`, `assets/city/${id}/walkfine.json`);
+        for (const p of pieces) this.load.image(`city_${id}_${p.id}`, `assets/city/${id}/fg/${p.id}.webp`);
+      }
+    }
   }
 
   create(): void {
@@ -286,8 +297,38 @@ export class TownScene extends Phaser.Scene {
   private drawCityRing(): void {
     const stars = state.learning ? starsFor(state.learning) : {};
     const W = CITY.districtW, H = CITY.districtH;
+    // districts with art: their ground, pieces sorted with the characters by foot line, and their feet mask joined to
+    // the plaza's (a district still under thick fog stays closed)
+    const parts: { mask: WalkMask; x: number; y: number }[] = [];
+    const open = new Set<string>();
+    this.cityPieces = [];
     for (const d of CITY_DISTRICTS) {
-      if (d.id === "plaza") continue;
+      const pieces = CITY_ART[d.id];
+      if (!pieces || !this.textures.exists(`city_${d.id}_ground`)) continue;
+      const o = districtOrigin(d), fog = districtFog(d, stars);
+      this.world(this.add.image(o.x, o.y, `city_${d.id}_ground`).setOrigin(0).setDepth(-100000));
+      for (const p of pieces) {
+        const key = `city_${d.id}_${p.id}`;
+        if (!this.textures.exists(key)) continue;
+        const img = this.world(this.add.image(o.x + p.x, o.y + p.y, key).setOrigin(0).setDepth(o.y + p.foot));
+        this.cityPieces.push(img);
+      }
+      if (fog > 0) {
+        // fog still over it: a veil above everything in the district (thick while locked, thin while its boss stands)
+        const g = this.world(this.add.graphics().setDepth(5050));
+        const rnd = new Phaser.Math.RandomDataGenerator([d.id]);
+        g.fillStyle(0xeef0ea, fog >= 1 ? 0.55 : 0.14).fillRect(o.x, o.y, W, H);
+        for (let k = 0; k < 10; k++) g.fillStyle(0xf6f5ee, fog >= 1 ? 0.2 : 0.07).fillEllipse(o.x + rnd.between(0, W), o.y + rnd.between(0, H), rnd.between(260, 520), rnd.between(90, 180));
+      }
+      const walk = this.cache.json.get(`city_${d.id}_walk`) as FineGrid | undefined;
+      if (walk && fog < 1) { parts.push({ mask: WalkMask.fromFine(walk), x: o.x, y: o.y }); open.add(d.id); }
+    }
+    if (parts.length) {
+      const seams = CITY_SEAMS.filter((s) => open.has(s.district)).map((s) => s.px);
+      this.walk = WalkMask.city(this.walk, -W, -H, W * 3, H * 3, parts, seams);
+    }
+    for (const d of CITY_DISTRICTS) {
+      if (d.id === "plaza" || (CITY_ART[d.id] && this.textures.exists(`city_${d.id}_ground`))) continue;
       const o = districtOrigin(d), fog = districtFog(d, stars);
       const g = this.world(this.add.graphics().setDepth(-3));
       g.fillStyle(0x6f7a58, 1).fillRect(o.x, o.y, W, H);
@@ -312,12 +353,16 @@ export class TownScene extends Phaser.Scene {
       }
     }
     // fog creeping a little over the plaza's edges (drawn above the plaza picture, below characters)
+    // (not along a side that joins a district with its art in: the two pictures meet there)
+    const built = (at: readonly [number, number]) => CITY_DISTRICTS.some((d) => d.at[0] === at[0] && d.at[1] === at[1] && CITY_ART[d.id] && this.textures.exists(`city_${d.id}_ground`));
     const edge = this.world(this.add.graphics().setDepth(-0.5));
     for (let k = 0; k < 8; k++) {
       const a = 0.3 * (1 - k / 8), w = 12;
       edge.fillStyle(0xeef0ea, a);
-      edge.fillRect(k * w, 0, w, H); edge.fillRect(W - (k + 1) * w, 0, w, H);
-      edge.fillRect(0, k * w, W, w); edge.fillRect(0, H - (k + 1) * w, W, w);
+      if (!built([0, 1])) edge.fillRect(k * w, 0, w, H);
+      if (!built([2, 1])) edge.fillRect(W - (k + 1) * w, 0, w, H);
+      if (!built([1, 0])) edge.fillRect(0, k * w, W, w);
+      if (!built([1, 2])) edge.fillRect(0, H - (k + 1) * w, W, w);
     }
   }
 
@@ -365,17 +410,23 @@ export class TownScene extends Phaser.Scene {
     const go = () => { this.nudge?.destroy(); this.nudge = null; this.walkToSpot("well"); };
     const portrait = isPortrait(this), zoom = this.cameras.main.zoom || 1;
     if (this.oldInk) {
-      // a speech bubble over his head, in the world (it stays with him as the camera moves)
+      // a speech bubble over his head, in the world (it stays with him as the camera moves; kept inside the screen,
+      // its tail pointing at him). Chinese / Japanese lines break after a comma or colon, never inside "8 個字".
       const size = portrait ? Math.max(11, Math.round(22 / zoom)) : Math.max(9, Math.round(13 / zoom));
-      const tx = text(this, 0, 0, `${msg}  ▶`, size, { origin: 0.5, color: "#3e2838", bold: true, wrap: Math.round(260 / zoom), align: "center" });
+      const cjk = /[\u3040-\u30ff\u4e00-\u9fff]/.test(msg);
+      const body = cjk ? msg.replace(/^(.+?[，、。：！？]|.+?…+)(?=.)/, "$1\n") : msg;
+      const tx = text(this, 0, 0, `${body} ▶`, size, { origin: 0.5, color: "#3e2838", bold: true, align: "center", ...(cjk ? {} : { wrap: Math.round(260 / zoom) }) });
       const w = tx.width + 16, h = tx.height + 12;
       const g = this.add.graphics();
       g.fillStyle(0xfff6dc, 1).lineStyle(2, 0x5c3220, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 6).strokeRoundedRect(-w / 2, -h / 2, w, h, 6);
-      g.fillTriangle(-6, h / 2 - 1, 6, h / 2 - 1, 0, h / 2 + 8).lineBetween(-6, h / 2, 0, h / 2 + 8).lineBetween(6, h / 2, 0, h / 2 + 8);
-      const c = this.add.container(this.oldInk.x, this.oldInk.y - this.oldInk.displayHeight - h / 2 - 10, [g, tx]).setDepth(6500).setSize(w, h);
+      const tail = this.add.graphics();
+      tail.fillStyle(0xfff6dc, 1).lineStyle(2, 0x5c3220, 1).fillTriangle(-6, h / 2 - 1, 6, h / 2 - 1, 0, h / 2 + 8).lineBetween(-6, h / 2, 0, h / 2 + 8).lineBetween(6, h / 2, 0, h / 2 + 8);
+      const c = this.add.container(this.oldInk.x, this.oldInk.y - this.oldInk.displayHeight - h / 2 - 10, [g, tail, tx]).setDepth(6500).setSize(w, h);
       c.setInteractive({ useHandCursor: true }).on("pointerup", go);
+      c.setData("tail", tail);
       this.world(c);
       this.nudge = c;
+      this.placeNudge();
     } else {
       const W = this.scale.width;
       const b = button(this, W / 2, portrait ? 190 : 110, Math.min(W - 40, 520), portrait ? 64 : 44, `📖 ${msg}`, go, portrait ? 18 : 14);
@@ -384,6 +435,16 @@ export class TownScene extends Phaser.Scene {
       this.nudge = b.container;
     }
     sound.play("chat");
+  }
+
+  /** Keep 老墨水's bubble on screen (phones show a narrow strip of the town), its tail still pointing at him. */
+  private placeNudge(): void {
+    const c = this.nudge as Phaser.GameObjects.Container | null, ink = this.oldInk;
+    if (!c || !ink || !(c instanceof Phaser.GameObjects.Container) || !c.getData("tail")) return;
+    const v = this.cameras.main.worldView, half = c.width / 2, pad = 6;
+    const x = v.width > c.width + pad * 2 ? Phaser.Math.Clamp(ink.x, v.x + half + pad, v.right - half - pad) : ink.x;
+    c.x = Math.round(x);
+    (c.getData("tail") as Phaser.GameObjects.Graphics).x = Phaser.Math.Clamp(ink.x - c.x, -half + 12, half - 12);
   }
 
   /** Walk to a place by its id and open it on arrival (sign taps; also used by tests). */
@@ -427,7 +488,7 @@ export class TownScene extends Phaser.Scene {
       case "look": this.scene.start("Avatar", { fromMenu: true }); break;
       case "goals": this.openGoalsPanel(); break;
       case "review": {
-        const due = dueCount(reviewList(state.learning!), Date.now());
+        const due = dueNow(state.learning!);
         if (due > 0) this.scene.start("Battle", { mode: "ai", focusReview: true }); else this.scene.start("Review");
         break;
       }
@@ -657,7 +718,7 @@ export class TownScene extends Phaser.Scene {
   private drawDepthDebug(objects: { name: string; poly: [number, number][]; base?: number }[]): void {
     const g = this.world(this.add.graphics().setDepth(9000));
     // fine walk mask: where feet cannot go
-    for (let y = 0; y < this.walk.rows; y++) for (let x = 0; x < this.walk.cols; x++) if (!this.walk.cellOk(x, y)) g.fillStyle(0xff0000, 0.16).fillRect(x * this.walk.cell, y * this.walk.cell, this.walk.cell, this.walk.cell);
+    for (let y = 0; y < this.walk.rows; y++) for (let x = 0; x < this.walk.cols; x++) if (!this.walk.cellOk(x, y)) g.fillStyle(0xff0000, 0.16).fillRect(this.walk.ox + x * this.walk.cell, this.walk.oy + y * this.walk.cell, this.walk.cell, this.walk.cell);
     for (const ob of objects) {
       g.lineStyle(1, 0x00ffff, 1).strokePoints(ob.poly.map(([x, y]) => new Phaser.Math.Vector2(x, y)), true);
       const xs = ob.poly.map((p) => p[0]), base = ob.base ?? Math.max(...ob.poly.map((p) => p[1]));
@@ -971,6 +1032,16 @@ export class TownScene extends Phaser.Scene {
     return step;
   }
 
+  /** A district's foreground piece in front of feet at `feet` covers this point (an opaque pixel of it). */
+  private cityCovers(x: number, y: number, feet: number): boolean {
+    for (const p of this.cityPieces) {
+      if (p.depth <= feet || x < p.x || y < p.y || x >= p.x + p.width || y >= p.y + p.height) continue;
+      const a = this.textures.getPixelAlpha(Math.floor(x - p.x), Math.floor(y - p.y), p.texture.key);
+      if ((a ?? 0) > 128) return true;
+    }
+    return false;
+  }
+
   /** While an object in front (tree crown, stall, fence, board...) covers part of me, a see-through copy of me is drawn on top. */
   private updateGhost(a: Avatar): void {
     const img = a.av?.image;
@@ -980,7 +1051,7 @@ export class TownScene extends Phaser.Scene {
     let hit = 0;
     for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++) {
       const x = b.x + b.width * (0.25 + i * 0.1), y = b.y + b.height * (0.1 + j * 0.11);
-      if (this.sways.some((sl) => (sl.entry.base ?? sl.entry.y + sl.entry.h) > feet && sl.covers(x, y)) || this.shapes.some((sh) => sh.covers(x, y, feet))) hit++;
+      if (this.sways.some((sl) => (sl.entry.base ?? sl.entry.y + sl.entry.h) > feet && sl.covers(x, y)) || this.shapes.some((sh) => sh.covers(x, y, feet)) || this.cityCovers(x, y, feet)) hit++;
     }
     if (hit < 3) { this.ghost?.setVisible(false); return; }
     if (!this.ghost) this.ghost = this.world(this.add.image(0, 0, img.texture.key).setDepth(5900).setAlpha(0.55));
@@ -995,6 +1066,7 @@ export class TownScene extends Phaser.Scene {
       for (const o of this.children.list) if (!this.glowSeen.has(o)) { this.glowSeen.add(o); if (!this.glows.has(o)) this.glowCam.ignore(o); }
     }
     for (const sl of this.sways) sl.update(time / 1000);
+    this.placeNudge();
     // 老墨水 turns to talk when you come close
     if (this.oldInk && this.me) {
       const near = Phaser.Math.Distance.Between(this.me.pos.x, this.me.pos.y, this.oldInk.x, this.oldInk.y) < CELL * 3;

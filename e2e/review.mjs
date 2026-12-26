@@ -13,7 +13,7 @@ try {
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.addInitScript((due) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("wordmoor.state.v1", JSON.stringify({
     native: "zh-Hant", learning: "en", bands: { en: "A1" }, account: null, avatar: null, ageGroup: "adult", settings: {},
-    review: { en: due.map((entryId) => ({ entryId, box: 0, dueAt: 0, lapses: 1, lastSeenAt: 0 })) },
+    review: { en: due.map((entryId) => ({ entryId, dueAt: 0, lapses: 1, lastSeenAt: 0, s: 2, d: 5, reps: 2, st: 2, lr: 0, sd: 1, day: 0 })) },
   })); }, due);
   await page.goto("http://localhost:4315/");
   await page.waitForFunction(() => window.__game?.scene?.getScenes(true).length > 0 && !window.__game.scene.isActive("Boot"), null, { timeout: 30000 });
@@ -44,8 +44,8 @@ try {
   assert(hit.length === due.length, `the review battle asked all due words (${hit.length}/${due.length})`);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("wordmoor.state.v1")));
   assert((saved.learned?.en ?? []).length >= 3, `correct answers counted as learned (${saved.learned?.en?.length})`);
-  const promoted = saved.review.en.filter((r) => due.includes(r.entryId) && r.box >= 1).length;
-  assert(promoted === 3, "answered review words move to the next interval");
+  const promoted = saved.review.en.filter((r) => due.includes(r.entryId) && r.dueAt > Date.now()).length;
+  assert(promoted === 3, "answered review words get their next review date (FSRS)");
   assert(errors.length === 0, `no page errors ${errors.join(" | ")}`);
 } catch (e) {
   failed = true;

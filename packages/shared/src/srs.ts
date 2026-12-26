@@ -28,6 +28,8 @@ export interface ReviewItem {
   sd?: number;
   /** Day number (local) of the last answer that counted: only the first answer of a day counts. */
   day?: number;
+  /** Day number (local) on which the card was last reviewed while it was due (counts toward that day's cap). */
+  rd?: number;
 }
 
 export type Grade = "again" | "hard" | "good";
@@ -87,21 +89,29 @@ function toCard(it: ReviewItem): Card {
 
 const RATING: Record<Grade, Rating.Again | Rating.Hard | Rating.Good> = { again: Rating.Again, hard: Rating.Hard, good: Rating.Good };
 
+/** Due on a local day: its due time falls on that day or before (a word learned at 20:00 is due all of the next day). */
+export function isDue(it: ReviewItem, now: number, tzOffsetMin = 0): boolean {
+  return dayNumber(it.dueAt, tzOffsetMin) <= dayNumber(now, tzOffsetMin);
+}
+
 /**
- * Record an answer to a word (creates its card if needed). `day` is today's day number (dayNumber); a second answer
- * the same day only updates lastSeenAt. A new card is due the next day whatever the grade.
+ * Record an answer to a word (creates its card if needed). `day` is today's day number (dayNumber with the player's
+ * UTC offset `tzOffsetMin`); a second answer the same day only updates lastSeenAt. A new card is due the next day
+ * whatever the grade. A card answered while due is marked with today (rd), so it counts toward today's cap.
  */
-export function review(items: readonly ReviewItem[], entryId: string, grade: Grade, now: number, day = dayNumber(now)): ReviewItem[] {
+export function review(items: readonly ReviewItem[], entryId: string, grade: Grade, now: number, day = dayNumber(now), tzOffsetMin = 0): ReviewItem[] {
   const existing = items.find((i) => i.entryId === entryId);
   const rest = items.filter((i) => i.entryId !== entryId);
   if (existing && existing.s !== undefined && existing.day === day) return [...rest, { ...existing, lastSeenAt: now }];
   const isNew = !existing || existing.s === undefined;
+  const wasDue = !!existing && existing.s !== undefined && dayNumber(existing.dueAt, tzOffsetMin) <= day;
   const base: ReviewItem = existing ?? { entryId, dueAt: now, lapses: 0, lastSeenAt: now };
   const next = scheduler.next(toCard(base), new Date(now), RATING[grade]).card;
   const dueAt = isNew ? now + DAY : next.due.getTime();
   return [...rest, {
     entryId, dueAt, lapses: next.lapses, lastSeenAt: now,
     s: next.stability, d: next.difficulty, reps: next.reps, st: next.state, lr: now, sd: Math.round((dueAt - now) / DAY), day,
+    ...(wasDue ? { rd: day } : existing?.rd !== undefined ? { rd: existing.rd } : {}),
   }];
 }
 
@@ -111,17 +121,28 @@ export function recallChance(it: ReviewItem, now: number): number {
   return scheduler.get_retrievability(toCard(it), new Date(now), false) as number;
 }
 
-/** Today's due words, most likely forgotten first, at most the daily cap. */
-export function dueItems(items: readonly ReviewItem[], now: number, cap: number = SRS.dailyCap): ReviewItem[] {
-  return items.filter((i) => i.dueAt <= now)
+/** Due words already reviewed today (they use up today's cap; works across devices once the cards are synced). */
+export function reviewedToday(items: readonly ReviewItem[], now: number, tzOffsetMin = 0): number {
+  const day = dayNumber(now, tzOffsetMin);
+  return items.filter((i) => i.rd === day).length;
+}
+
+/**
+ * Today's due words (by local day), most likely forgotten first: at most the daily cap minus the due words already
+ * reviewed today, so a day never brings more than 50.
+ */
+export function dueItems(items: readonly ReviewItem[], now: number, tzOffsetMin = 0, cap: number = SRS.dailyCap): ReviewItem[] {
+  const left = Math.max(0, cap - reviewedToday(items, now, tzOffsetMin));
+  return items.filter((i) => isDue(i, now, tzOffsetMin))
     .map((i) => ({ i, r: recallChance(i, now) }))
     .sort((a, b) => a.r - b.r || a.i.dueAt - b.i.dueAt)
-    .slice(0, cap)
+    .slice(0, left)
     .map((x) => x.i);
 }
 
-export function dueCount(items: readonly ReviewItem[], now: number): number {
-  return Math.min(SRS.dailyCap, items.filter((i) => i.dueAt <= now).length);
+export function dueCount(items: readonly ReviewItem[], now: number, tzOffsetMin = 0): number {
+  const left = Math.max(0, SRS.dailyCap - reviewedToday(items, now, tzOffsetMin));
+  return Math.min(left, items.filter((i) => isDue(i, now, tzOffsetMin)).length);
 }
 
 /** A stable 0..n-1 spread per word (so a migration gives the same days on every device). */
@@ -182,9 +203,9 @@ export function isReviewItem(r: unknown): r is ReviewItem {
 }
 
 /** Prompt-selection weights: due words (within today's cap) are much more likely to be asked. */
-export function reviewWeights(items: readonly ReviewItem[], now: number): Map<string, number> {
+export function reviewWeights(items: readonly ReviewItem[], now: number, tzOffsetMin = 0): Map<string, number> {
   const m = new Map<string, number>();
-  for (const it of dueItems(items, now)) m.set(it.entryId, 4 + Math.min(it.lapses, 4));
+  for (const it of dueItems(items, now, tzOffsetMin)) m.set(it.entryId, 4 + Math.min(it.lapses, 4));
   return m;
 }
 
@@ -195,9 +216,9 @@ export const REVIEW_SHARE = 0.3;
  * Weights that make due review words about `share` of the questions in a pool of `poolSize` candidate words.
  * With no due words this is the same as reviewWeights.
  */
-export function reviewPriorityWeights(items: readonly ReviewItem[], now: number, poolSize: number, share = REVIEW_SHARE): Map<string, number> {
-  const m = reviewWeights(items, now);
-  const due = dueItems(items, now);
+export function reviewPriorityWeights(items: readonly ReviewItem[], now: number, poolSize: number, share = REVIEW_SHARE, tzOffsetMin = 0): Map<string, number> {
+  const m = reviewWeights(items, now, tzOffsetMin);
+  const due = dueItems(items, now, tzOffsetMin);
   if (!due.length || poolSize <= due.length) return m;
   const others = poolSize - due.length;
   const w = (share * others) / ((1 - share) * due.length);

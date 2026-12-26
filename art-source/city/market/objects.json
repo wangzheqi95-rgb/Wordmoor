@@ -1,0 +1,628 @@
+{
+ "size": [
+  1376,
+  768
+ ],
+ "ground": "district-1-0-market-full.png",
+ "walkable": "district-1-0-market-walkable.png",
+ "note": "ground = -full.png as is; draw fg pieces sorted by foot y together with characters; a fg piece hides a character whose foot y < piece foot y",
+ "objects": [
+  {
+   "id": "house-barrels",
+   "foot": [
+    420,
+    297
+   ],
+   "bbox": [
+    398,
+    228,
+    44,
+    67
+   ],
+   "file": "district-1-0-market-fg-house-barrels.png",
+   "collide": [
+    398,
+    273,
+    44,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "tudor-house",
+   "foot": [
+    497,
+    252
+   ],
+   "bbox": [
+    352,
+    2,
+    290,
+    248
+   ],
+   "file": "district-1-0-market-fg-tudor-house.png",
+   "collide": [
+    352,
+    228,
+    290,
+    24
+   ],
+   "entrance": [
+    500,
+    256
+   ]
+  },
+  {
+   "id": "stall-red",
+   "foot": [
+    209,
+    386
+   ],
+   "bbox": [
+    136,
+    192,
+    146,
+    192
+   ],
+   "file": "district-1-0-market-fg-stall-red.png",
+   "collide": [
+    136,
+    362,
+    146,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "stall-green-left",
+   "foot": [
+    335,
+    318
+   ],
+   "bbox": [
+    268,
+    140,
+    130,
+    176
+   ],
+   "file": "district-1-0-market-fg-stall-green-left.png",
+   "collide": [
+    268,
+    294,
+    134,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "fence-back-left",
+   "foot": [
+    303,
+    198
+   ],
+   "bbox": [
+    246,
+    121,
+    106,
+    71
+   ],
+   "file": "district-1-0-market-fg-fence-back-left.png",
+   "collide": [
+    246,
+    174,
+    114,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "flowerbox-fence-mid",
+   "foot": [
+    377,
+    406
+   ],
+   "bbox": [
+    326,
+    312,
+    102,
+    92
+   ],
+   "file": "district-1-0-market-fg-flowerbox-fence-mid.png",
+   "collide": [
+    326,
+    382,
+    102,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "lamp-left",
+   "foot": [
+    356,
+    580
+   ],
+   "bbox": [
+    329,
+    429,
+    54,
+    149
+   ],
+   "file": "district-1-0-market-fg-lamp-left.png",
+   "collide": [
+    336,
+    568,
+    20,
+    14
+   ],
+   "entrance": null
+  },
+  {
+   "id": "barrels-center",
+   "foot": [
+    570,
+    304
+   ],
+   "bbox": [
+    548,
+    250,
+    44,
+    52
+   ],
+   "file": "district-1-0-market-fg-barrels-center.png",
+   "collide": [
+    548,
+    280,
+    44,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "fence-flowerbox-center",
+   "foot": [
+    619,
+    369
+   ],
+   "bbox": [
+    546,
+    298,
+    146,
+    69
+   ],
+   "file": "district-1-0-market-fg-fence-flowerbox-center.png",
+   "collide": [
+    546,
+    345,
+    146,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "stall-green-center",
+   "foot": [
+    637,
+    298
+   ],
+   "bbox": [
+    592,
+    172,
+    106,
+    124
+   ],
+   "file": "district-1-0-market-fg-stall-green-center.png",
+   "collide": [
+    576,
+    274,
+    122,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "barn-props-left",
+   "foot": [
+    717,
+    323
+   ],
+   "bbox": [
+    686,
+    182,
+    62,
+    139
+   ],
+   "file": "district-1-0-market-fg-barn-props-left.png",
+   "collide": [
+    686,
+    299,
+    62,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "barn",
+   "foot": [
+    833,
+    212
+   ],
+   "bbox": [
+    676,
+    2,
+    314,
+    208
+   ],
+   "file": "district-1-0-market-fg-barn.png",
+   "collide": [
+    676,
+    188,
+    314,
+    24
+   ],
+   "entrance": [
+    830,
+    214
+   ]
+  },
+  {
+   "id": "lamp-right",
+   "foot": [
+    919,
+    322
+   ],
+   "bbox": [
+    892,
+    210,
+    54,
+    110
+   ],
+   "file": "district-1-0-market-fg-lamp-right.png",
+   "collide": [
+    908,
+    310,
+    20,
+    14
+   ],
+   "entrance": null
+  },
+  {
+   "id": "crates-barrels-right",
+   "foot": [
+    967,
+    333
+   ],
+   "bbox": [
+    932,
+    176,
+    70,
+    155
+   ],
+   "file": "district-1-0-market-fg-crates-barrels-right.png",
+   "collide": [
+    932,
+    309,
+    70,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "goods-right",
+   "foot": [
+    1127,
+    393
+   ],
+   "bbox": [
+    1062,
+    316,
+    130,
+    75
+   ],
+   "file": "district-1-0-market-fg-goods-right.png",
+   "collide": [
+    1062,
+    369,
+    130,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "stall-orange",
+   "foot": [
+    1065,
+    341
+   ],
+   "bbox": [
+    994,
+    172,
+    142,
+    167
+   ],
+   "file": "district-1-0-market-fg-stall-orange.png",
+   "collide": [
+    994,
+    317,
+    142,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "notice-board",
+   "foot": [
+    865,
+    461
+   ],
+   "bbox": [
+    812,
+    313,
+    106,
+    146
+   ],
+   "file": "district-1-0-market-fg-notice-board.png",
+   "collide": [
+    820,
+    448,
+    96,
+    14
+   ],
+   "entrance": null
+  },
+  {
+   "id": "well",
+   "foot": [
+    1115,
+    619
+   ],
+   "bbox": [
+    1058,
+    436,
+    114,
+    181
+   ],
+   "file": "district-1-0-market-fg-well.png",
+   "collide": [
+    1068,
+    580,
+    100,
+    44
+   ],
+   "entrance": null
+  },
+  {
+   "id": "flowerbox-midright",
+   "foot": [
+    1005,
+    576
+   ],
+   "bbox": [
+    958,
+    505,
+    94,
+    69
+   ],
+   "file": "district-1-0-market-fg-flowerbox-midright.png",
+   "collide": [
+    958,
+    552,
+    94,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "well-fence",
+   "foot": [
+    1217,
+    626
+   ],
+   "bbox": [
+    1150,
+    534,
+    133,
+    90
+   ],
+   "file": "district-1-0-market-fg-well-fence.png",
+   "collide": [
+    1150,
+    602,
+    134,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "flowerbox-bottom",
+   "foot": [
+    835,
+    686
+   ],
+   "bbox": [
+    788,
+    585,
+    94,
+    99
+   ],
+   "file": "district-1-0-market-fg-flowerbox-bottom.png",
+   "collide": [
+    788,
+    662,
+    94,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "forest-ne",
+   "foot": [
+    1180,
+    332
+   ],
+   "bbox": [
+    990,
+    2,
+    384,
+    328
+   ],
+   "file": "district-1-0-market-fg-forest-ne.png",
+   "collide": [
+    985,
+    308,
+    391,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "forest-nw",
+   "foot": [
+    88,
+    290
+   ],
+   "bbox": [
+    0,
+    2,
+    176,
+    278
+   ],
+   "file": "district-1-0-market-fg-forest-nw.png",
+   "collide": [
+    0,
+    266,
+    176,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "fence-sw",
+   "foot": [
+    205,
+    768
+   ],
+   "bbox": [
+    96,
+    575,
+    219,
+    191
+   ],
+   "file": "district-1-0-market-fg-fence-sw.png",
+   "collide": [
+    96,
+    744,
+    219,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "bushes-sw",
+   "foot": [
+    50,
+    768
+   ],
+   "bbox": [
+    0,
+    630,
+    96,
+    136
+   ],
+   "file": "district-1-0-market-fg-bushes-sw.png",
+   "collide": [
+    0,
+    744,
+    100,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "fence-s",
+   "foot": [
+    1060,
+    768
+   ],
+   "bbox": [
+    1017,
+    706,
+    95,
+    60
+   ],
+   "file": "district-1-0-market-fg-fence-s.png",
+   "collide": [
+    1005,
+    744,
+    110,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "bushes-se",
+   "foot": [
+    1333,
+    768
+   ],
+   "bbox": [
+    1290,
+    654,
+    84,
+    112
+   ],
+   "file": "district-1-0-market-fg-bushes-se.png",
+   "collide": [
+    1290,
+    744,
+    86,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "bushes-w",
+   "foot": [
+    144,
+    600
+   ],
+   "bbox": [
+    0,
+    484,
+    288,
+    114
+   ],
+   "file": "district-1-0-market-fg-bushes-w.png",
+   "collide": [
+    0,
+    576,
+    288,
+    24
+   ],
+   "entrance": null
+  }
+ ],
+ "exits_measured": {
+  "N": {
+   "width": 24,
+   "from": 355,
+   "to": 378
+  },
+  "S": {
+   "width": 477,
+   "from": 313,
+   "to": 789
+  },
+  "W": {
+   "width": 199,
+   "from": 283,
+   "to": 481
+  },
+  "E": {
+   "width": 294,
+   "from": 284,
+   "to": 577
+  }
+ },
+ "walkable_fraction": 0.471
+}

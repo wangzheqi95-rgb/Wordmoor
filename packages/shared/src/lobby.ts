@@ -47,7 +47,7 @@ export function lobbyOrDefault(id: unknown): LobbyDef {
 export function lobbyWalkable(id: string, x: number, y: number): boolean {
   const g = lobbyById(id)?.grid;
   if (!g || !Number.isInteger(x) || !Number.isInteger(y)) return false;
-  if (y >= 0 && y < g.length && x >= 0 && x < g[0].length) return g[y][x] === "1";
+  if (y >= 0 && y < g.length && x >= 0 && x < g[0].length && (g[y][x] === "1" || id !== DEFAULT_LOBBY)) return g[y][x] === "1";
   // the main city (2026-12-04): districts around the plaza with their walk grid in
   return id === DEFAULT_LOBBY && districtWalkable(x, y);
 }

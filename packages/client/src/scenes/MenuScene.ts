@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { ensureAccount, fetchProfile, flushOfflineBattles, friendsApi, goalsApi, isChildOffline } from "../net/api";
 import { sound } from "../sound";
 import { clearSaveNotice, learnedCount, reviewList, save, saveRecovered, state } from "../state";
+import { tz } from "../srsClient";
 import { button, panel, text, type Button } from "../ui";
 
 export class MenuScene extends Phaser.Scene {
@@ -35,7 +36,7 @@ export class MenuScene extends Phaser.Scene {
     text(this, 34, narrow ? H - 70 : H - 42, `${t("menu.learning", { lang: t(learningLangKey(lang)) })} · ${t("menu.band", { band: state.bands[lang] ?? "A1" })} · ${t("menu.learned", { n: learnedCount(lang) })}`, 16, { origin: [0, 0.5] });
     const status = text(this, narrow ? 34 : W - 34, H - 42, t("menu.offline"), 16, { origin: [narrow ? 0 : 1, 0.5], color: "#a99bb5" });
 
-    const due = dueCount(reviewList(lang), Date.now());
+    const due = dueCount(reviewList(lang), Date.now(), tz());
     const primary: [string, () => void][] = [
       [t("menu.playAi"), () => this.scene.start("Battle", { mode: "ai" })],
       [t("menu.playOnline"), () => this.scene.start("Battle", { mode: "online" })],

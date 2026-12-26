@@ -13,9 +13,33 @@ export class WalkMask {
   readonly cell: number;
   readonly cols: number;
   readonly rows: number;
+  /** Picture px of the mask's top-left (the main city reaches left of / above the plaza). */
+  readonly ox: number;
+  readonly oy: number;
   private bits: Uint8Array;
 
-  constructor(cell: number, cols: number, rows: number, bits: Uint8Array) { this.cell = cell; this.cols = cols; this.rows = rows; this.bits = bits; }
+  constructor(cell: number, cols: number, rows: number, bits: Uint8Array, ox = 0, oy = 0) { this.cell = cell; this.cols = cols; this.rows = rows; this.bits = bits; this.ox = ox; this.oy = oy; }
+
+  /**
+   * One mask for the whole main city: the plaza's own mask plus each district's (placed at its offset in fine cells)
+   * and the joins between them (picture rects, plaza px). Everything else is blocked.
+   */
+  static city(plaza: WalkMask, x0: number, y0: number, w: number, h: number, parts: { mask: WalkMask; x: number; y: number }[], open: readonly (readonly [number, number, number, number])[] = []): WalkMask {
+    const c = plaza.cell, cols = Math.round(w / c), rows = Math.round(h / c), bits = new Uint8Array(cols * rows);
+    const paste = (m: WalkMask, px: number, py: number) => {
+      const fx = Math.round((px - x0) / c), fy = Math.round((py - y0) / c);
+      for (let y = 0; y < m.rows; y++) for (let x = 0; x < m.cols; x++) {
+        const tx = fx + x, ty = fy + y;
+        if (tx >= 0 && ty >= 0 && tx < cols && ty < rows && m.cellOk(x, y)) bits[ty * cols + tx] = 1;
+      }
+    };
+    paste(plaza, 0, 0);
+    for (const p of parts) paste(p.mask, p.x, p.y);
+    for (const [rx, ry, rw, rh] of open) {
+      for (let y = Math.floor((ry - y0) / c); y < Math.ceil((ry + rh - y0) / c); y++) for (let x = Math.floor((rx - x0) / c); x < Math.ceil((rx + rw - x0) / c); x++) if (x >= 0 && y >= 0 && x < cols && y < rows) bits[y * cols + x] = 1;
+    }
+    return new WalkMask(c, cols, rows, bits, x0, y0);
+  }
 
   static fromFine(g: FineGrid): WalkMask {
     const bits = new Uint8Array(g.cols * g.rows);
@@ -38,10 +62,11 @@ export class WalkMask {
   /** Fine cell walkable. */
   cellOk(x: number, y: number): boolean { return x >= 0 && y >= 0 && x < this.cols && y < this.rows && this.bits[y * this.cols + x] === 1; }
   /** A picture point is on walkable ground. */
-  pointOk(px: number, py: number): boolean { return this.cellOk(Math.floor(px / this.cell), Math.floor(py / this.cell)); }
+  pointOk(px: number, py: number): boolean { return this.cellOk(Math.floor((px - this.ox) / this.cell), Math.floor((py - this.oy) / this.cell)); }
   /** Feet at (px, py) fit: the whole feet box is on walkable ground. */
   feetOk(px: number, py: number): boolean {
     const c = this.cell;
+    px -= this.ox; py -= this.oy;
     const x0 = Math.floor((px - FOOT_HW) / c), x1 = Math.floor((px + FOOT_HW) / c);
     const y0 = Math.floor((py - FOOT_UP) / c), y1 = Math.floor((py + FOOT_DOWN) / c);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!this.cellOk(x, y)) return false;
@@ -51,12 +76,12 @@ export class WalkMask {
   /** Nearest feet position that fits (searching outward from the point), or null. */
   nearest(px: number, py: number, maxR = 60): { x: number; y: number } | null {
     if (this.feetOk(px, py)) return { x: px, y: py };
-    const c = this.cell, cx = Math.floor(px / c), cy = Math.floor(py / c);
+    const c = this.cell, ox = this.ox, oy = this.oy, cx = Math.floor((px - ox) / c), cy = Math.floor((py - oy) / c);
     for (let r = 1; r <= maxR; r++) {
       let best: { x: number; y: number; d: number } | null = null;
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        const x = (cx + dx + 0.5) * c, y = (cy + dy + 0.5) * c;
+        const x = (cx + dx + 0.5) * c + ox, y = (cy + dy + 0.5) * c + oy;
         if (!this.feetOk(x, y)) continue;
         const d = (x - px) ** 2 + (y - py) ** 2;
         if (!best || d < best.d) best = { x, y, d };
@@ -77,13 +102,13 @@ export class WalkMask {
    * Path for feet from a to b (picture px): A* over fine cells (8 directions, no cutting corners), then straightened
    * (a waypoint is dropped when the walk to the one after it is clear). [] when b cannot be reached. Excludes a.
    */
-  path(a: { x: number; y: number }, b: { x: number; y: number }, maxNodes = 40000): { x: number; y: number }[] {
+  path(a: { x: number; y: number }, b: { x: number; y: number }, maxNodes = 160000): { x: number; y: number }[] {
     const goal = this.nearest(b.x, b.y, 8);
     if (!goal) return [];
     if (this.lineOk(a.x, a.y, goal.x, goal.y)) return [goal];
-    const c = this.cell, C = this.cols;
-    const fits = (x: number, y: number) => this.feetOk((x + 0.5) * c, (y + 0.5) * c);
-    const s = { x: Math.floor(a.x / c), y: Math.floor(a.y / c) }, g = { x: Math.floor(goal.x / c), y: Math.floor(goal.y / c) };
+    const c = this.cell, C = this.cols, ox = this.ox, oy = this.oy;
+    const fits = (x: number, y: number) => x >= 0 && y >= 0 && x < C && y < this.rows && this.feetOk((x + 0.5) * c + ox, (y + 0.5) * c + oy);
+    const s = { x: Math.floor((a.x - ox) / c), y: Math.floor((a.y - oy) / c) }, g = { x: Math.floor((goal.x - ox) / c), y: Math.floor((goal.y - oy) / c) };
     const key = (x: number, y: number) => y * C + x;
     const gScore = new Map<number, number>(), prev = new Map<number, number>();
     // binary heap of [f, key]
@@ -109,7 +134,7 @@ export class WalkMask {
     }
     if (!found) return [];
     const cells: { x: number; y: number }[] = [];
-    for (let k = key(g.x, g.y); k !== sk; k = prev.get(k)!) cells.unshift({ x: ((k % C) + 0.5) * c, y: (((k / C) | 0) + 0.5) * c });
+    for (let k = key(g.x, g.y); k !== sk; k = prev.get(k)!) cells.unshift({ x: ((k % C) + 0.5) * c + ox, y: (((k / C) | 0) + 0.5) * c + oy });
     cells[cells.length - 1] = goal;
     // straighten
     const out: { x: number; y: number }[] = [];

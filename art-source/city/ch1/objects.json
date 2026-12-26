@@ -1,0 +1,463 @@
+{
+ "size": [
+  1376,
+  768
+ ],
+ "ground": "district-0-1-breadvalley-full.png",
+ "walkable": "district-0-1-breadvalley-walkable.png",
+ "note": "ground = -full.png as is; draw fg pieces sorted by foot y together with characters; a fg piece hides a character whose foot y < piece foot y",
+ "objects": [
+  {
+   "id": "bakery-props-barrels",
+   "foot": [
+    489,
+    258
+   ],
+   "bbox": [
+    463,
+    205,
+    53,
+    51
+   ],
+   "file": "district-0-1-breadvalley-fg-bakery-props-barrels.png",
+   "collide": [
+    463,
+    234,
+    53,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "bakery-props-firewood-sacks",
+   "foot": [
+    346,
+    299
+   ],
+   "bbox": [
+    266,
+    222,
+    160,
+    75
+   ],
+   "file": "district-0-1-breadvalley-fg-bakery-props-firewood-sacks.png",
+   "collide": [
+    266,
+    275,
+    160,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "bakery-house",
+   "foot": [
+    422,
+    262
+   ],
+   "bbox": [
+    264,
+    18,
+    316,
+    242
+   ],
+   "file": "district-0-1-breadvalley-fg-bakery-house.png",
+   "collide": [
+    264,
+    238,
+    316,
+    24
+   ],
+   "entrance": [
+    435,
+    264
+   ]
+  },
+  {
+   "id": "back-house",
+   "foot": [
+    321,
+    132
+   ],
+   "bbox": [
+    230,
+    2,
+    183,
+    128
+   ],
+   "file": "district-0-1-breadvalley-fg-back-house.png",
+   "collide": [
+    230,
+    108,
+    183,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "windmill",
+   "foot": [
+    178,
+    218
+   ],
+   "bbox": [
+    105,
+    18,
+    147,
+    198
+   ],
+   "file": "district-0-1-breadvalley-fg-windmill.png",
+   "collide": [
+    105,
+    194,
+    147,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "cottage-side-sacks",
+   "foot": [
+    300,
+    464
+   ],
+   "bbox": [
+    262,
+    392,
+    76,
+    70
+   ],
+   "file": "district-0-1-breadvalley-fg-cottage-side-sacks.png",
+   "collide": [
+    262,
+    440,
+    76,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "cottage-front-barrel-sacks",
+   "foot": [
+    187,
+    514
+   ],
+   "bbox": [
+    146,
+    455,
+    82,
+    57
+   ],
+   "file": "district-0-1-breadvalley-fg-cottage-front-barrel-sacks.png",
+   "collide": [
+    146,
+    490,
+    82,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "cottage-left-barrels",
+   "foot": [
+    74,
+    511
+   ],
+   "bbox": [
+    2,
+    365,
+    146,
+    144
+   ],
+   "file": "district-0-1-breadvalley-fg-cottage-left-barrels.png",
+   "collide": [
+    0,
+    487,
+    148,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "cottage",
+   "foot": [
+    184,
+    483
+   ],
+   "bbox": [
+    66,
+    268,
+    236,
+    213
+   ],
+   "file": "district-0-1-breadvalley-fg-cottage.png",
+   "collide": [
+    66,
+    459,
+    236,
+    24
+   ],
+   "entrance": [
+    237,
+    484
+   ]
+  },
+  {
+   "id": "thatch-barrel",
+   "foot": [
+    938,
+    250
+   ],
+   "bbox": [
+    918,
+    200,
+    40,
+    48
+   ],
+   "file": "district-0-1-breadvalley-fg-thatch-barrel.png",
+   "collide": [
+    918,
+    226,
+    40,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "thatch-bench",
+   "foot": [
+    999,
+    291
+   ],
+   "bbox": [
+    962,
+    248,
+    74,
+    41
+   ],
+   "file": "district-0-1-breadvalley-fg-thatch-bench.png",
+   "collide": [
+    962,
+    267,
+    74,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "thatch-crates",
+   "foot": [
+    1115,
+    276
+   ],
+   "bbox": [
+    1082,
+    214,
+    66,
+    60
+   ],
+   "file": "district-0-1-breadvalley-fg-thatch-crates.png",
+   "collide": [
+    1082,
+    252,
+    66,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "thatch-house",
+   "foot": [
+    971,
+    244
+   ],
+   "bbox": [
+    792,
+    2,
+    358,
+    240
+   ],
+   "file": "district-0-1-breadvalley-fg-thatch-house.png",
+   "collide": [
+    792,
+    220,
+    358,
+    24
+   ],
+   "entrance": [
+    853,
+    232
+   ]
+  },
+  {
+   "id": "forest-ne",
+   "foot": [
+    1188,
+    300
+   ],
+   "bbox": [
+    1000,
+    2,
+    374,
+    296
+   ],
+   "file": "district-0-1-breadvalley-fg-forest-ne.png",
+   "collide": [
+    1000,
+    276,
+    376,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "stall-crates",
+   "foot": [
+    323,
+    663
+   ],
+   "bbox": [
+    276,
+    563,
+    94,
+    98
+   ],
+   "file": "district-0-1-breadvalley-fg-stall-crates.png",
+   "collide": [
+    276,
+    639,
+    94,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "stall-goods-front",
+   "foot": [
+    448,
+    758
+   ],
+   "bbox": [
+    305,
+    650,
+    281,
+    106
+   ],
+   "file": "district-0-1-breadvalley-fg-stall-goods-front.png",
+   "collide": [
+    305,
+    734,
+    287,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "stall",
+   "foot": [
+    465,
+    718
+   ],
+   "bbox": [
+    370,
+    532,
+    214,
+    118
+   ],
+   "file": "district-0-1-breadvalley-fg-stall.png",
+   "collide": [
+    340,
+    694,
+    250,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "forest-se",
+   "foot": [
+    1072,
+    768
+   ],
+   "bbox": [
+    778,
+    460,
+    596,
+    306
+   ],
+   "file": "district-0-1-breadvalley-fg-forest-se.png",
+   "collide": [
+    768,
+    744,
+    608,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "forest-sw",
+   "foot": [
+    70,
+    768
+   ],
+   "bbox": [
+    2,
+    631,
+    138,
+    135
+   ],
+   "file": "district-0-1-breadvalley-fg-forest-sw.png",
+   "collide": [
+    0,
+    744,
+    140,
+    24
+   ],
+   "entrance": null
+  },
+  {
+   "id": "forest-w",
+   "foot": [
+    35,
+    380
+   ],
+   "bbox": [
+    2,
+    200,
+    68,
+    165
+   ],
+   "file": "district-0-1-breadvalley-fg-forest-w.png",
+   "collide": [
+    0,
+    356,
+    70,
+    24
+   ],
+   "entrance": null
+  }
+ ],
+ "exits_measured": {
+  "N": {
+   "width": 203,
+   "from": 587,
+   "to": 789
+  },
+  "S": {
+   "width": 194,
+   "from": 589,
+   "to": 782
+  },
+  "W": {
+   "width": 72,
+   "from": 571,
+   "to": 642
+  },
+  "E": {
+   "width": 208,
+   "from": 283,
+   "to": 490
+  }
+ },
+ "walkable_fraction": 0.374
+}

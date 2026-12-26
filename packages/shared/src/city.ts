@@ -4,6 +4,8 @@
  * stay as they are and its neighbours lie at negative / larger offsets. A district without art yet is drawn as fog
  * and is not walkable. Art spec for the districts: /mnt/project-files (art thread), main-line memo 12/04.
  */
+import { DISTRICT_GRID_DATA } from "./cityGrids.js";
+
 export const CITY = { districtW: 1376, districtH: 768, cols: 3, rows: 3 } as const;
 
 export interface CityDistrict {
@@ -29,15 +31,24 @@ export const CITY_DISTRICTS: readonly CityDistrict[] = [
 /**
  * Walkable cells outside the plaza, in plaza cell coordinates (the plaza's cells are TOWN_GRID, x 0..47, y 0..25; the
  * whole city spans x -48..95, y -27..53). One entry per district whose art is in: x0 / y0 is the grid's top-left cell.
- * Generated from each district's clean-ground walk mask when its art arrives; a district without one is not walkable.
+ * Generated from each district's walk mask (packages/tools/src/cityDistricts.ts); a district without one is not walkable.
  */
-export const DISTRICT_GRIDS: Record<string, { x0: number; y0: number; rows: readonly string[] }> = {};
+export const DISTRICT_GRIDS: Record<string, { x0: number; y0: number; rows: readonly string[] }> = DISTRICT_GRID_DATA;
+
+/**
+ * Plaza cells opened where a district joins it, beyond the plaza's own walk grid, in plaza cells and (for the client's
+ * feet) plaza px. North: the stone steps at the top of the plaza go on into the market (x 804-888).
+ */
+export const CITY_SEAMS: readonly { district: string; cells: readonly [number, number][]; px: readonly [number, number, number, number] }[] = [
+  { district: "market", cells: [[28, 0], [29, 0], [30, 0]], px: [804, 0, 84, 36] },
+];
 
 /** Cell range of the whole city in plaza cell coordinates. */
 export const CITY_CELLS = { x0: -48, y0: -27, x1: 96, y1: 54 } as const;
 
 /** Walkable outside the plaza (a district with its walk grid in). */
 export function districtWalkable(x: number, y: number): boolean {
+  for (const s of CITY_SEAMS) if (DISTRICT_GRIDS[s.district] && s.cells.some(([cx, cy]) => cx === x && cy === y)) return true;
   for (const g of Object.values(DISTRICT_GRIDS)) {
     const r = g.rows[y - g.y0];
     if (r !== undefined && x >= g.x0 && x - g.x0 < r.length) return r[x - g.x0] === "1";

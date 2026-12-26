@@ -122,6 +122,28 @@ describe("spaced repetition (FSRS, spec 12/26)", () => {
     const easy = review(review([], "b", "good", d0), "b", "good", d0 + DAY);
     expect(dueItems([...easy, ...hard], d0 + 60 * DAY)[0].entryId).toBe("a");
   });
+  it("the daily 50 counts the due words already reviewed today (review 50 of 120: none left today; 10: 40 left)", () => {
+    let items: ReviewItem[] = [];
+    for (let k = 0; k < 120; k++) items = review(items, `w${k}`, "good", d0 + k * 1000);
+    const t = d0 + 30 * DAY;
+    let ten = items;
+    for (const it of dueItems(items, t).slice(0, 10)) ten = review(ten, it.entryId, "good", t);
+    expect(dueCount(ten, t)).toBe(40);
+    expect(dueItems(ten, t).length).toBe(40);
+    let all = items;
+    for (const it of dueItems(items, t)) all = review(all, it.entryId, "good", t);
+    expect(dueCount(all, t)).toBe(0);
+    expect(dueItems(all, t)).toEqual([]);
+    expect(dueCount(all, t + DAY)).toBe(50); // the next day brings the next 50
+  });
+  it("due by local day: a word learned at 20:00 is due at 19:30 the next evening (Taipei, UTC+8)", () => {
+    const tz = -480, H = 3_600_000;
+    const learnedAt = d0 + 12 * H; // 20:00 in Taipei
+    const items = review([], "w", "good", learnedAt, Math.floor((learnedAt + 8 * H) / DAY), tz);
+    expect(dueCount(items, d0 + 15.98 * H, tz)).toBe(0); // 23:59 the same evening
+    expect(dueCount(items, d0 + DAY + 11.5 * H, tz)).toBe(1); // 19:30 the next day
+    expect(dueCount(items, d0 + DAY - 7.9 * H, tz)).toBe(1); // 00:06 the next day
+  });
   it("moving over: old items and learned words become cards due within 14 days, spread out", () => {
     const old = [{ entryId: "x", box: 2, dueAt: 0, lapses: 1, lastSeenAt: 0 }];
     const ids = Array.from({ length: 200 }, (_, k) => `en:w${k}:noun`);

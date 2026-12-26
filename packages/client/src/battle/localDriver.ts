@@ -5,7 +5,7 @@ import { MONSTERS } from "../art/sprites";
 import { t } from "../i18n";
 import type { BattleDriver, BattleHandlers } from "./driver";
 import { reviewList, state } from "../state";
-import { dueWords } from "../srsClient";
+import { dueWords, tz } from "../srsClient";
 
 /** Rounds (0-based) that ask a due review word in adventure fights: small monsters 1, medium and bosses 2. */
 const ADVENTURE_REVIEW = { small: [2], medium: [2, 5], boss: [3, 7] } as const;
@@ -118,7 +118,7 @@ export class LocalDriver implements BattleDriver {
     // battle can ask (the chapter's words in adventure, else every word at the levels)
     const levels = this.stage ? this.stage.levels : [this.band];
     const pool = this.stage?.wordIds.length ?? this.bank.filter((e) => e.lang === this.learning && levels.includes(e.cefr)).length;
-    const w = reviewPriorityWeights(reviewList(this.learning), Date.now(), pool);
+    const w = reviewPriorityWeights(reviewList(this.learning), Date.now(), pool, undefined, tz());
     // review drill: review-list words first while any are left (the bank is large now, so a mild boost
     // would still mostly pick other words)
     if (this.focusReview) for (const [k, v] of w) w.set(k, v * 1e6);

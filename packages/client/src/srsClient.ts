@@ -10,7 +10,9 @@ import { reviewApi } from "./net/api";
 import { recordLearned, reviewList, save, state } from "./state";
 
 /** Today's local day number (the "first answer of the day" rule and the reminder use local days). */
-export const today = (now = Date.now()): number => dayNumber(now, new Date(now).getTimezoneOffset());
+export const today = (now = Date.now()): number => dayNumber(now, tz(now));
+/** The player's UTC offset in minutes (Date#getTimezoneOffset): due dates and the daily cap go by local days. */
+export const tz = (now = Date.now()): number => new Date(now).getTimezoneOffset();
 
 function log(lang: LearningLang, entries: ReviewLogEntry[]): void {
   if (!entries.length) return;
@@ -28,7 +30,7 @@ function log(lang: LearningLang, entries: ReviewLogEntry[]): void {
 export function gradeBattle(lang: LearningLang, answers: readonly AnswerRecord[], online: boolean, now = Date.now()): number {
   const day = today(now);
   let items = reviewList(lang);
-  const due = new Set(dueItems(items, now).map((i) => i.entryId));
+  const due = new Set(dueItems(items, now, tz(now)).map((i) => i.entryId));
   const entries: ReviewLogEntry[] = [];
   let reviewed = 0;
   for (const a of answers) {
@@ -37,7 +39,7 @@ export function gradeBattle(lang: LearningLang, answers: readonly AnswerRecord[]
     entries.push({ id: a.entryId, t: now, g: g === null ? "skip" : logOnly ? "log" : g, ms: a.elapsedMs });
     if (g === null || logOnly) continue;
     if (due.has(a.entryId) && a.outcome === "correct") reviewed++;
-    items = review(items, a.entryId, g, now, day);
+    items = review(items, a.entryId, g, now, day, tz(now));
   }
   state.review[lang] = items;
   recordLearned(lang, answers.filter((a) => a.outcome === "correct" && a.elapsedMs >= 600).map((a) => a.entryId));
@@ -48,15 +50,15 @@ export function gradeBattle(lang: LearningLang, answers: readonly AnswerRecord[]
 
 /** One practice / drill answer (untimed: right = Good, wrong = Again). */
 export function gradeOne(lang: LearningLang, entryId: string, grade: Grade, now = Date.now()): void {
-  state.review[lang] = review(reviewList(lang), entryId, grade, now, today(now));
+  state.review[lang] = review(reviewList(lang), entryId, grade, now, today(now), tz(now));
   log(lang, [{ id: entryId, t: now, g: grade, ms: 0 }]);
   save();
 }
 
-export const dueNow = (lang: LearningLang): number => dueCount(reviewList(lang), Date.now());
+export const dueNow = (lang: LearningLang): number => dueCount(reviewList(lang), Date.now(), tz());
 
 /** Due words for a review drill, most likely forgotten first. */
-export const dueWords = (lang: LearningLang, n: number): ReviewItem[] => dueItems(reviewList(lang), Date.now()).slice(0, n);
+export const dueWords = (lang: LearningLang, n: number): ReviewItem[] => dueItems(reviewList(lang), Date.now(), tz()).slice(0, n);
 
 let syncing = false;
 /**

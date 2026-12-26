@@ -99,7 +99,7 @@ describe("adventure stages", () => {
     const mixed = run([{ round: 2, entryId: bank[40].id }]);
     expect(mixed.asked[2]).toBe(bank[40].lemma); // a word from outside the chapter, on the third question
     expect(mixed.match.opponentMaxHp).toBe(plain.match.opponentMaxHp);
-    expect(mixed.match.totalRounds).toBe(plain.match.totalRounds);
+    expect(mixed.match.rounds).toBe(plain.match.rounds);
   });
 
   describe("words and stages (docs/單字與關卡.md)", () => {
