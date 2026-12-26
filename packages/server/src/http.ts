@@ -2,7 +2,7 @@ import express, { type Request, type Response } from "express";
 import cors from "cors";
 import { randomUUID } from "node:crypto";
 import {
-  isCefr, isLearningLang, ECONOMY, levelForXp, seasonAt, daysLeftInSeason, claimGoal, rollGoals, utcDayKey, DAILY_GOALS,
+  isCefr, isLearningLang, isReviewItem, mergeReview, appendLog, type ReviewItem, type ReviewLogEntry, ECONOMY, levelForXp, seasonAt, daysLeftInSeason, claimGoal, rollGoals, utcDayKey, DAILY_GOALS,
   HOUSE_VISITS, isAgeGroup, adventureRewardFor, clearAllowed, recordClear, clearRewardItem, MAX_OWNED_ITEMS, type ProfileResponse, type GuestResponse,
 } from "@lingo/shared";
 import { countGoal } from "./goals.js";
@@ -12,6 +12,9 @@ import { mountShopRoutes } from "./shopRoutes.js";
 import { mountFriendRoutes } from "./friendsRoutes.js";
 import { mountAccountRoutes } from "./accountRoutes.js";
 import { withUserLock } from "./locks.js";
+
+/** Review sync limits: items / records per request (the body limit is small), cards and records kept per language. */
+const REVIEW_SYNC = { part: 60, maxItems: 20_000, maxLog: 2_000 } as const;
 
 export const PLACEMENT_RETAKE_DAYS = 7;
 
@@ -107,6 +110,37 @@ export function createHttpApp(c: AppContext): express.Express {
       return { earned, coins: fresh.coins, stars: mine, ...(gotItem ? { item: gotItem } : {}) };
     });
     res.status("error" in out ? 409 : 200).json(out);
+  });
+
+  /**
+   * Spaced repetition sync (spec 12/26; the cards are graded on the device, battles there are offline): takes the
+   * cards and answer records changed on this device (small parts), keeps per word the copy answered last, and returns
+   * the cards changed on the server since `since` (other devices).
+   */
+  app.post("/api/review/sync", async (req: Request, res: Response) => {
+    const u = await auth(req);
+    if (!u) { res.status(401).json({ error: "unauthorized" }); return; }
+    const lang = req.body?.lang, since = Number(req.body?.since);
+    const items: unknown = req.body?.items, log: unknown = req.body?.log;
+    const okLog = (e: unknown): e is ReviewLogEntry => !!e && typeof e === "object" && typeof (e as ReviewLogEntry).id === "string" && (e as ReviewLogEntry).id.length < 120
+      && Number.isFinite((e as ReviewLogEntry).t) && ["again", "hard", "good", "log", "skip"].includes((e as ReviewLogEntry).g) && Number.isFinite((e as ReviewLogEntry).ms);
+    if (!isLearningLang(lang) || !Number.isFinite(since) || !Array.isArray(items) || !Array.isArray(log) || items.length > REVIEW_SYNC.part || log.length > REVIEW_SYNC.part
+      || !items.every(isReviewItem) || !log.every(okLog)) { res.status(400).json({ error: "bad-request" }); return; }
+    const out = await withUserLock(u.id, async () => {
+      const fresh = (await c.repo.getUser(u.id))!;
+      fresh.srs ??= {};
+      const mine = (fresh.srs[lang] ??= { items: [], log: [] });
+      const now = Date.now();
+      if (items.length) {
+        const merged = mergeReview(mine.items, items as ReviewItem[]);
+        const before = new Map(mine.items.map((i) => [i.entryId, i]));
+        mine.items = merged.slice(0, REVIEW_SYNC.maxItems).map((i) => (before.get(i.entryId) === i ? (i as ReviewItem & { u: number }) : { ...i, u: now }));
+      }
+      if (log.length) mine.log = appendLog(mine.log, log as ReviewLogEntry[], REVIEW_SYNC.maxLog);
+      if (items.length || log.length) await c.repo.saveUser(fresh);
+      return { items: mine.items.filter((i) => i.u > since), now };
+    });
+    res.json(out);
   });
 
   app.post("/api/goals/claim", async (req: Request, res: Response) => {

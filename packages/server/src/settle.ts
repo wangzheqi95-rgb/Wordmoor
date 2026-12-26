@@ -95,7 +95,7 @@ async function settleLocked(repo: Repository, inp: SettleInput): Promise<[Battle
     coins[side] = reward.coins;
     ratingAfter[side] = after;
     out[side] = {
-      result, reason: summary.reason, missed: s.missed, correctIds: s.correctIds, practice: false,
+      result, reason: summary.reason, missed: s.missed, correctIds: s.correctIds, answers: s.answers, practice: false,
       rating: { before, after }, coins: { earned: reward.coins, total: u.coins, capped: reward.capped }, xp, stats: s.stats,
     };
   }

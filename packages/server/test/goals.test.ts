@@ -101,3 +101,22 @@ describe("adventure clears (design doc §10.2 first-clear rewards)", () => {
     expect(me.coins).toBe(50 * 6 + 200);
   });
 });
+
+describe("review sync (spaced repetition, spec 12/26)", () => {
+  it("keeps per word the copy answered last and hands other devices what changed", async () => {
+    const g = await guest();
+    type R = { status: number; body: { items?: { entryId: string; lr?: number; u: number }[]; now?: number; error?: string } };
+    const sync = (body: object) => post(g.token, "/api/review/sync", body) as Promise<R>;
+    const item = (id: string, lr: number) => ({ entryId: id, dueAt: lr + 86_400_000, lapses: 0, lastSeenAt: lr, s: 2.3, d: 5, reps: 1, st: 2, lr });
+    expect((await sync({ lang: "xx", since: 0, items: [], log: [] })).body.error).toBe("bad-request");
+    expect((await sync({ lang: "en", since: 0, items: [{ nope: 1 }], log: [] })).body.error).toBe("bad-request");
+    const a = await sync({ lang: "en", since: 0, items: [item("en:cat:noun", 1000), item("en:dog:noun", 1000)], log: [{ id: "en:cat:noun", t: 1000, g: "good", ms: 2100 }] });
+    expect(a.body.items!.map((i) => i.entryId).sort()).toEqual(["en:cat:noun", "en:dog:noun"]);
+    // an older copy from another device does not win; a newer one does
+    const b = await sync({ lang: "en", since: a.body.now!, items: [item("en:cat:noun", 500), item("en:dog:noun", 5000)], log: [] });
+    expect(b.body.items!.map((i) => i.entryId)).toEqual(["en:dog:noun"]);
+    const all = await sync({ lang: "en", since: 0, items: [], log: [] });
+    expect(all.body.items!.find((i) => i.entryId === "en:cat:noun")!.lr).toBe(1000);
+    expect(all.body.items!.find((i) => i.entryId === "en:dog:noun")!.lr).toBe(5000);
+  });
+});

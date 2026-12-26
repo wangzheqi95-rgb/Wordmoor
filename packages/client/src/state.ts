@@ -1,5 +1,5 @@
 import {
-  detectNativeLang, isAgeGroup, isCefr, isLearningLang, isNativeLang, RAMPS, type AgeGroup, type AvatarConfig, type Cefr, type ColorChannel, type LearningLang, type NativeLang, type OfflineBattleEntry, type ReviewItem,
+  detectNativeLang, isReviewItem, migrateReview, type ReviewLogEntry, isAgeGroup, isCefr, isLearningLang, isNativeLang, RAMPS, type AgeGroup, type AvatarConfig, type Cefr, type ColorChannel, type LearningLang, type NativeLang, type OfflineBattleEntry, type ReviewItem,
 } from "@lingo/shared";
 
 /** Locally persisted player state (settings + offline progress). */
@@ -24,6 +24,12 @@ export interface LocalState {
   learned?: Partial<Record<LearningLang, string[]>>;
   /** Stage ids (tier included) whose practice was finished, per learning language (PracticeScene). */
   practiced?: Partial<Record<LearningLang, string[]>>;
+  /** Every graded answer (newest SRS.logCap), sent to the server with the review list. */
+  reviewLog?: Partial<Record<LearningLang, ReviewLogEntry[]>>;
+  /** Review sync with the server: its time at the last sync, records not sent yet (count from the end), this device's time of the last push. */
+  reviewSync?: Partial<Record<LearningLang, { since: number; unsentLog: number; pushedAt?: number }>>;
+  /** 老墨水's review reminder: the day (local day number) it was last shown, and the next line to use. */
+  nudge?: { day: number; line: number };
   /** Offline adventure battles not yet sent to the friends' weekly board (sent when next online). */
   pendingWeekly?: OfflineBattleEntry[];
   /** The chapter lobby the player is in (design doc §24; "ch1" when unset). */
@@ -116,8 +122,17 @@ function parse(raw: string | null): LocalState | null {
   if (!isObj(s.review)) s.review = {};
   for (const [k, list] of Object.entries(s.review)) {
     if (!isLearningLang(k) || !Array.isArray(list)) { delete s.review[k as LearningLang]; continue; }
-    s.review[k as LearningLang] = list.filter((r: ReviewItem) => isObj(r) && typeof r.entryId === "string" && Number.isFinite(r.box) && Number.isFinite(r.dueAt));
+    s.review[k as LearningLang] = list.filter(isReviewItem);
   }
+  // FSRS (spec 12/26): old Leitner items and learned words without a card become cards due over the next 14 days
+  for (const lang of new Set([...Object.keys(s.review), ...Object.keys(isObj(s.learned) ? s.learned : {})])) {
+    if (!isLearningLang(lang)) continue;
+    const learned = Array.isArray(s.learned?.[lang]) ? s.learned![lang]! : [];
+    s.review[lang] = migrateReview(s.review[lang] ?? [], learned, Date.now());
+  }
+  if (s.reviewLog !== undefined && !isObj(s.reviewLog)) delete s.reviewLog;
+  if (s.reviewSync !== undefined && !isObj(s.reviewSync)) delete s.reviewSync;
+  if (s.nudge !== undefined && !(isObj(s.nudge) && Number.isFinite(s.nudge.day) && Number.isFinite(s.nudge.line))) delete s.nudge;
   if (s.introDone !== undefined && typeof s.introDone !== "boolean") delete s.introDone;
   if (s.lobby !== undefined && (typeof s.lobby !== "string" || !/^ch\d+$/.test(s.lobby))) delete s.lobby;
   // adventure stars: 1-3 per stage / boss id

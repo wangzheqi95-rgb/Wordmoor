@@ -21,6 +21,10 @@ import { EMOTE_GLYPHS, TownClient } from "../net/townClient";
 import { fetchProfile } from "../net/api";
 import { sound } from "../sound";
 import { reviewList, motionOK, save, state } from "../state";
+import { dueNow, syncReview, today } from "../srsClient";
+
+/** 老墨水's review reminder: words due before he says something, and how many lines he takes turns with. */
+const REVIEW_NUDGE = { minDue: 5, lines: 5 } as const;
 import { button, drawFrame, fitSprite, isPortrait, text, type Button } from "../ui";
 import { spotNear, spotsFor, type TownSpot } from "../town/spots";
 import { goalsPanel, type Goals } from "../panels/goalsPanel";
@@ -268,6 +272,10 @@ export class TownScene extends Phaser.Scene {
       this.path = this.walk.path(this.me.pos, wp);
     });
     void this.connect();
+    // review: bring the cards in step with the server, then 老墨水 may remind you of due words
+    this.nudge = null;
+    const lang = state.learning;
+    if (lang) void syncReview(lang).finally(() => { if (this.scene.isActive()) this.time.delayedCall(1200, () => this.nudgeReview()); });
   }
 
   /** Objects drawn in world space (zoomed camera) vs. screen space (UI camera). */
@@ -325,16 +333,57 @@ export class TownScene extends Phaser.Scene {
     // phones: about 16 css px on screen (the map is zoomed, the 540-wide game shown at ~x0.72; review 2026-12-04)
     const portrait = isPortrait(this), zoom = this.cameras.main.zoom || 1;
     const size = portrait ? Math.max(11, Math.round(22 / zoom)) : 11;
+    const due = state.learning ? dueNow(state.learning) : 0;
     for (const sp of this.spots) {
-      const label = text(this, 7, 0, t(sp.labelKey), size, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2b1d33", portrait ? 5 : 4);
+      // the word pool always shows how many words are due (spec 12/26)
+      const name = sp.action === "review" && due > 0 ? `${t(sp.labelKey)} ${due}` : t(sp.labelKey);
+      const label = text(this, 7, 0, name, size, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2b1d33", portrait ? 5 : 4);
       const ic = pixelIcon(this, -label.width / 2 - (size - 11) / 2, 0, sp.icon, size >= 16 ? 2 : 1);
-      const parts: Phaser.GameObjects.GameObject[] = ic ? [ic.setOrigin(0.5), label] : [label.setX(0).setText(`${sp.icon} ${t(sp.labelKey)}`)];
+      const parts: Phaser.GameObjects.GameObject[] = ic ? [ic.setOrigin(0.5), label] : [label.setX(0).setText(`${sp.icon} ${name}`)];
       const c = this.add.container(sp.at.x, sp.at.y, parts).setDepth(5000).setSize(label.width + 24, label.height + 8);
       this.spotSigns.push(c);
       c.setInteractive({ useHandCursor: true }).on("pointerup", () => this.onSpotTap(sp));
       this.tweens.add({ targets: c, y: sp.at.y - 3, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
       this.world(c);
     }
+  }
+
+  /**
+   * 老墨水's review reminder (spec 12/26): on entering the town with 5+ words due, once a day, a different line each
+   * time; tapping it walks you to the word pool. Shown over 老墨水 in the plaza, else as a note at the top.
+   */
+  nudge: Phaser.GameObjects.Container | null = null;
+  private nudgeReview(): void {
+    const lang = state.learning;
+    if (!lang || this.nudge) return;
+    const n = dueNow(lang), day = today();
+    if (n < REVIEW_NUDGE.minDue || state.nudge?.day === day) return;
+    const line = (state.nudge?.line ?? 0) % REVIEW_NUDGE.lines;
+    state.nudge = { day, line: line + 1 };
+    save();
+    const msg = t(`nudge.review${line}` as I18nKey, { n });
+    const go = () => { this.nudge?.destroy(); this.nudge = null; this.walkToSpot("well"); };
+    const portrait = isPortrait(this), zoom = this.cameras.main.zoom || 1;
+    if (this.oldInk) {
+      // a speech bubble over his head, in the world (it stays with him as the camera moves)
+      const size = portrait ? Math.max(11, Math.round(22 / zoom)) : Math.max(9, Math.round(13 / zoom));
+      const tx = text(this, 0, 0, `${msg}  ▶`, size, { origin: 0.5, color: "#3e2838", bold: true, wrap: Math.round(260 / zoom), align: "center" });
+      const w = tx.width + 16, h = tx.height + 12;
+      const g = this.add.graphics();
+      g.fillStyle(0xfff6dc, 1).lineStyle(2, 0x5c3220, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 6).strokeRoundedRect(-w / 2, -h / 2, w, h, 6);
+      g.fillTriangle(-6, h / 2 - 1, 6, h / 2 - 1, 0, h / 2 + 8).lineBetween(-6, h / 2, 0, h / 2 + 8).lineBetween(6, h / 2, 0, h / 2 + 8);
+      const c = this.add.container(this.oldInk.x, this.oldInk.y - this.oldInk.displayHeight - h / 2 - 10, [g, tx]).setDepth(6500).setSize(w, h);
+      c.setInteractive({ useHandCursor: true }).on("pointerup", go);
+      this.world(c);
+      this.nudge = c;
+    } else {
+      const W = this.scale.width;
+      const b = button(this, W / 2, portrait ? 190 : 110, Math.min(W - 40, 520), portrait ? 64 : 44, `📖 ${msg}`, go, portrait ? 18 : 14);
+      this.ui(b.container);
+      b.container.setDepth(70);
+      this.nudge = b.container;
+    }
+    sound.play("chat");
   }
 
   /** Walk to a place by its id and open it on arrival (sign taps; also used by tests). */
@@ -546,7 +595,7 @@ export class TownScene extends Phaser.Scene {
     const actions: [string, string, () => void][] = [
       ["🗺", t("menu.adventure"), () => this.scene.start("Adventure")],
       ["⚔", t("hud.duel"), () => this.scene.start("Battle", { mode: "online" })],
-      ["📖", t("hud.review"), () => { const r = this.spots.find((s) => s.action === "review"); if (r) this.openSpot(r); else this.scene.start("Review"); }],
+      ["📖", dueNow(state.learning!) > 0 ? `${t("hud.review")} ${dueNow(state.learning!)}` : t("hud.review"), () => { const r = this.spots.find((s) => s.action === "review"); if (r) this.openSpot(r); else this.scene.start("Review"); }],
       ["🏠", t("menu.room"), () => this.scene.start("House")],
     ];
     const aw = portrait ? 84 : 84, gap = portrait ? 6 : 8, barW = actions.length * aw + (actions.length - 1) * gap + 16;

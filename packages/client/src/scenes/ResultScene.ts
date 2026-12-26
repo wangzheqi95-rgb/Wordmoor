@@ -1,13 +1,14 @@
 import Phaser from "phaser";
 import { goHome, homeLabelKey } from "../flow";
 import { music } from "../music";
-import { baseId, bossStarId, fogTierOf, stageStars, recordCorrect, recordMiss, type BattleEndMsg, type PlayerCard } from "@lingo/shared";
+import { baseId, bossStarId, fogTierOf, stageStars, type AnswerRecord, type BattleEndMsg, type PlayerCard } from "@lingo/shared";
 import { t } from "../i18n";
 import { sound } from "../sound";
 import { speak } from "../speech";
 import { adventureApi, flushOfflineBattles, goalsApi, isChildOffline, queueOfflineBattle } from "../net/api";
 import { chapterById, findStage, fogTitle, recordStars, starsFor } from "../adventure";
-import { reviewList, save, state, recordLearned } from "../state";
+import { save, state } from "../state";
+import { gradeBattle, syncReview } from "../srsClient";
 import { button, panel, text } from "../ui";
 
 export class ResultScene extends Phaser.Scene {
@@ -20,19 +21,15 @@ export class ResultScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     const lang = state.learning!;
 
-    // Update the per-user review list (spaced repetition).
-    let items = reviewList(lang);
-    const now = Date.now();
-    // daily goal "review N words": review-list words answered correctly in offline practice
-    if (end.practice && state.account) {
-      const reviewed = end.correctIds.filter((id) => items.some((r) => r.entryId === id)).length;
-      if (reviewed > 0) void goalsApi.reportReview(reviewed);
-    }
-    for (const id of end.correctIds) items = recordCorrect(items, id, now);
-    recordLearned(lang, end.correctIds);
-    for (const m of end.missed) items = recordMiss(items, m.entryId, now);
-    state.review[lang] = items;
-    save();
+    // spaced repetition (srs.ts, spec 12/26): every answer is graded; older servers send only right / missed words
+    const answers: AnswerRecord[] = end.answers ?? [
+      ...end.correctIds.map((id) => ({ entryId: id, outcome: "correct" as const, elapsedMs: 2000, limitMs: 7000, eliminated: false })),
+      ...end.missed.map((m) => ({ entryId: m.entryId, outcome: "wrong" as const, elapsedMs: 2000, limitMs: 7000, eliminated: false })),
+    ];
+    const reviewed = gradeBattle(lang, answers, mode === "online" || mode === "friendly"); // real people: misses are logged only
+    // daily goal "review N words": due words answered correctly in offline practice
+    if (end.practice && state.account && reviewed > 0) void goalsApi.reportReview(reviewed);
+    void syncReview(lang);
 
     const title = end.result === "win" ? t("result.win") : end.result === "loss" ? t("result.loss") : t("result.draw");
     const color = end.result === "win" ? "#f5b453" : end.result === "loss" ? "#f08a5c" : "#a6dcef";

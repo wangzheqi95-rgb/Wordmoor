@@ -88,6 +88,8 @@ export interface BattleEndMsg {
   missed: MissedWord[];
   /** Entry ids answered correctly (for review-list promotion). */
   correctIds: string[];
+  /** Every answer of this player (spaced repetition grades them, srs.ts); missing from older servers. */
+  answers?: import("./localBattle.js").AnswerRecord[];
   practice: boolean;
   rating?: { before: number; after: number };
   coins?: { earned: number; total: number; capped: boolean };

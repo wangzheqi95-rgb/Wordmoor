@@ -8,7 +8,7 @@ describe("missed words come back in solo play (spaced repetition priority)", () 
     const now = 1_000_000;
     let items = [] as ReturnType<typeof recordMiss>;
     for (const i of [5, 50, 500, 1500, 2500]) items = recordMiss(items, `en:word${i}:noun`, now);
-    const weights = reviewPriorityWeights(items, now, bank.length);
+    const weights = reviewPriorityWeights(items, now + 2 * 86_400_000, bank.length) // a missed word is due the next day;
     const due = new Set(items.map((i) => i.entryId));
     const rng = createRng(4);
     let hits = 0;

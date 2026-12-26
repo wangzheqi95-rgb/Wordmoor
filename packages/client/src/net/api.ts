@@ -1,4 +1,4 @@
-import { DAILY_GOALS, OFFLINE_WEEKLY, type DailyGoalsState, type GuestResponse, type LearningLang, type NativeLang, type ProfileResponse, type Cefr } from "@lingo/shared";
+import { DAILY_GOALS, OFFLINE_WEEKLY, type DailyGoalsState, type GuestResponse, type LearningLang, type NativeLang, type ProfileResponse, type Cefr, type ReviewItem, type ReviewLogEntry } from "@lingo/shared";
 import { save, state } from "../state";
 import { serverHttpUrl } from "./config";
 
@@ -98,6 +98,12 @@ export const goalsApi = {
 };
 
 /** Adventure clears: best stars kept on the server, one-time first-clear coins. */
+/** Spaced repetition: send changed cards and answer records, get the cards changed on the server since `since`. */
+export const reviewApi = {
+  sync: (lang: LearningLang, since: number, items: readonly ReviewItem[], log: readonly ReviewLogEntry[]) =>
+    post<{ items?: ReviewItem[]; now?: number }>("/api/review/sync", { lang, since, items, log }),
+};
+
 export const adventureApi = {
   clear: (id: string, lang: LearningLang, stars: number) => post<{ earned?: number; coins?: number; stars?: Record<string, number>; item?: string }>("/api/adventure/clear", { id, lang, stars }),
 };

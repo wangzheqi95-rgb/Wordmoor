@@ -6,6 +6,7 @@ import { music } from "../music";
 import { sound } from "../sound";
 import { save, state } from "../state";
 import { button, panel, text } from "../ui";
+import { LICENSES } from "../licenses";
 
 export class SettingsScene extends Phaser.Scene {
   constructor() { super("Settings"); }
@@ -67,5 +68,22 @@ export class SettingsScene extends Phaser.Scene {
     }, 16);
     text(this, W / 2, (cols === 2 ? by : by + 46) + 38, state.account ? t("settings.account", { name: state.account.name }) : t("settings.noAccount"), 14, { origin: 0.5, color: "#a99bb5" });
     button(this, W / 2, H - 40, 200, 44, t("common.back"), () => goHome(this), 18);
+    button(this, W - 70, H - 40, 120, 36, t("settings.licenses"), () => this.licenses(), 14);
+  }
+
+  /** Third-party licence notices (MIT: the notice ships with the game). */
+  private licenses(): void {
+    this.children.removeAll(true);
+    const W = this.scale.width, H = this.scale.height;
+    panel(this, 16, 16, W - 32, H - 90);
+    const body = LICENSES.map((l) => `${l.name}\n\n${l.text}`).join("\n\n— — —\n\n");
+    const tx = text(this, 32, 30, body, 11, { color: "#efe6c8", wrap: W - 64 });
+    // long text: drag / wheel to scroll inside the panel
+    const mask = this.add.graphics().fillRect(16, 20, W - 32, H - 100).setVisible(false);
+    tx.setMask(mask.createGeometryMask());
+    const minY = Math.min(30, H - 90 - tx.height);
+    this.input.on("wheel", (_p: unknown, _o: unknown, _dx: number, dy: number) => { tx.y = Phaser.Math.Clamp(tx.y - dy, minY, 30); });
+    this.input.on("pointermove", (p: Phaser.Input.Pointer) => { if (p.isDown) tx.y = Phaser.Math.Clamp(tx.y + (p.position.y - p.prevPosition.y), minY, 30); });
+    button(this, W / 2, H - 40, 200, 44, t("common.back"), () => { this.input.removeAllListeners("wheel"); this.input.removeAllListeners("pointermove"); this.draw(); }, 18);
   }
 }

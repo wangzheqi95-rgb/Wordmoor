@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  computeReward, ECONOMY, ELO, expectedScore, kFactor, recordCorrect, recordMiss, reviewWeights, updateRating,
+  computeReward, ECONOMY, ELO, expectedScore, kFactor, dueCount, dueItems, gradeAnswer, mergeReview, migrateReview, review, type ReviewItem, updateRating,
   botProfileFor, botAnswer, createRng, DEFAULT_BATTLE_CONFIG, IDK_CHOICE, cefrForRating, cefrNeighbourhood,
 } from "../src/index.js";
 
@@ -72,25 +72,74 @@ describe("rewards / anti-farming", () => {
   });
 });
 
-describe("spaced repetition", () => {
-  it("miss adds a due item; correct when due promotes; graduates after last box", () => {
-    let items = recordMiss([], "en:cat:noun", 0);
-    expect(items[0]).toMatchObject({ box: 0, dueAt: 0, lapses: 1 });
-    expect(reviewWeights(items, 0).get("en:cat:noun")).toBeGreaterThan(1);
-    items = recordCorrect(items, "en:cat:noun", 10);
-    expect(items[0].box).toBe(1);
-    expect(items[0].dueAt).toBeGreaterThan(10);
-    // not due -> no promotion
-    expect(recordCorrect(items, "en:cat:noun", 11)[0].box).toBe(1);
-    let t = 0;
-    for (let i = 0; i < 10 && items.length; i++) { t += 1e12; items = recordCorrect(items, "en:cat:noun", t); }
-    expect(items.length).toBe(0);
+describe("spaced repetition (FSRS, spec 12/26)", () => {
+  const DAY = 86_400_000;
+  const d0 = 100 * DAY;
+  it("a first answer (right or wrong) makes a card due the next day", () => {
+    for (const g of ["good", "again", "hard"] as const) {
+      const [it] = review([], "en:cat:noun", g, d0);
+      expect(it.dueAt).toBe(d0 + DAY);
+      expect(it.s).toBeGreaterThan(0);
+    }
   });
-  it("missing again resets to box 0 and counts lapses", () => {
-    let items = recordMiss([], "x", 0);
-    items = recordCorrect(items, "x", 1);
-    items = recordMiss(items, "x", 2);
-    expect(items[0]).toMatchObject({ box: 0, lapses: 2 });
+  it("right every time: 1 -> about a week -> about a month", () => {
+    let items = review([], "w", "good", d0);
+    let t = items[0].dueAt;
+    items = review(items, "w", "good", t);
+    const gap2 = (items[0].dueAt - t) / DAY;
+    expect(gap2).toBeGreaterThanOrEqual(5); expect(gap2).toBeLessThanOrEqual(9);
+    t = items[0].dueAt;
+    items = review(items, "w", "good", t);
+    expect((items[0].dueAt - t) / DAY).toBeGreaterThan(20);
+  });
+  it("a miss brings it back soon and counts a lapse; only the first answer of a day counts", () => {
+    let items = review([], "w", "good", d0);
+    let t = items[0].dueAt;
+    items = review(items, "w", "good", t);
+    t = items[0].dueAt;
+    const before = items[0];
+    items = review(items, "w", "again", t);
+    expect(items[0].lapses).toBe(1);
+    expect(items[0].dueAt - t).toBeLessThan(before.dueAt - before.lr!);
+    const same = review(items, "w", "good", t + 1000);
+    expect(same[0].dueAt).toBe(items[0].dueAt); // same day: not counted again
+  });
+  it("grades: wrong/idk/timeout again, slow or remove card hard, else good, under 0.6 s not counted", () => {
+    expect(gradeAnswer({ outcome: "wrong", elapsedMs: 3000, limitMs: 7000 })).toBe("again");
+    expect(gradeAnswer({ outcome: "idk", elapsedMs: 100, limitMs: 7000 })).toBe("again");
+    expect(gradeAnswer({ outcome: "timeout", elapsedMs: 7000, limitMs: 7000 })).toBe("again");
+    expect(gradeAnswer({ outcome: "correct", elapsedMs: 5000, limitMs: 7000 })).toBe("hard");
+    expect(gradeAnswer({ outcome: "correct", elapsedMs: 2000, limitMs: 7000, eliminated: true })).toBe("hard");
+    expect(gradeAnswer({ outcome: "correct", elapsedMs: 2000, limitMs: 7000 })).toBe("good");
+    expect(gradeAnswer({ outcome: "correct", elapsedMs: 400, limitMs: 7000 })).toBeNull();
+  });
+  it("due words: at most 50 a day, the most likely forgotten first", () => {
+    let items: ReviewItem[] = [];
+    for (let k = 0; k < 80; k++) items = review(items, `w${k}`, "good", d0 + k * 1000);
+    expect(dueCount(items, d0 + 30 * DAY)).toBe(50);
+    expect(dueItems(items, d0 + 30 * DAY).length).toBe(50);
+    const hard = review(review([], "a", "good", d0), "a", "again", d0 + DAY);
+    const easy = review(review([], "b", "good", d0), "b", "good", d0 + DAY);
+    expect(dueItems([...easy, ...hard], d0 + 60 * DAY)[0].entryId).toBe("a");
+  });
+  it("moving over: old items and learned words become cards due within 14 days, spread out", () => {
+    const old = [{ entryId: "x", box: 2, dueAt: 0, lapses: 1, lastSeenAt: 0 }];
+    const ids = Array.from({ length: 200 }, (_, k) => `en:w${k}:noun`);
+    const out = migrateReview(old, ids, d0);
+    expect(out.length).toBe(201);
+    const days = new Set(out.map((i) => Math.round((i.dueAt - d0) / DAY)));
+    for (const d of days) { expect(d).toBeGreaterThanOrEqual(1); expect(d).toBeLessThanOrEqual(14); }
+    expect(days.size).toBeGreaterThan(10);
+    expect(migrateReview(out, ids, d0)).toBe(out); // nothing left to move
+    // a moved card behaves like a new one: its first answer makes it due the next day
+    const [first] = review(out, "x", "good", d0 + 3 * DAY).filter((i) => i.entryId === "x");
+    expect(first.dueAt).toBe(d0 + 4 * DAY);
+  });
+  it("merging two devices: the copy answered last wins", () => {
+    const a = review([], "w", "good", d0);
+    const b = review(a, "w", "again", d0 + 2 * DAY);
+    expect(mergeReview(a, b)[0].lr).toBe(d0 + 2 * DAY);
+    expect(mergeReview(b, a)[0].lr).toBe(d0 + 2 * DAY);
   });
 });
 

@@ -1,10 +1,14 @@
 import {
-  BattleSession, botProfileFor, createRng, MSG, NEW_WORD_WEIGHT, OWN_WORD_WEIGHT, pveRules, reviewPriorityWeights, tierForStage, type BattleEndMsg, type BossSpec, type Cefr, type LearningLang, type StageSpec,
+  BattleSession, botProfileFor, createRng, MSG, NEW_WORD_WEIGHT, OWN_WORD_WEIGHT, pveRules, reviewPriorityWeights, SRS, tierForStage, type BattleEndMsg, type BossSpec, type Cefr, type LearningLang, type StageSpec,
   type NativeLang, type WordEntry, type Card } from "@lingo/shared";
 import { MONSTERS } from "../art/sprites";
 import { t } from "../i18n";
 import type { BattleDriver, BattleHandlers } from "./driver";
 import { reviewList, state } from "../state";
+import { dueWords } from "../srsClient";
+
+/** Rounds (0-based) that ask a due review word in adventure fights: small monsters 1, medium and bosses 2. */
+const ADVENTURE_REVIEW = { small: [2], medium: [2, 5], boss: [3, 7] } as const;
 import { findStage } from "../adventure";
 
 const BAND_RATING: Record<Cefr, number> = { A1: 1000, A2: 1150, B1: 1300, B2: 1450, C1: 1600, C2: 1750 };
@@ -34,6 +38,14 @@ export class LocalDriver implements BattleDriver {
       : st ? { nameKey: `monster.${st.monster}`, sprite: st.monster }
       : MONSTERS[Math.floor(rng() * MONSTERS.length)];
     const rating = BAND_RATING[this.band];
+    // the review drill (字之池) asks due words whatever their level (spec 12/26: a B1 player's due A1 words were never
+    // asked, the drill filtered by the player's band); adventure fights mix in 1-2 due words from anywhere
+    const due = dueWords(this.learning, SRS.dailyCap);
+    const byId = new Map(this.bank.map((e) => [e.id, e]));
+    const dueEntries = due.map((d) => byId.get(d.entryId)).filter((e): e is WordEntry => !!e && e.lang === this.learning);
+    const drill = this.focusReview && dueEntries.length > 0;
+    const levels: Cefr[] = this.stage ? this.stage.levels : drill ? [...new Set(dueEntries.map((e) => e.cefr))] : [this.band];
+    const reviewRounds = this.stage ? this.adventureReview(dueEntries, boss ? "boss" : tierForStage(findStage(st?.id ?? "")?.index ?? 0)) : [];
     const bot = boss ? boss.bot : st ? st.bot : botProfileFor(rating);
     const timers = new Map<unknown, ReturnType<typeof setTimeout>>();
     let id = 0;
@@ -56,10 +68,11 @@ export class LocalDriver implements BattleDriver {
       {
         learning: this.learning,
         // adventure chapters are A1; everything else plays at the player's band
-        levels: this.stage ? this.stage.levels : [this.band],
+        levels,
         ...(boss ? { boss } : {}),
         ...(st ? { foe: { hp: st.hp } } : {}),
-        ...(this.stage ? { wordIds: this.stage.wordIds } : {}),
+        ...(this.stage ? { wordIds: this.stage.wordIds } : drill ? { wordIds: dueEntries.map((e) => e.id) } : {}),
+        ...(reviewRounds.length ? { reviewRounds } : {}),
         // adventure stages and chapter bosses use the adventure rules (pve.ts, decision B 2026-11-28): only the hero
         // answers, speed is damage, the monster strikes back and the hero can dodge; practice battles keep PvP rules
         ...(boss ? { pve: pveRules("boss") } : st ? { pve: pveRules(tierForStage(findStage(st.id)?.index ?? 0)) } : {}),
@@ -80,6 +93,7 @@ export class LocalDriver implements BattleDriver {
         reason: s.reason,
         missed: s.sides[0].missed,
         correctIds: s.sides[0].correctIds,
+        answers: s.sides[0].answers,
         practice: true,
         stats: s.sides[0].stats,
       };
@@ -87,6 +101,16 @@ export class LocalDriver implements BattleDriver {
     };
     this.session = session;
     session.start();
+  }
+
+  /**
+   * Due words mixed into an adventure fight (spec 12/26): a small monster 1, medium monsters and bosses 2, from any
+   * chapter, never one of this stage's own words; on early-middle rounds so the fight still ends on its own words.
+   */
+  private adventureReview(due: WordEntry[], kind: "small" | "medium" | "boss"): { round: number; entryId: string }[] {
+    const own = new Set(this.stage?.wordIds ?? []);
+    const pick = due.filter((e) => !own.has(e.id)).slice(0, ADVENTURE_REVIEW[kind].length);
+    return pick.map((e, k) => ({ round: ADVENTURE_REVIEW[kind][k], entryId: e.id }));
   }
 
   private weights(): Map<string, number> {

@@ -1,4 +1,4 @@
-import { newHouse, type Cefr, type DailyGoalsState, type GiftState, type GuestNote, type HouseState, type HouseVisits, type LearningLang, type NativeLang, type OfflineDaily, type WeeklyStats } from "@lingo/shared";
+import { newHouse, type ReviewItem, type ReviewLogEntry, type Cefr, type DailyGoalsState, type GiftState, type GuestNote, type HouseState, type HouseVisits, type LearningLang, type NativeLang, type OfflineDaily, type WeeklyStats } from "@lingo/shared";
 
 export interface DailyCounters {
   /** UTC day key YYYY-MM-DD */
@@ -55,6 +55,11 @@ export interface UserRecord {
   weekly?: WeeklyStats;
   /** Friend gifts sent / received today. */
   gifts?: GiftState;
+  /**
+   * Spaced repetition per learning language (spec 12/26): the review cards (u = server time it last changed, for
+   * syncing other devices) and the newest answer records.
+   */
+  srs?: Partial<Record<LearningLang, { items: (ReviewItem & { u: number })[]; log: ReviewLogEntry[] }>>;
   /** Offline adventure battles credited to the weekly board today (anti-inflation cap). */
   offlineDaily?: OfflineDaily;
 }

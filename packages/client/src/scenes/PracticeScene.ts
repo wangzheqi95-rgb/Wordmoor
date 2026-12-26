@@ -18,6 +18,7 @@ import { recordLearned, save, state } from "../state";
 import { button, isPortrait, panel, text } from "../ui";
 import { UI } from "../art/palette";
 import { MAPS } from "./AdventureScene";
+import { gradeOne } from "../srsClient";
 
 /** Words per page of the word list, and per drill round. */
 export const PRACTICE_GROUP = 8;
@@ -223,6 +224,8 @@ export class PracticeScene extends Phaser.Scene {
         locked = true;
         const ok = k === this.answerIndex;
         btns[this.answerIndex].setTint("good");
+        // every learned word gets a review card (spec 12/26): the first answer here counts for today
+        if (!this.misses.has(e.id) || ok) gradeOne(state.learning!, e.id, ok && !this.misses.has(e.id) ? "good" : "again");
         if (!ok) { btns[k].setTint("bad"); queue.push(e); this.misses.set(e.id, (this.misses.get(e.id) ?? 0) + 1); }
         else { right++; recordLearned(state.learning!, [e.id]); }
         sound.play(ok ? "correct" : "wrong");

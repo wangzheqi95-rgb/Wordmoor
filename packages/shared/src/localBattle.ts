@@ -55,6 +55,11 @@ export interface SessionOptions {
   foe?: { hp: number; rounds?: number };
   /** Ask only these words while any are left (an adventure chapter's words). */
   wordIds?: readonly string[];
+  /**
+   * Due review words to ask on given rounds (0-based) whatever the level or wordIds (adventure: 1 for a small monster,
+   * 2 for medium monsters and bosses, srs spec 12/26). Skipped when the word was already asked.
+   */
+  reviewRounds?: readonly { round: number; entryId: string }[];
   /** Single-player only (accessibility setting): answer time ×1.5 or ×2; speed bonuses scale with it. Never for online. */
   timeScale?: number;
   /** Adventure under deeper fog: this much less answer time per question (never below 3 s). */
@@ -76,6 +81,16 @@ export interface SideSummary {
   answeredRounds: number;
   correct: number;
   stats: BattleStats;
+  /** Every answer (spaced repetition grades it, srs.ts): the word, outcome, time used, the time limit, remove card used. */
+  answers: AnswerRecord[];
+}
+
+export interface AnswerRecord {
+  entryId: string;
+  outcome: RoundResult["outcome"];
+  elapsedMs: number;
+  limitMs: number;
+  eliminated: boolean;
 }
 
 /** Correct answers faster than this are not counted as learning progress (design doc §4.6). */
@@ -119,7 +134,7 @@ export class BattleSession {
   private cardThisRound: [boolean, boolean] = [false, false];
   private removed: [number | null, number | null] = [null, null];
   private byId: Map<string, WordEntry>;
-  private history: { question: Question; results: [RoundResult, RoundResult]; elapsed: [number, number] }[] = [];
+  private history: { question: Question; results: [RoundResult, RoundResult]; elapsed: [number, number]; limitMs: number; removed: [boolean, boolean] }[] = [];
   private endReason: BattleSummary["reason"] = "rounds";
   private ended = false;
   onFinish: ((s: BattleSummary) => void) | null = null;
@@ -261,12 +276,14 @@ export class BattleSession {
     const wanted = this.boss
       ? (this.boss.seal && this.deps.rng() < 0.6 ? "spell" : bossKind(this.boss.phase, this.state.round, this.deps.rng))
       : this.kindPlan[this.state.round] ?? "meaning";
-    const prompt = pickPrompt(this.deps.bank, this.opts.learning, natives, this.deps.rng, {
+    const forcedId = this.opts.reviewRounds?.find((r) => r.round === this.state.round && !this.used.has(r.entryId))?.entryId;
+    const forced = forcedId ? this.byId.get(forcedId) : undefined;
+    const prompt = forced && natives.every((n) => forced.translations[n]) ? forced : pickPrompt(this.deps.bank, this.opts.learning, natives, this.deps.rng, {
       levels: this.opts.levels, exclude: this.used, weights, ...(this.only ? { only: this.only } : {}),
       ...(wanted !== "meaning" ? { filter: (e: WordEntry) => supportsKind(e, wanted) } : {}),
     });
     this.used.add(prompt.id);
-    const q = buildQuestion(this.deps.bank, prompt, natives, this.deps.rng, wanted, this.only);
+    const q = prompt === forced ? buildQuestion(this.deps.bank, prompt, natives, this.deps.rng, "meaning") : buildQuestion(this.deps.bank, prompt, natives, this.deps.rng, wanted, this.only);
     this.question = q;
     this.roundCfg = { ...this.config, roundTimeMs: Math.max(3000, Math.round(KIND_TIME_MS[q.kind] * Math.min(2, Math.max(1, this.opts.timeScale ?? 1))) - (this.opts.timeCutMs ?? 0)) };
     this.answers = [this.empty(), this.empty()];
@@ -325,7 +342,7 @@ export class BattleSession {
       state = { ...state, winner: mine > theirs ? 0 : theirs > mine ? 1 : "draw" };
     }
     this.state = state;
-    this.history.push({ question: q, results, elapsed: [answers[0].elapsedMs, answers[1].elapsedMs] });
+    this.history.push({ question: q, results, elapsed: [answers[0].elapsedMs, answers[1].elapsedMs], limitMs: this.roundCfg.roundTimeMs, removed: [this.removed[0] !== null, this.removed[1] !== null] });
     this.question = null;
     ([0, 1] as Side[]).forEach((side) => {
       const other = (1 - side) as Side;
@@ -373,7 +390,7 @@ export class BattleSession {
     const outOfRounds = round >= pv.rounds;
     state = { ...state, finished: monsterDown, winner: monsterDown ? 0 : null };
     this.state = state;
-    this.history.push({ question: q, results, elapsed: [answers[0].elapsedMs, answers[1].elapsedMs] });
+    this.history.push({ question: q, results, elapsed: [answers[0].elapsedMs, answers[1].elapsedMs], limitMs: this.roundCfg.roundTimeMs, removed: [this.removed[0] !== null, this.removed[1] !== null] });
     this.question = null;
     const counter = attack ? { damage: pv.counter, windowMs: this.opts.noQte ? 0 : pv.dodgeWindowMs } : undefined;
     ([0, 1] as Side[]).forEach((side) => {
@@ -478,6 +495,7 @@ export class BattleSession {
       const native = this.opts.participants[side].native;
       const missed: MissedWord[] = [];
       const correctIds: string[] = [];
+      const answers: AnswerRecord[] = this.history.map((h) => ({ entryId: h.question.promptId, outcome: h.results[side].outcome, elapsedMs: h.elapsed[side], limitMs: h.limitMs, eliminated: h.removed[side] }));
       let answered = 0, correctMs = 0, correct = 0, timeouts = 0;
       let fastest: { ms: number; lemma: string } | null = null;
       for (const h of this.history) {
@@ -497,7 +515,7 @@ export class BattleSession {
         stats.heroHpLeft = hpLeft;
         stats.stars = pveStars(this.state.winner === 0, hpLeft, this.opts.pve.heroHp, this.heroHits ? this.heroSpeedSum / this.heroHits : null);
       }
-      return { missed, correctIds, answeredRounds: answered, correct: this.state.players[side].correct, stats };
+      return { missed, correctIds, answeredRounds: answered, correct: this.state.players[side].correct, stats, answers };
     }) as [SideSummary, SideSummary];
     this.onFinish?.({ state: this.state, reason: this.endReason, sides, promptIds: this.history.map((h) => h.question.promptId) });
   }

@@ -5,7 +5,8 @@
  * (later), so it has no tile puzzles.
  */
 import Phaser from "phaser";
-import { buildSpellPuzzle, checkSpell, createRng, recordCorrect, recordMiss, shuffle, spellTiles, type SpellPuzzle, type WordEntry } from "@lingo/shared";
+import { gradeOne } from "../srsClient";
+import { buildSpellPuzzle, checkSpell, createRng, shuffle, spellTiles, type SpellPuzzle, type WordEntry } from "@lingo/shared";
 import { UI } from "../art/palette";
 import { BANK } from "../bank";
 import { t } from "../i18n";
@@ -162,8 +163,7 @@ export class SpellScene extends Phaser.Scene {
       this.slots.forEach((s) => s.setColor("#8cb33f"));
       sound.play("correct");
       speakAlways(e.lemma, lang);
-      state.review[lang] = recordCorrect(reviewList(lang), e.id, Date.now());
-      save();
+      gradeOne(lang, e.id, "good");
       this.time.delayedCall(1100, () => { this.index++; this.next(); });
       return;
     }
@@ -175,8 +175,7 @@ export class SpellScene extends Phaser.Scene {
     // show the answer, keep the word for review
     this.locked = true;
     this.slots.forEach((s, k) => s.setText(p.answer[k]).setColor("#f5b453"));
-    state.review[lang] = recordMiss(reviewList(lang), e.id, Date.now());
-    save();
+    gradeOne(lang, e.id, "again");
     speakAlways(e.lemma, lang);
     const W = this.scale.width;
     this.dynamic.push(button(this, W / 2, isPortrait(this) ? 360 : 300, 180, 40, t("spell.next"), () => { this.index++; this.next(); }, 16).container);
