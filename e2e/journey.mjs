@@ -183,12 +183,17 @@ async function journey(tag, viewport) {
   await waitScene(page, "Result", 30000);
   await page.waitForTimeout(800);
   await shot("6-result");
-  const stars = await page.evaluate(() => JSON.parse(localStorage.getItem("wordmoor.state.v1")).adventure?.en?.["1-1"] ?? 0);
-  assert(stars >= 1, `${tag}: stage 1-1 cleared with ${stars} star(s)`);
+  // the placement opens the fog tier that fits the level (小黑 12/27): 1-1 at that tier ("1-1@2" ...)
+  const st = await page.evaluate(() => JSON.parse(localStorage.getItem("wordmoor.state.v1")));
+  const sid = Object.keys(st.adventure?.en ?? {}).find((k) => k.split("@")[0] === "1-1") ?? "1-1";
+  const stars = st.adventure?.en?.[sid] ?? 0;
+  const tierOk = sid === "1-1" ? st.bands.en === "A1" : Number(sid.split("@")[1]) === Math.min(4, ["A1", "A2", "B1", "B2", "C1", "C2"].indexOf(st.bands.en));
+  assert(tierOk, `${tag}: the map opened at the fog tier for level ${st.bands.en} (${sid})`);
+  assert(stars >= 1, `${tag}: stage ${sid} cleared with ${stars} star(s)`);
   const acct = await page.evaluate(() => JSON.parse(localStorage.getItem("wordmoor.state.v1")).account);
   await page.waitForTimeout(800);
   const u = await server.context.repo.getUser(acct.userId);
-  assert((u.adventure?.en?.["1-1"] ?? 0) >= 1 && u.coins >= 50, `${tag}: the server kept the clear and paid the first-clear coins (${u.coins})`);
+  assert((u.adventure?.en?.[sid] ?? 0) >= 1 && u.coins >= 50, `${tag}: the server kept the clear and paid the first-clear coins (${u.coins})`);
 
   // back to the map, then home (the town)
   await tap(page, "地圖");

@@ -82,7 +82,7 @@ export function lobbyUnlocked(id: string, stars: Readonly<Record<string, number>
   const l = lobbyById(id);
   if (!l) return false;
   if (l.chapter <= 1) return true;
-  return (stars?.[`ch${l.chapter - 1}-boss`] ?? 0) > 0;
+  return Object.keys(stars ?? {}).some((k) => (k === `ch${l.chapter - 1}-boss` || k.startsWith(`ch${l.chapter - 1}-boss@`)) && (stars![k] ?? 0) > 0);
 }
 
 /**

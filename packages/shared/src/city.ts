@@ -67,7 +67,9 @@ export function districtOrigin(d: CityDistrict): { x: number; y: number } {
 export function districtFog(d: CityDistrict, stars: Readonly<Record<string, number>> | undefined): number {
   if (d.chapter === 0) return 0;
   if (d.chapter < 0) return DISTRICT_GRIDS[d.id] ? 0 : 1; // market / arena / homes: open to all once built
-  const open = d.chapter === 1 || (stars?.[`ch${d.chapter - 1}-boss`] ?? 0) > 0;
+  // a chapter's boss beaten at any fog tier counts (players placed above A1 start under deeper fog)
+  const beaten = (ch: number) => Object.keys(stars ?? {}).some((k) => (k === `ch${ch}-boss` || k.startsWith(`ch${ch}-boss@`)) && (stars![k] ?? 0) > 0);
+  const open = d.chapter === 1 || beaten(d.chapter - 1);
   if (!open) return 1;
-  return (stars?.[`ch${d.chapter}-boss`] ?? 0) > 0 ? 0 : 0.5;
+  return beaten(d.chapter) ? 0 : 0.5;
 }

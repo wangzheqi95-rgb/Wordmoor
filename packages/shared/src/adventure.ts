@@ -190,7 +190,10 @@ if (CHAPTER5_ENABLED) CHAPTERS.push(CHAPTER5_DRAFT);
 
 /** A chapter is open when it needs nothing, or the chapter it needs has its boss beaten. */
 export function chapterUnlocked(chapter: ChapterSpec, stars: Readonly<Record<string, number>>): boolean {
-  return !chapter.requires || (stars[`${chapter.requires}-boss`] ?? 0) > 0;
+  // the earlier chapter's boss beaten at any fog tier (players placed above A1 start under deeper fog)
+  if (!chapter.requires) return true;
+  for (let t = 0; t < FOG_TIERS; t++) if ((stars[bossStarId(chapter.requires, t)] ?? 0) > 0) return true;
+  return false;
 }
 
 export const STAGE_ROUNDS = 10;
@@ -245,15 +248,24 @@ export function baseId(id: string): string { return id.replace(/@\d$/, ""); }
 export const bossStarId = (chapterId: string, tier = 0): string => withTier(`${baseId(chapterId)}-boss`, tier);
 
 /** Tier t of a chapter is open when t is 0 or the boss of tier t-1 is beaten. */
-export function fogTierUnlocked(chapter: ChapterSpec, tier: number, stars: Readonly<Record<string, number>>): boolean {
+export function fogTierUnlocked(chapter: ChapterSpec, tier: number, stars: Readonly<Record<string, number>>, startTier = 0): boolean {
   if (!Number.isInteger(tier) || tier < 0 || tier >= FOG_TIERS) return false;
-  return tier === 0 || (stars[bossStarId(chapter.id, tier - 1)] ?? 0) > 0;
+  return tier <= startTier || (stars[bossStarId(chapter.id, tier - 1)] ?? 0) > 0;
+}
+
+/**
+ * The fog tier a player's placement opens from the start (小黑 2026-12-27 picked "依程度開霧層"): A1 light fog,
+ * A2 thick, B1 deep, B2 the fog heart, C1 and above the fog source. The shallower tiers stay open to play.
+ */
+export function startTierForBand(band: Cefr | null | undefined): number {
+  const i = band ? (["A1", "A2", "B1", "B2", "C1", "C2"] as Cefr[]).indexOf(band) : 0;
+  return Math.max(0, Math.min(FOG_TIERS - 1, i));
 }
 
 /** The deepest open tier of a chapter. */
-export function deepestFogTier(chapter: ChapterSpec, stars: Readonly<Record<string, number>>): number {
+export function deepestFogTier(chapter: ChapterSpec, stars: Readonly<Record<string, number>>, startTier = 0): number {
   let t = 0;
-  while (t + 1 < FOG_TIERS && fogTierUnlocked(chapter, t + 1, stars)) t++;
+  while (t + 1 < FOG_TIERS && fogTierUnlocked(chapter, t + 1, stars, startTier)) t++;
   return t;
 }
 
@@ -297,11 +309,11 @@ export function recordClear(stars: Record<string, number>, id: string, got: numb
  * so the server cannot see the battle, but it does insist on the unlock order (chapter open, previous stage cleared,
  * boss after the last stage). Together with the one-time reward this caps what a modified client can claim.
  */
-export function clearAllowed(rawId: string, stars: Readonly<Record<string, number>>): boolean {
+export function clearAllowed(rawId: string, stars: Readonly<Record<string, number>>, startTier = 0): boolean {
   if (adventureRewardFor(rawId) === null) return false;
   const id = baseId(rawId), tier = fogTierOf(rawId);
   for (const ch of CHAPTERS) {
-    const open = chapterUnlocked(ch, stars) && fogTierUnlocked(ch, tier, stars);
+    const open = chapterUnlocked(ch, stars) && fogTierUnlocked(ch, tier, stars, startTier);
     const i = ch.stages.findIndex((s) => s.id === id);
     if (i >= 0) return open && stageUnlocked(ch, i, stars, tier);
     if (id === `${ch.id}-boss`) return open && bossUnlocked(ch, stars, tier);
@@ -311,6 +323,7 @@ export function clearAllowed(rawId: string, stars: Readonly<Record<string, numbe
 
 /** The furniture a first clear gives (chapter boss only), or null. */
 export function clearRewardItem(id: string): string | null {
-  const ch = CHAPTERS.find((c) => id === `${c.id}-boss`);
+  // the boss's furniture at whichever tier the player beats it first (the server gives it once)
+  const ch = CHAPTERS.find((c) => baseId(id) === `${c.id}-boss`);
   return ch ? ch.rewardItem : null;
 }

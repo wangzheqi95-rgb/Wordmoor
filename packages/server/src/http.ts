@@ -3,7 +3,7 @@ import cors from "cors";
 import { randomUUID } from "node:crypto";
 import {
   isCefr, isLearningLang, isReviewItem, mergeReview, appendLog, type ReviewItem, type ReviewLogEntry, ECONOMY, levelForXp, seasonAt, daysLeftInSeason, claimGoal, rollGoals, utcDayKey, DAILY_GOALS,
-  HOUSE_VISITS, isAgeGroup, adventureRewardFor, clearAllowed, recordClear, clearRewardItem, MAX_OWNED_ITEMS, type ProfileResponse, type GuestResponse,
+  HOUSE_VISITS, isAgeGroup, adventureRewardFor, clearAllowed, startTierForBand, recordClear, clearRewardItem, MAX_OWNED_ITEMS, type ProfileResponse, type GuestResponse,
 } from "@lingo/shared";
 import { countGoal } from "./goals.js";
 import { createGuest, rollDaily, userFromToken } from "./auth.js";
@@ -96,11 +96,12 @@ export function createHttpApp(c: AppContext): express.Express {
       fresh.adventure ??= {};
       const mine = (fresh.adventure[lang] ??= {});
       // unlock order is checked here (the battle itself is offline and cannot be seen by the server)
-      if (!(mine[id] > 0) && !clearAllowed(id, mine)) return { error: "locked" as const, stars: mine };
+      if (!(mine[id] > 0) && !clearAllowed(id, mine, startTierForBand(fresh.bands[lang]))) return { error: "locked" as const, stars: mine };
       const earned = recordClear(mine, id, stars);
       fresh.coins += earned;
-      // first clear of a chapter boss: the chapter's furniture too (skipped if the inventory is full)
-      const item = earned > 0 ? clearRewardItem(id) : null;
+      // first clear of a chapter boss (any fog tier): the chapter's furniture too, once (skipped if the inventory is full)
+      const reward = earned > 0 ? clearRewardItem(id) : null;
+      const item = reward && !fresh.house.items.some((i) => i.itemId === reward) ? reward : null;
       let gotItem: string | null = null;
       if (item && fresh.house.items.length < MAX_OWNED_ITEMS) {
         fresh.house = { ...fresh.house, items: [...fresh.house.items, { uid: randomUUID(), itemId: item, at: null }] };

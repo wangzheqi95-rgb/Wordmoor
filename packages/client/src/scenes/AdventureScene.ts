@@ -6,7 +6,7 @@
  */
 import Phaser from "phaser";
 import { goHome } from "../flow";
-import { BOSSES, bossStarId, FOG_TIER_TINT, pveRules, tierForStage, bossUnlocked, chapterUnlocked, CHAPTERS, deepestFogTier, FOG_TIERS, fogTierUnlocked, stageAtTier, stageUnlocked, withTier, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
+import { BOSSES, bossStarId, FOG_TIER_TINT, pveRules, tierForStage, bossUnlocked, chapterUnlocked, CHAPTERS, deepestFogTier, FOG_TIERS, fogTierUnlocked, startTierForBand, stageAtTier, stageUnlocked, withTier, type ChapterSpec, type I18nKey, type WordEntry } from "@lingo/shared";
 import { chapterWords, fogTitle, mergeStars, pushLocalClears, starsFor, tierStageWords } from "../adventure";
 import { adventureApi, ensureAccount, fetchProfile } from "../net/api";
 import { queueBackground, queueMonsters } from "../art/lazy";
@@ -59,6 +59,9 @@ export class AdventureScene extends Phaser.Scene {
   constructor() { super("Adventure"); }
 
   /** Which chapter to show (default: the furthest open one). */
+  /** The fog tier the player's placement opens from the start (小黑 12/27: "依程度開霧層"). */
+  private startTier(): number { return state.learning ? startTierForBand(state.bands?.[state.learning]) : 0; }
+
   init(data: { chapterId?: string; intro?: boolean; tier?: number; outro?: number }): void {
     // Phaser keeps the last start data when a later start passes none: show the intro only once
     this.intro = !!data?.intro && !state.introDone;
@@ -68,7 +71,8 @@ export class AdventureScene extends Phaser.Scene {
     this.chapter = CHAPTERS.find((c) => c.id === data?.chapterId) ?? open[open.length - 1] ?? CHAPTERS[0];
     // the tier asked for when it is open, else the deepest open one (the outro shows the tier just cleared)
     const want = this.outro ?? data?.tier;
-    this.tier = typeof want === "number" && fogTierUnlocked(this.chapter, want, stars) ? want : deepestFogTier(this.chapter, stars);
+    const start = this.startTier();
+    this.tier = typeof want === "number" && fogTierUnlocked(this.chapter, want, stars, start) ? want : deepestFogTier(this.chapter, stars, start);
   }
 
   /** This chapter's map and monsters (stage cards show them), loaded on entry (art/lazy.ts); no map yet -> the town backdrop. */
@@ -231,10 +235,10 @@ export class AdventureScene extends Phaser.Scene {
     this.time.delayedCall(1500, () => {
       if (!this.scene.isActive()) return;
       const ch = this.chapter, stars = starsFor(state.learning!);
-      const nextTier = tier + 1 < FOG_TIERS && fogTierUnlocked(ch, tier + 1, stars) ? tier + 1 : null;
+      const nextTier = tier + 1 < FOG_TIERS && fogTierUnlocked(ch, tier + 1, stars, this.startTier()) ? tier + 1 : null;
       const lines = [
         t("outro.line1", { boss: t((BOSSES[ch.boss]?.nameKey ?? "adv.boss") as I18nKey) }),
-        tier === 0 ? t("outro.reward", { title: fogTitle(ch, tier), item: t(`furn.${ch.rewardItem}` as I18nKey) }) : t("outro.rewardTitle", { title: fogTitle(ch, tier) }),
+        tier === this.startTier() ? t("outro.reward", { title: fogTitle(ch, tier), item: t(`furn.${ch.rewardItem}` as I18nKey) }) : t("outro.rewardTitle", { title: fogTitle(ch, tier) }),
         nextTier !== null ? t("outro.next", { tier: t(`adv.tier${nextTier}` as I18nKey) }) : t("outro.last"),
       ];
       const go = nextTier !== null ? () => this.scene.restart({ chapterId: ch.id, tier: nextTier }) : () => goHome(this);
@@ -247,8 +251,8 @@ export class AdventureScene extends Phaser.Scene {
   private talk(lines: string[], goLabel: string, go: () => void, second: [string, () => void] | null): void {
     this.closeOverlay();
     const W = this.scale.width, H = this.scale.height;
-    const port = isPortrait(this), fs = port ? 20 : 16;
-    const pw = Math.min(560, W - 30), ph = port ? 460 : 320, x0 = (W - pw) / 2, y0 = (H - ph) / 2;
+    const port = isPortrait(this), fs = port ? 23 : 16; // phones: the ending is the longest talk, keep it well above 14 css px (review 2026-12-27)
+    const pw = Math.min(560, W - 30), ph = port ? 540 : 320, x0 = (W - pw) / 2, y0 = (H - ph) / 2;
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, 0x000000, 0.45).setOrigin(0).setInteractive(), panel(this, x0, y0, pw, ph, 0xfff6dc)];
     const bx = x0 + (port ? 46 : 60);
     if (this.textures.exists("npc_oldink_bust")) items.push(this.add.image(bx, y0 + (port ? 72 : 92), "npc_oldink_bust").setScale(port ? 1.5 : 2));
@@ -259,7 +263,7 @@ export class AdventureScene extends Phaser.Scene {
     let y = y0 + 22;
     for (const l of lines) { const tt = text(this, tx, y, l, fs, { color: "#2e1d10", wrap: tw }); texts.push(tt); y += tt.height + 10; }
     items.push(...texts);
-    for (let size = fs - 1; y > y0 + ph - 72 && size >= (port ? 17 : 12); size--) {
+    for (let size = fs - 1; y > y0 + ph - 72 && size >= (port ? 20 : 12); size--) {
       y = y0 + 22;
       for (const tt of texts) { tt.setFontSize(size).setY(y); y += tt.height + 8; }
     }
@@ -410,7 +414,7 @@ export class AdventureScene extends Phaser.Scene {
   /** Fog tiers under the title bar: the open ones (✓ once their boss is beaten), and the next one locked. */
   private tierBar(stars: Readonly<Record<string, number>>): void {
     const W = this.scale.width, portrait = isPortrait(this);
-    const deepest = deepestFogTier(this.chapter, stars);
+    const deepest = deepestFogTier(this.chapter, stars, this.startTier());
     // the open tiers and the next (locked) one; a phone shows three of them around the current tier
     const last = Math.min(FOG_TIERS - 1, deepest + 1);
     let from = 0, to = last;

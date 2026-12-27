@@ -35,6 +35,8 @@ export async function ensureAccount(native: NativeLang): Promise<NonNullable<typ
   const g = await req<GuestResponse>("/api/guest", { method: "POST", body: JSON.stringify({ native, ...(state.ageGroup ? { ageGroup: state.ageGroup } : {}) }) });
   state.account = { userId: g.userId, token: g.token, name: g.name };
   save();
+  // the placement quiz runs before the account exists: hand the server its levels now (they open fog tiers, 12/27)
+  for (const [lang, band] of Object.entries(state.bands ?? {}) as [LearningLang, Cefr][]) if (band) await sendPlacement(lang, band);
   return state.account;
 }
 

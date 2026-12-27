@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pveRules, ADVENTURE_REWARDS, adventureRewardFor, baseId, bossStarId, clearAllowed, clearRewardItem, deepestFogTier, fogTierOf, fogTierUnlocked, recordClear, stageAtTier, withTier, BattleSession, CHAPTER5_DRAFT, CHAPTER5_ENABLED, CHAPTERS, chapterUnlocked, createRng, MSG, stageStars, stageUnlocked, bossUnlocked, type MatchStartMsg, type RoundStartMsg, type WordEntry } from "../src/index.js";
+import { pveRules, ADVENTURE_REWARDS, adventureRewardFor, baseId, bossStarId, clearAllowed, clearRewardItem, deepestFogTier, startTierForBand, fogTierOf, fogTierUnlocked, recordClear, stageAtTier, withTier, BattleSession, CHAPTER5_DRAFT, CHAPTER5_ENABLED, CHAPTERS, chapterUnlocked, createRng, MSG, stageStars, stageUnlocked, bossUnlocked, type MatchStartMsg, type RoundStartMsg, type WordEntry } from "../src/index.js";
 
 const tr = (i: number) => ({ en: `word ${i}`, "zh-Hant": `字${i}`, "zh-Hans": `字${i}`, ja: `語${i}`, es: `palabra ${i}` });
 const bank: WordEntry[] = Array.from({ length: 50 }, (_, i) => ({ id: `en:w${i}x:noun`, lang: "en", lemma: `w${i}x`, pos: "noun", cefr: "A1", translations: tr(i) }) as unknown as WordEntry);
@@ -168,6 +168,18 @@ describe("adventure stages", () => {
 describe("fog tiers", () => {
   const ch = CHAPTERS[0];
   const allStages = (tier: number, stars: Record<string, number>) => { for (const s of ch.stages) stars[withTier(s.id, tier)] = 1; };
+  it("placement opens deeper fog from the start (小黑 12/27); its boss opens the next chapter and gives the furniture", () => {
+    expect([startTierForBand(undefined), startTierForBand("A1"), startTierForBand("A2"), startTierForBand("B1"), startTierForBand("B2"), startTierForBand("C1"), startTierForBand("C2")]).toEqual([0, 0, 1, 2, 3, 4, 4]);
+    const stars: Record<string, number> = {}, b1 = startTierForBand("B1");
+    expect(deepestFogTier(ch, stars, b1)).toBe(2);
+    expect(fogTierUnlocked(ch, 1, stars, b1)).toBe(true); // shallower tiers stay open
+    expect(fogTierUnlocked(ch, 3, stars, b1)).toBe(false);
+    expect(clearAllowed("1-1@2", stars, b1)).toBe(true);
+    expect(clearAllowed("1-1@2", stars)).toBe(false); // an A1 player cannot skip ahead
+    allStages(2, stars); stars["ch1-boss@2"] = 1;
+    expect(chapterUnlocked(CHAPTERS[1], stars)).toBe(true);
+    expect(clearRewardItem("ch1-boss@2")).toBe(ch.rewardItem);
+  });
   it("tier 1 opens after the tier-0 boss and keeps its own stars", () => {
     const stars: Record<string, number> = {};
     expect(fogTierUnlocked(ch, 1, stars)).toBe(false);
@@ -181,7 +193,7 @@ describe("fog tiers", () => {
     expect(clearAllowed("ch1-boss@1", stars)).toBe(false);
     allStages(1, stars);
     expect(clearAllowed("ch1-boss@1", stars)).toBe(true);
-    expect(clearRewardItem("ch1-boss@1")).toBeNull(); // the furniture comes once, at tier 0
+    expect(clearRewardItem("ch1-boss@1")).toBe(ch.rewardItem); // any tier names it; the server gives it once (12/27)
   });
   it("refuses ids that are not a tier", () => {
     for (const id of ["1-1@0", "1-1@5", "1-1@1@1", "ch1-boss@9"]) expect(adventureRewardFor(id)).toBeNull();
