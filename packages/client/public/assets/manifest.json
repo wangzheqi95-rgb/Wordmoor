@@ -1435,8 +1435,8 @@
     {
       "id": "jamCrow",
       "file": "monstersC/jamCrow.png",
-      "frameWidth": 288,
-      "frameHeight": 246
+      "frameWidth": 340,
+      "frameHeight": 258
     },
     {
       "id": "breakfastChef",

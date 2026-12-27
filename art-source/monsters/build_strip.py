@@ -1,0 +1,47 @@
+"""Build a monster strip (idle, attack, hurt, awake) from native art: python3 art-source/monsters/build_strip.py <id>.
+
+Native frames sit side by side on one canvas, split by fully transparent columns, feet on the bottom row; the awake
+frame is awake/<src>-awake-native.png. Each frame is scaled x3 nearest and put in a cell as wide as the widest,
+feet centre on the cell centre, bottom-aligned. Writes packages/client/public/assets/monstersC/<id>.png and its
+frame size in the manifest.
+"""
+import json, sys
+from pathlib import Path
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+SRC = {"jamCrow": "ch1_jam_crow"}
+
+def split(img):
+    a = img.getchannel("A"); cols = [any(a.getpixel((x, y)) for y in range(img.height)) for x in range(img.width)]
+    out, start = [], None
+    for x, c in enumerate(cols + [False]):
+        if c and start is None: start = x
+        if not c and start is not None: out.append(img.crop((start, 0, x, img.height))); start = None
+    return out
+
+def feet_cx(img):
+    a = img.getchannel("A"); bb = a.getbbox(); y = bb[3] - 1
+    xs = [x for x in range(img.width) if a.getpixel((x, y))]
+    return (xs[0] + xs[-1] + 1) / 2
+
+mid = sys.argv[1]; src = SRC[mid]
+frames = split(Image.open(HERE / f"{src}-native.png").convert("RGBA"))
+assert len(frames) == 3, f"expected 3 frames, got {len(frames)}"
+aw = Image.open(HERE / "awake" / f"{src}-awake-native.png").convert("RGBA"); frames.append(aw.crop(aw.getchannel("A").getbbox()))
+frames = [f.crop((0, 0, f.width, f.getchannel("A").getbbox()[3])) for f in frames]  # feet on the bottom row
+frames = [f.resize((f.width * 3, f.height * 3), Image.NEAREST) for f in frames]
+fw, fh = max(f.width for f in frames), max(f.height for f in frames)
+fw += fw % 2
+strip = Image.new("RGBA", (fw * 4, fh), (0, 0, 0, 0))
+for k, f in enumerate(frames):
+    x = round(fw / 2 - feet_cx(f)); x = max(0, min(fw - f.width, x))
+    strip.paste(f, (k * fw + x, fh - f.height), f)
+out = ROOT / "packages/client/public/assets/monstersC" / f"{mid}.png"
+strip.save(out)
+mp = ROOT / "packages/client/public/assets/manifest.json"; m = json.loads(mp.read_text())
+for e in m["monstersC"]:
+    if e["id"] == mid: e["frameWidth"], e["frameHeight"] = fw, fh
+mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n")
+print(mid, "frames", [f.size for f in frames], "cell", fw, fh)
