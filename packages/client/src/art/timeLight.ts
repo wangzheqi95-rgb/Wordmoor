@@ -96,7 +96,7 @@ export function timeLight(scene: Phaser.Scene, profile: LightProfile, target: Ph
     const ms = gradeMatrix(w, profile, 0.5);
     for (const fx of softFxs) fx.set(ms);
     const n = nightAmount(w);
-    for (const r of rims) r.fx.outerStrength = 2.2 * n;
+    for (const r of rims) r.fx.outerStrength = 1.6 * n;
   };
   if (isWebGL(scene) && target) fxs.push(target.postFX.addColorMatrix() as unknown as ColorMatrixFx);
   apply();
@@ -110,7 +110,7 @@ export function timeLight(scene: Phaser.Scene, profile: LightProfile, target: Ph
       const img = o as Phaser.GameObjects.Image;
       if (!img.preFX) return;
       if (!target) (soft ? softFxs : fxs).push(img.preFX.addColorMatrix() as unknown as ColorMatrixFx);
-      if (rim) rims.push({ o: img, fx: img.preFX.addGlow(0xffe9c4, 0, 0, false, 0.12, 6) as unknown as { outerStrength: number; color: number } });
+      if (rim) rims.push({ o: img, fx: img.preFX.addGlow(0xffe9c4, 0, 0, false, 0.12, 2) as unknown as { outerStrength: number; color: number } });
       apply();
     },
   };

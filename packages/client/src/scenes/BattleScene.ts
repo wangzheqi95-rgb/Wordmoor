@@ -852,7 +852,7 @@ export class BattleScene extends Phaser.Scene {
     const w = Math.min(boss ? 300 : 240, Math.max(boss ? 190 : 140, Math.round(o.displayWidth * (boss ? 1.3 : 1.1))));
     this.platform?.destroy();
     // a boss stands low (its head must fit): its platform sits a little higher so at least half shows above the question box
-    this.platform = this.add.image(L.oppSprite[0], feet + Math.round(w * (boss ? -0.02 : 0.06)), platformTexture(this, w)).setOrigin(0.5, 0.5);
+    this.platform = this.add.image(L.oppSprite[0], feet + Math.round(w * (boss ? -0.02 : 0.06)) - (isPortrait(this) ? 4 : 0), platformTexture(this, w)).setOrigin(0.5, 0.5); // phones: feet on the top (supervision 12/27)
     this.children.moveBelow(this.platform as never, o as never);
     this.light?.add(this.platform);
   }

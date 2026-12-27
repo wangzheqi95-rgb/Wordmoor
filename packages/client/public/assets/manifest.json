@@ -1441,8 +1441,8 @@
     {
       "id": "breakfastChef",
       "file": "monstersC/breakfastChef.png",
-      "frameWidth": 276,
-      "frameHeight": 279
+      "frameWidth": 288,
+      "frameHeight": 294
     }
   ],
   "avatarD": {
