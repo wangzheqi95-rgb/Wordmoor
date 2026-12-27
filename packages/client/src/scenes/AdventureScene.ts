@@ -118,9 +118,16 @@ export class AdventureScene extends Phaser.Scene {
       // the C chapter map: markers on its clearings; portrait shows the full height and drags sideways
       const mapKey = map.key;
       const src = this.textures.get(mapKey).getSourceImage() as HTMLImageElement;
-      const sc = portrait ? (H - 56) / src.height : Math.max(W / src.width, H / src.height);
+      // landscape: the whole map between the title bar and the bottom row (fog-tier tabs between the chapter buttons),
+      // centred over a dimmed full-width copy of itself (supervision 12/27: the boss spire was under the title and tabs)
+      const top = 56, bottom = H - 50;
+      const sc = portrait ? (H - 56) / src.height : Math.min(W / src.width, (bottom - top) / src.height);
       const mapW = src.width * sc, mapH = src.height * sc;
-      layer = this.add.container(0, portrait ? 56 : (H - mapH) / 2);
+      if (!portrait) {
+        this.add.image(W / 2, H / 2, mapKey).setScale(Math.max(W / src.width, H / src.height));
+        this.add.rectangle(0, 0, W, H, 0x1a1423, 0.6).setOrigin(0);
+      }
+      layer = this.add.container(0, portrait ? 56 : top + (bottom - top - mapH) / 2);
       layer.add(this.add.image(0, 0, mapKey).setOrigin(0).setScale(sc));
       layer.add(this.fogOver(mapW, mapH));
       pts = map.spots.map(([x, y]) => ({ x: x * sc, y: y * sc }));
@@ -423,8 +430,9 @@ export class AdventureScene extends Phaser.Scene {
     let from = 0, to = last;
     if (portrait && last > 2) { from = Math.max(0, Math.min(this.tier - 1, last - 2)); to = from + 2; }
     const shown = to - from + 1;
-    const bh = portrait ? 60 : 34, y = 56 + 8 + bh / 2;
-    const bw = Math.min(portrait ? 200 : 130, (W - 20) / shown - 6);
+    const bh = portrait ? 60 : 34, y = portrait ? 56 + 8 + bh / 2 : this.scale.height - 30;
+    // landscape: between the chapter buttons (140 wide each) at the bottom
+    const bw = Math.min(portrait ? 200 : 130, ((portrait ? W - 20 : W - 320)) / shown - 6);
     const x0 = W / 2 - (shown * (bw + 6) - 6) / 2 + bw / 2;
     for (let k = from; k <= to; k++) {
       const open = k <= deepest, on = k === this.tier;
