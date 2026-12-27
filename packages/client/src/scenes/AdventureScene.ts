@@ -31,8 +31,9 @@ const CH1_MAP_SPOTS: [number, number][] = [[253, 620], [356, 528], [630, 409], [
 export const MAPS: Record<string, { key: string; spots: [number, number][]; clearing?: [number, number] }> = {
   // clearing: half-axes of the dirt clearings in map px, so the stage marker covers the whole patch (supervision 12/04)
   ch1: { key: MAP_KEY, spots: CH1_MAP_SPOTS, clearing: [46, 31] },
-  // gate, corridor, library, music room, sports field, garden, clock tower (clearings picked by eye on the 1376x768 map)
-  ch2: { key: "bg_chapter2_map", spots: [[840, 630], [315, 630], [210, 340], [545, 445], [1120, 565], [1190, 305], [840, 180]] },
+  // 浮空學院 map (art thread 2026-12-27): paper-plane bridge, blackboard classroom, flying-book library, gear clock tower,
+  // two mixed clearings, the clock spire (boss); centres from the art line's clearings json
+  ch2: { key: "bg_chapter2_map", spots: [[213, 623], [427, 521], [482, 300], [652, 410], [906, 538], [890, 300], [1088, 336]] },
   // small station, bus stop, by the river, shops, park, hospital, big station platform (boss; the map has six clearings)
   ch3: { key: "bg_chapter3_map", spots: [[405, 140], [128, 345], [160, 630], [1238, 155], [1055, 345], [910, 625], [1215, 690]] },
   // spring meadow, spring path, sunflowers, forest by the stream, autumn grove, snowfield, windmill hilltop (boss)
@@ -41,6 +42,8 @@ export const MAPS: Record<string, { key: string; spots: [number, number][]; clea
 
 /** Chapters with finished content; later ones show "coming soon" (direction review 2026-12-27). */
 export const PLAYABLE_CHAPTERS = new Set(["ch1"]);
+// dev builds only: ?preview=ch2 opens a chapter whose art is still coming in, for review screenshots
+if (import.meta.env.DEV && typeof location !== "undefined") for (const id of new URLSearchParams(location.search).getAll("preview")) PLAYABLE_CHAPTERS.add(id);
 
 export class AdventureScene extends Phaser.Scene {
   private chapter: ChapterSpec = CHAPTERS[0];
