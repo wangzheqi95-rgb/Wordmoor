@@ -1237,8 +1237,8 @@
     {
       "id": "breadBun",
       "file": "monstersC/breadBun.png",
-      "frameWidth": 222,
-      "frameHeight": 201
+      "frameWidth": 192,
+      "frameHeight": 276
     },
     {
       "id": "teapotSprite",

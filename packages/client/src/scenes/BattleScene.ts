@@ -870,6 +870,8 @@ export class BattleScene extends Phaser.Scene {
         setPose(to, "hurt");
         this.time.delayedCall(420, () => setPose(to, "idle"));
         if (motionOK()) this.tweens.add({ targets: to, alpha: 0.2, duration: 70, yoyo: true, repeat: 2 }); // hit blink (off with reduced motion)
+        // a side-to-side shake, so a hurt frame drawn like the idle one still reads as hit (art supervision 12/27)
+        if (motionOK()) { const x0 = to.x; this.tweens.add({ targets: to, x: x0 + 6, duration: 45, yoyo: true, repeat: 2, ease: "Sine.easeInOut", onComplete: () => to.setX(x0) }); }
         const n = text(this, to.x, to.y - 60, `-${dmg}`, 26, { origin: 0.5, color: "#f08a5c", bold: true }).setDepth(50);
         this.tweens.add({ targets: n, y: n.y - 40, alpha: 0, duration: 900, onComplete: () => n.destroy() });
       },
