@@ -605,21 +605,21 @@ export class TownScene extends Phaser.Scene {
     // player pill
     // phones show the 540-wide game at ~390 css px (x0.72): sizes here are picked so text and numbers are >= 16 css px
     // and buttons >= 44 css px there (art standard §6, review 2026-12-04)
-    const cw = portrait ? 236 : 214, ch = portrait ? 64 : 50;
+    const cw = portrait ? 236 : 214, ch = portrait ? 64 : 54;
     glass(12, 12, cw, ch);
+    // head-and-shoulders portrait cut from the town hero's front frame at a whole x2 (art review 2026-12-27: the old
+    // x1.45 blur read as another face); the ring is sized to the crop, never the crop shrunk to the ring
+    const PS = 2, pcx = 12, pcy = 14, pcw = 20, pch = 22, iw = pcw * PS, ih = pch * PS;
     const ring = this.ui(this.add.graphics());
-    const ry = portrait ? 7 : 0; // centre the head ring in the taller phone pill
-    ring.fillStyle(0xc89a5a, 1).fillRect(18, 18 + ry, 38, 38).fillStyle(0x2a1b12, 1).fillRect(20, 20 + ry, 34, 34);
+    const oy = 12 + Math.round((ch - ih - 4) / 2);
+    ring.fillStyle(0xc89a5a, 1).fillRect(18, oy, iw + 4, ih + 4).fillStyle(0x2a1b12, 1).fillRect(20, oy + 2, iw, ih);
     if (AvatarRenderer.useA(this)) {
-      const hs = 1.45, cx0 = 8, cy0 = 9;
-      const head = this.add.image(37 - 11 * hs, 37 + ry - 12 * hs, new AvatarRenderer(this, "a").poseA("frontStand", "soft")).setOrigin(0).setScale(hs).setCrop(cx0, cy0, 22, 24);
-      const m = this.add.graphics().fillRect(20, 20 + ry, 34, 34).setVisible(false);
-      head.setMask(m.createGeometryMask());
-      this.ui(m); this.ui(head);
-      head.setPosition(37 - (cx0 + 11) * hs, 37 + ry - (cy0 + 12) * hs);
+      this.ui(this.add.image(20 - pcx * PS, oy + 2 - pcy * PS, new AvatarRenderer(this, "a").poseA("frontStand", "soft"))
+        .setOrigin(0).setScale(PS).setCrop(pcx, pcy, pcw, pch));
     }
-    const name = this.ui(text(this, 64, portrait ? 31 : 27, state.account?.name ?? "", portrait ? 21 : 14, { origin: [0, 0.5], bold: true }));
-    const level = this.ui(text(this, 64, portrait ? 56 : 46, "Lv –", portrait ? 19 : 11, { origin: [0, 0.5], color: UI.textDim }));
+    const ptx = 18 + iw + 4 + 8;
+    const name = this.ui(text(this, ptx, portrait ? 31 : 29, state.account?.name ?? "", portrait ? 21 : 14, { origin: [0, 0.5], bold: true }));
+    const level = this.ui(text(this, ptx, portrait ? 56 : 50, "Lv –", portrait ? 19 : 11, { origin: [0, 0.5], color: UI.textDim }));
     const cardZone = this.ui(this.add.zone(12, 12, cw, ch).setOrigin(0).setInteractive({ useHandCursor: true }));
     cardZone.on("pointerup", () => { sound.play("click"); this.scene.start("Avatar", { fromMenu: true }); });
     // place + coins pills
@@ -1026,7 +1026,11 @@ export class TownScene extends Phaser.Scene {
     a.speed += (want - a.speed) * Math.min(1, (dt * 1000) / EASE_MS);
     if (vx || vy) { a.dir = { x: vx, y: vy }; this.faceToward(a, vx, vy); }
     if (a.speed < 4) { a.speed = want ? a.speed : 0; if (!want) return 0; }
-    const moved = this.stepFeet(a, a.dir.x, a.dir.y, a.speed * dt);
+    // never step past the next waypoint: at a low frame rate a step longer than the distance overshot it, the next
+    // frame turned back and overshot again, and the hero rocked on the spot for ever (e2e town, 2 browsers ~10 fps)
+    let step = a.speed * dt;
+    if (!(hx || hy) && this.path.length) step = Math.min(step, Math.hypot(this.path[0].x - a.pos.x, this.path[0].y - a.pos.y));
+    const moved = this.stepFeet(a, a.dir.x, a.dir.y, step);
     if (!moved && (vx || vy)) a.speed = 0;
     // walked into something: stop (a frame with almost no time passing moves nothing, and is not a wall)
     if (!moved && this.path.length && a.speed * dt > 0.5) this.path = [];
@@ -1081,8 +1085,9 @@ export class TownScene extends Phaser.Scene {
     if (!img.visible) { this.ghost?.setVisible(false); return; }
     const b = img.getBounds(), feet = a.pos.y;
     let hit = 0;
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++) {
-      const x = b.x + b.width * (0.25 + i * 0.1), y = b.y + b.height * (0.1 + j * 0.11);
+    // 12 columns so a thin post (a street lamp) in front of the hero is not missed between samples
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 8; j++) {
+      const x = b.x + b.width * (0.225 + i * 0.05), y = b.y + b.height * (0.1 + j * 0.11);
       if (this.sways.some((sl) => (sl.entry.base ?? sl.entry.y + sl.entry.h) > feet && sl.covers(x, y)) || this.shapes.some((sh) => sh.covers(x, y, feet)) || this.cityCovers(x, y, feet)) hit++;
     }
     if (hit < 3) { this.ghost?.setVisible(false); return; }

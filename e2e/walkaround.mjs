@@ -3,13 +3,17 @@
 // of the hero shows).
 // For each walkable cell around an object: screenshot with the hero, again with the hero hidden; the difference in
 // the hero's box must be at least 80% of the hero's own pixels (its opaque frame pixels at screen size). Writes docs/screenshots/fb10-walkaround-<object>.png (red frame = failed).
-// Run: npm run build && node e2e/walkaround.mjs
+// Run: npx tsx e2e/walkaround.mjs
 import { writeFileSync } from "node:fs";
 import { assert, launch, startProcess } from "./lib.mjs";
+import { startGameServer } from "../packages/server/src/index.ts";
+import { LocalJsonRepository } from "../packages/server/src/repo/jsonRepo.ts";
 
 // every object layer of the town (tools/townLayers.ts; 小黑 2026-11-30 "每個物件切出來"): feet positions all around it
 const ONLY = process.env.WALK_ONLY ? new RegExp(process.env.WALK_ONLY) : null;
-const server = await startProcess("npx", ["vite", "preview", "--port", "4327", "--strictPort", "--config", "packages/client/vite.config.ts", "packages/client"], "Local");
+// the town needs the game server (offline it hands over to the menu)
+const game = await startGameServer({ port: 0, dataFile: null }, new LocalJsonRepository(null));
+const server = await startProcess("npx", ["vite", "--port", "4327", "--strictPort", "--bypass-lock", "--config", "packages/client/vite.config.ts", "packages/client"], "Local", { VITE_SERVER_URL: `ws://localhost:${game.port}` });
 const browser = await launch();
 let failed = false;
 const report = [];
@@ -51,6 +55,9 @@ try {
       // client-side placement (the server is not asked: this only checks drawing)
       await page.evaluate(([x, y]) => { const s = window.__game.scene.getScene("Town"); s.placeFeet(x, y); s.me.label.setVisible(false); }, [x, y]);
       await page.waitForTimeout(260);
+      // the camera follows with a lerp: on a slow machine it is still moving after a fixed wait, and the two shots
+      // (with / without the hero) would then be taken from different views; wait until it stands still
+      await page.waitForFunction(() => { const c = window.__game.scene.getScene("Town").cameras.main, k = `${c.scrollX.toFixed(1)},${c.scrollY.toFixed(1)}`; const same = window.__camLast === k; window.__camLast = k; return same; }, null, { polling: 120, timeout: 5000 }).catch(() => {});
       const area = await page.evaluate(() => {
         const s = window.__game.scene.getScene("Town"), sp = s.me.sprite, f = sp.frame, src = f.source.image;
         const c = document.createElement("canvas"); c.width = f.cutWidth; c.height = f.cutHeight;

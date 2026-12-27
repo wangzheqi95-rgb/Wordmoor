@@ -89,6 +89,8 @@ export const EMOJI_ICON: Record<string, string> = {
 
 /** Texture key for an icon (made once per game). */
 export function iconKey(scene: Phaser.Scene, name: string): string | null {
+  // drawn art from the art line replaces a text-map icon when it is loaded (BootScene: "pxart_<name>")
+  if (scene.textures.exists(`pxart_${name}`)) return `pxart_${name}`;
   const rows = ICONS[name];
   if (!rows) return null;
   const key = `pxicon_${name}`;

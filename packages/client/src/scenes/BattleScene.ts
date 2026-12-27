@@ -65,6 +65,8 @@ const A_SCALE = 3;
 const HERO_SINK = 18;
 /** Frame index per pose in battle character strips (see packages/tools/src/importStyleA.ts). */
 const POSE = { idle: 0, attack: 1, hurt: 2, victory: 3 } as const;
+/** Monster strips: frame 3 is the awake look shown when the player wins (art line 2026-12; ch1 monsters). */
+const AWAKE_FRAME = 3;
 type Pose = keyof typeof POSE;
 
 /** Switch pose if the texture is a multi-frame strip; single-frame art (placeholders, monsters) is unchanged. */
@@ -877,10 +879,24 @@ export class BattleScene extends Phaser.Scene {
     if (m.result === "win") sound.play("fanfare");
     const loser = m.result === "win" ? this.oppSprite : m.result === "loss" ? this.youSprite : null;
     const winner = m.result === "win" ? this.youSprite : m.result === "loss" ? this.oppSprite : null;
-    if (winner) this.time.delayedCall(250, () => setPose(winner, "victory"));
+    // a monster strip's 4th frame is its awake look (art line 2026-12), not a victory pose: a winning monster stays idle
+    if (winner) this.time.delayedCall(250, () => setPose(winner, winner === this.oppSprite ? "idle" : "victory"));
     if (m.result === "win") this.buddy?.play("win", "win");
     else if (m.result === "loss") this.buddy?.play("lose", "doze");
-    if (loser) this.tweens.add({ targets: loser, alpha: 0, y: loser.y + 20, duration: 600 });
+    const opp = this.oppSprite;
+    if (loser === opp && opp.texture.key.startsWith("cm_") && opp.texture.frameTotal > AWAKE_FRAME + 1) {
+      // the right name wakes the monster (worldview: 喚名): a white flash, then its awake look with a little hop
+      this.time.delayedCall(350, () => {
+        if (!opp.active) return;
+        opp.setTintFill(0xffffff);
+        this.time.delayedCall(140, () => {
+          if (!opp.active) return;
+          opp.clearTint().setFrame(AWAKE_FRAME);
+          const y = opp.y;
+          this.tweens.add({ targets: opp, y: y - 14, duration: 180, yoyo: true, ease: "Quad.easeOut" });
+        });
+      });
+    } else if (loser) this.tweens.add({ targets: loser, alpha: 0, y: loser.y + 20, duration: 600 });
     this.time.delayedCall(1700, () =>
       this.scene.start("Result", { end: m, mode: this.mode, opponent: this.match?.opponent ?? null, stageId: this.stageId, chapterId: this.chapterId }),
     );

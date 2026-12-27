@@ -168,12 +168,14 @@ export class AdventureScene extends Phaser.Scene {
     const backW = portrait ? 120 : 112;
     // this tier's boss is beaten: a pixel medal, and (wide screens) the title it earned
     const earned = done && !locked ? fogTitle(this.chapter, this.tier) : "";
-    const room = W - backW - 32 - (earned ? (portrait ? 40 : 40 + earned.length * 18) : 0);
+    const room = W - backW - 32 - (earned ? (portrait ? 48 : 48 + earned.length * 18) : 0);
     if (title.width > room) title.setScale(room / title.width);
     if (earned) {
       const mx = 16 + title.displayWidth + 10;
-      pixelIcon(this, mx + 12, 28, "🏅", 2);
-      if (!portrait) text(this, mx + 30, 28, earned, 17, { origin: [0, 0.5], color: "#e8b04a", bold: true });
+      const medal = pixelIcon(this, 0, 28, "🏅", 2);
+      const mw = medal?.displayWidth ?? 24;
+      medal?.setX(Math.round(mx + mw / 2));
+      if (!portrait) text(this, mx + mw + 6, 28, earned, 17, { origin: [0, 0.5], color: "#e8b04a", bold: true });
     }
     button(this, W - backW / 2 - 10, 28, backW, portrait ? 48 : 36, t("common.back"), () => goHome(this), fs(15));
     if (!locked) this.tierBar(stars);
@@ -292,7 +294,9 @@ export class AdventureScene extends Phaser.Scene {
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W, H, 0x000000, 0.5).setOrigin(0).setInteractive(), panel(this, x0, y0, pw, ph)];
     items.push(text(this, W / 2, y0 + 24, `${this.chapter.stages[i].id}${this.tier ? ` · ${t(`adv.tier${this.tier}` as I18nKey)}` : ""} · ${t(`monster.${st.monster}` as I18nKey)}`, 20, { origin: 0.5, color: "#f5b453", bold: true }));
     const cm = `cm_${st.monster}`; // C monster (idle frame) when imported, else the older art
-    if (this.textures.exists(cm)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, cm, 0), 120).setTint(FOG_TIER_TINT[this.tier] ?? 0xffffff));
+    // a stage already won shows its monster awake (strip frame 3, ch1 art) instead of fog-bound
+    const woke = (starsFor(state.learning!)[st.id] ?? 0) > 0 && this.textures.exists(cm) && this.textures.get(cm).frameTotal > 4 ? 3 : 0;
+    if (this.textures.exists(cm)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, cm, woke), 120).setTint(woke ? 0xffffff : FOG_TIER_TINT[this.tier] ?? 0xffffff));
     else if (this.textures.exists(st.monster)) items.push(fitSprite(this.add.image(x0 + 80, y0 + 120, st.monster), 110));
     items.push(text(this, x0 + 150, y0 + (isPortrait(this) ? 50 : 60), `HP ${pveRules(tierForStage(i)).monsterHp}`, isPortrait(this) ? 20 : 15, { color: UI.textDim }));
     items.push(text(this, x0 + 150, y0 + 86, fresh.length ? t("adv.newWords") : t("adv.mixed"), 15, { color: "#a6dcef", bold: true }));

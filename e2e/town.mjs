@@ -16,15 +16,16 @@ let failed = false;
 async function player(locale, native) {
   const ctx = await browser.newContext({ locale, viewport: { width: 960, height: 540 } });
   await ctx.addInitScript((native) => {
-    if (!localStorage.getItem("wordmoor.state.v1")) localStorage.setItem("wordmoor.state.v1", JSON.stringify({ native, learning: "en", bands: { en: "A1" }, review: {}, account: null }));
+    if (!localStorage.getItem("wordmoor.state.v1")) localStorage.setItem("wordmoor.state.v1", JSON.stringify({ native, learning: "en", bands: { en: "A1" }, review: {}, account: null, introDone: true }));
   }, native);
   const page = await ctx.newPage();
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(String(e) + " @ " + (e.stack ?? "").split("\n").slice(1,4).join(" | ")));
   await page.goto(`http://localhost:${CLIENT_PORT}/`);
   await enterGame(page);
-  await waitScene(page, "Menu", 60000);
-  await page.evaluate(() => window.__game.scene.getScene("Menu").scene.start("Town"));
+  // the town is the home screen now (the menu is one tap away): wait for whichever comes first, then the town
+  await page.waitForFunction(() => window.__game.scene.getScenes(true).some((s) => s.scene.key === "Town" || s.scene.key === "Menu"), null, { timeout: 60000 });
+  await page.evaluate(() => { if (!window.__game.scene.isActive("Town")) window.__game.scene.getScenes(true)[0].scene.start("Town"); });
   await waitScene(page, "Town");
   await page.waitForFunction(() => !!window.__game.scene.getScene("Town").me, null, { timeout: 15000 });
   return page;

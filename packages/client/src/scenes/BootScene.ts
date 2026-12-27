@@ -40,6 +40,8 @@ export class BootScene extends Phaser.Scene {
     // Style A character (chosen 2026-11-28): used by battles and the scene pages
     // A back-view battle hero (2026-12-04, art thread): 5 frames 72x76, feet centre at (32, 73): idle attack dodge hurt victory
     this.load.image("hero_backA", "assets/sprites/battle/hero-back-a.png");
+    // 16x16 pixel medal (art line 2026-12-27), replaces the text-map medal icon
+    this.load.image("pxart_medal", "assets/ui/medal.png");
     if (manifest?.avatarA) {
       this.registry.set("avatarA", { frame: manifest.avatarA.frame, poses: manifest.avatarA.poses });
       this.load.image("ava_full", `assets/${manifest.avatarA.file}`);
