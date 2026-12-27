@@ -880,7 +880,8 @@
       "rows": 7,
       "cell": 128,
       "ox": 88,
-      "oy": 0
+      "oy": 0,
+      "fg": "scenes/house-hut-d.fg.png"
     },
     {
       "name": "house-hut",

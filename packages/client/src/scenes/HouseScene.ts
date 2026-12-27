@@ -18,6 +18,8 @@ import { button, isPortrait, panel, text } from "../ui";
 const TILE = 16;
 /** Furniture you can walk over (flat on the floor). */
 const WALK_OVER = /rug|mat|carpet/;
+/** Above every floor depth (depthAt), below the UI. */
+const FG_DEPTH = 2.5;
 type Cell = { x: number; y: number };
 type Pt = { x: number; y: number };
 interface IsoQuad { top: [number, number]; right: [number, number]; near: [number, number]; left: [number, number]; door: number[]; heroH: number }
@@ -147,6 +149,8 @@ export class HouseScene extends Phaser.Scene {
       ox = portrait ? (W - gw) / 2 : 24 + (areaW - gw) / 2;
       const room = this.add.image(ox, oy, `scene_${e.name}`).setOrigin(0).setScale(cz);
       this.light?.add(room);
+      // front walls and the door drawn over whoever stands inside (art 12/27); the door step is outside, in front of them
+      if (this.textures.exists(`scene_${e.name}_fg`)) { const fg = this.add.image(ox, oy, `scene_${e.name}_fg`).setOrigin(0).setScale(cz).setDepth(FG_DEPTH); this.light?.add(fg); }
       if (this.light) addTimeGlows(this, e.name, this.light.weights(), (x, y, r) => ({ x: ox + x * cz, y: oy + y * cz, r: r * cz }), 1.6);
       const P = (q: [number, number]): Pt => ({ x: ox + q[0] * cz, y: oy + q[1] * cz });
       this.iso = { top: P(quad.top), right: P(quad.right), left: P(quad.left), near: P(quad.near), door: quad.door, heroH: quad.heroH * cz };
@@ -242,6 +246,8 @@ export class HouseScene extends Phaser.Scene {
   // ---- walking (feedback item 4) ---------------------------------------------------
   private canWalk(): boolean { return !this.edit && !this.closed; }
   private depthAt(y: number): number { return 2 + y / 100000; }
+  /** The hero's depth: behind the front walls inside, in front of them on the door step. */
+  private heroDepth(cellY: number, y: number): number { return cellY === tierOf(this.house).grid.h ? FG_DEPTH + 0.1 : this.depthAt(y); }
 
   /** Door columns: the hut picture's door step is under floor columns 3-4; other rooms use the middle two. */
   private doorCols(): number[] {
@@ -340,7 +346,7 @@ export class HouseScene extends Phaser.Scene {
   private drawWalk(cRoom: boolean): void {
     const G = this.grid, g = tierOf(this.house).grid, door = this.doorCols();
     // enter at the door (just inside); after editing, step off any furniture placed on top of you
-    if (!this.heroAt || (this.heroAt.y < g.h && !this.walkable(this.heroAt))) this.heroAt = this.nearestFree(this.heroAt ?? { x: door[0], y: g.h - 1 });
+    if (!this.heroAt || (this.heroAt.y < g.h && !this.walkable(this.heroAt))) this.heroAt = this.nearestFree(this.heroAt ?? { x: door[0], y: g.h - (this.iso ? 2 : 1) }); // iso hut: two steps in, clear of the door (12/27)
     if (!cRoom) {
       // the drawn room has no door: a door mat under the door columns
       this.add.rectangle(G.x + door[0] * G.cw + 4, G.y + g.h * G.ch, door.length * G.cw - 8, G.ch * 0.6, 0x8a5530).setOrigin(0).setStrokeStyle(2, 0x4a2c1a);
@@ -365,7 +371,7 @@ export class HouseScene extends Phaser.Scene {
       this.heroAv.play("idleDown");
       this.heroImg = this.heroAv.image;
     } else this.heroImg = this.add.image(pos.x, pos.y, "hero_town").setOrigin(0.5, 1).setScale(Math.max(1, G.cw / TILE / 2));
-    this.heroImg.setDepth(this.depthAt(pos.y));
+    this.heroImg.setDepth(this.heroDepth(this.heroAt.y, pos.y));
     this.light?.add(this.heroImg, true);
     // hint between the title and the room (inside the room it covered the bed / wall)
     text(this, this.iso ? (this.iso.left.x + this.iso.right.x) / 2 : G.x + (g.w * G.cw) / 2, 72, t("house.walkHint"), 12, { origin: 0.5, color: "#c9bcd6" }).setDepth(4);
@@ -415,7 +421,7 @@ export class HouseScene extends Phaser.Scene {
       av.showFrame(anim, foot * 2); av.image.setFlipX(flip);
       this.time.delayedCall(70, () => { if (this.heroAt === next && av.image.active) { av.showFrame(anim, foot * 2 + 1); av.image.setFlipX(flip); } });
     }
-    img.setDepth(this.depthAt(pos.y));
+    img.setDepth(this.heroDepth(next.y, pos.y));
     const atDoor = next.y === tierOf(this.house).grid.h;
     this.tweens.add({
       targets: img, x: pos.x, y: pos.y, duration: 140,
