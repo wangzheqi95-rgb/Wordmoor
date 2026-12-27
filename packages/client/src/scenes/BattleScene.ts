@@ -237,6 +237,7 @@ export class BattleScene extends Phaser.Scene {
     this.reservation = data.reservation ?? null;
     this.match = null;
     this.round = 0;
+    this.ended = false;
     this.answered = true;
     this.chosen = null;
     this.buttons = [];
@@ -602,6 +603,11 @@ export class BattleScene extends Phaser.Scene {
     } else if (q.kind === "fill") {
       this.lemma.setText(q.sentence ?? q.lemma);
       this.reading.setText(t("battle.fillHint", { meaning: q.hint ?? "" })).setColor(UI.textDim);
+    } else if (q.kind === "listen") {
+      // listening is off or there is no voice: the word is shown, but say it is the listening question (the boss's
+      // mute shield breaks on it; direction review 2026-12-27 could not tell)
+      this.lemma.setText(q.lemma);
+      this.reading.setText(t("battle.listenShown")).setColor(UI.textDim);
     } else {
       this.lemma.setText(q.lemma);
       this.reading.setText(q.reading && state.settings.showReading ? q.reading : t("battle.prompt")).setColor(UI.textDim);
@@ -874,7 +880,11 @@ export class BattleScene extends Phaser.Scene {
     this.message.setText(s).setColor(color);
   }
 
+  /** The battle is over (the result screen follows in a moment); read by tests. */
+  ended = false;
+
   private onBattleEnd(m: BattleEndMsg): void {
+    this.ended = true;
     this.timerTween?.stop();
     if (m.result === "win") sound.play("fanfare");
     const loser = m.result === "win" ? this.oppSprite : m.result === "loss" ? this.youSprite : null;

@@ -9,7 +9,7 @@ import { adventureApi, flushOfflineBattles, goalsApi, isChildOffline, queueOffli
 import { chapterById, findStage, fogTitle, recordStars, starsFor } from "../adventure";
 import { save, state } from "../state";
 import { gradeBattle, syncReview } from "../srsClient";
-import { button, panel, text } from "../ui";
+import { button, isPortrait, panel, text } from "../ui";
 
 export class ResultScene extends Phaser.Scene {
   constructor() { super("Result"); }
@@ -20,6 +20,9 @@ export class ResultScene extends Phaser.Scene {
     music.play(end.result === "loss" ? "defeat" : "victory");
     const W = this.scale.width, H = this.scale.height;
     const lang = state.learning!;
+    // phones show the 540-wide game at ~x0.72: text at least ~14 css px (direction review 2026-12-27)
+    const fz = (n: number) => (isPortrait(this) ? Math.max(20, Math.round(n * 1.25)) : n);
+    const gap = (n: number) => (isPortrait(this) ? Math.round(n * 1.35) : n);
 
     // spaced repetition (srs.ts, spec 12/26): every answer is graded; older servers send only right / missed words
     const answers: AnswerRecord[] = end.answers ?? [
@@ -33,9 +36,10 @@ export class ResultScene extends Phaser.Scene {
 
     const title = end.result === "win" ? t("result.win") : end.result === "loss" ? t("result.loss") : t("result.draw");
     const color = end.result === "win" ? "#f5b453" : end.result === "loss" ? "#f08a5c" : "#a6dcef";
-    text(this, W / 2, 44, title, 40, { origin: 0.5, color, bold: true });
+    text(this, W / 2, 44, title, fz(40), { origin: 0.5, color, bold: true });
     let y = 92;
-    if (end.reason === "forfeit" && end.result === "win") { text(this, W / 2, y, t("result.forfeit"), 18, { origin: 0.5 }); y += 30; }
+    let bossFirstWin = false;
+    if (end.reason === "forfeit" && end.result === "win") { text(this, W / 2, y, t("result.forfeit"), fz(18), { origin: 0.5 }); y += gap(30); }
     // offline adventure battles count on the friends' weekly board (sent now if online, else next time)
     if (adventure && end.stats) { queueOfflineBattle(end.stats.correct, end.stats.rounds); void flushOfflineBattles(); }
     if (data.stageId && end.stats) {
@@ -43,27 +47,28 @@ export class ResultScene extends Phaser.Scene {
       // adventure rules: stars come from the battle (HP left and speed); older summaries use the stage rule
       const stars = end.stats.stars ?? stageStars(end.result === "win", end.stats);
       recordStars(lang, data.stageId, stars);
-      text(this, W / 2, y, `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`, 30, { origin: 0.5, color: "#f5b453" }); y += 34;
-      text(this, W / 2, y, t("adv.starRules"), 13, { origin: 0.5, color: "#a99bb5" }); y += 24;
-      if (stars > 0) { this.reportClear(data.stageId, stars, y); y += 26; } // a row for "first clear +coins"
+      text(this, W / 2, y, `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`, fz(30), { origin: 0.5, color: "#f5b453" }); y += gap(34);
+      text(this, W / 2, y, t("adv.starRules"), fz(13), { origin: 0.5, color: "#a99bb5" }); y += gap(24);
+      if (stars > 0) { this.reportClear(data.stageId, stars, y); y += gap(26); } // a row for "first clear +coins"
     } else if (data.chapterId && end.result === "win") {
       const bossStars = Math.max(1, end.stats?.stars ?? 3);
       const bossId = bossStarId(data.chapterId, fogTierOf(data.chapterId));
       const firstWin = !(starsFor(lang)[bossId] > 0);
+      bossFirstWin = firstWin;
       recordStars(lang, bossId, bossStars);
-      text(this, W / 2, y, t("adv.bossCleared"), 18, { origin: 0.5, color: "#f5b453" }); y += 30;
+      text(this, W / 2, y, t("adv.bossCleared"), fz(18), { origin: 0.5, color: "#f5b453" }); y += gap(30);
       const ch = chapterById(data.chapterId);
-      if (ch && firstWin) { text(this, W / 2, y, t("adv.titleEarned", { title: fogTitle(ch, fogTierOf(data.chapterId)) }), 16, { origin: 0.5, color: "#e8b04a", bold: true }); y += 26; }
-      this.reportClear(bossId, bossStars, y); y += 26;
+      if (ch && firstWin) { text(this, W / 2, y, t("adv.titleEarned", { title: fogTitle(ch, fogTierOf(data.chapterId)) }), fz(16), { origin: 0.5, color: "#e8b04a", bold: true }); y += gap(26); }
+      this.reportClear(bossId, bossStars, y); y += gap(26);
     } else if (end.practice) {
-      text(this, W / 2, y, t("result.practice"), 16, { origin: 0.5, color: "#a99bb5" }); y += 30;
+      text(this, W / 2, y, t("result.practice"), fz(16), { origin: 0.5, color: "#a99bb5" }); y += gap(30);
     } else {
       if (end.coins) {
-        text(this, W / 2, y, t("result.coins", { n: end.coins.earned }) + (end.coins.capped ? `  (${t("result.capped")})` : ""), 20, { origin: 0.5, color: "#f5b453" });
-        y += 30;
+        text(this, W / 2, y, t("result.coins", { n: end.coins.earned }) + (end.coins.capped ? `  (${t("result.capped")})` : ""), fz(20), { origin: 0.5, color: "#f5b453" });
+        y += gap(30);
       }
-      if (end.rating) { text(this, W / 2, y, t("result.rating", end.rating), 18, { origin: 0.5 }); y += 30; }
-      if (end.xp) { text(this, W / 2, y, t("result.xp", { n: end.xp }), 16, { origin: 0.5, color: "#c9e07a" }); y += 28; }
+      if (end.rating) { text(this, W / 2, y, t("result.rating", end.rating), fz(18), { origin: 0.5 }); y += gap(30); }
+      if (end.xp) { text(this, W / 2, y, t("result.xp", { n: end.xp }), fz(16), { origin: 0.5, color: "#c9e07a" }); y += gap(28); }
     }
 
     // this match's numbers: accuracy, average and fastest correct answer
@@ -72,31 +77,37 @@ export class ResultScene extends Phaser.Scene {
       const line = st.correct > 0 && st.fastestLemma
         ? t("result.stats", { c: st.correct, n: st.rounds, avg: sec(st.avgCorrectMs), fast: sec(st.fastestMs), word: st.fastestLemma })
         : t("result.statsNone", { n: st.rounds });
-      text(this, W / 2, y, line, 16, { origin: 0.5, color: "#e8dcc4" });
-      y += 28;
+      text(this, W / 2, y, line, fz(16), { origin: 0.5, color: "#e8dcc4", wrap: W - 60, align: "center" });
+      y += gap(28);
     }
 
+    // nothing missed: a short box under the numbers instead of a big empty one (direction review 2026-12-27)
     const listTop = y + 10;
-    const listH = H - listTop - 100;
+    const listH = end.missed.length === 0 ? Math.min(110, H - listTop - 100) : H - listTop - 100;
     panel(this, 30, listTop, W - 60, listH);
-    text(this, 46, listTop + 10, t("result.missed"), 18, { bold: true });
+    text(this, 46, listTop + 10, t("result.missed"), fz(18), { bold: true });
     if (end.missed.length === 0) {
-      text(this, W / 2, listTop + listH / 2, t("result.noMissed"), 18, { origin: 0.5, color: "#c9e07a" });
+      text(this, W / 2, listTop + listH / 2, t("result.noMissed"), fz(18), { origin: 0.5, color: "#c9e07a" });
     } else {
-      const rows = Math.max(1, Math.floor((listH - 50) / 28));
+      const head = isPortrait(this) ? 76 : 44, row = gap(28);
+      const rows = Math.max(1, Math.floor((listH - head - 6) / row));
       end.missed.slice(0, rows).forEach((m, i) => {
-        const yy = listTop + 44 + i * 28;
-        const word = text(this, 46, yy, `🔊 ${m.lemma}${m.reading ? ` (${m.reading})` : ""}`, 18);
+        const yy = listTop + head + i * row;
+        const word = text(this, 46, yy, `🔊 ${m.lemma}${m.reading ? ` (${m.reading})` : ""}`, fz(18));
         word.setInteractive({ useHandCursor: true }).on("pointerup", () => speak(m.lemma, lang));
-        text(this, W - 46, yy, m.meaning, 18, { origin: [1, 0], color: "#a6dcef" });
+        text(this, W - 46, yy, m.meaning, fz(18), { origin: [1, 0], color: "#a6dcef" });
       });
-      text(this, W - 46, listTop + 12, `${t("result.addedReview")} · ${t("result.tapToHear")}`, 14, { origin: [1, 0], color: "#a99bb5" });
+      // phones: the hint goes under the heading (side by side they overlap at this size)
+      if (isPortrait(this)) text(this, 46, listTop + 40, `${t("result.addedReview")} · ${t("result.tapToHear")}`, fz(14), { color: "#a99bb5" });
+      else text(this, W - 46, listTop + 12, `${t("result.addedReview")} · ${t("result.tapToHear")}`, fz(14), { origin: [1, 0], color: "#a99bb5" });
     }
     const by = H - 50;
     if (mode === "friendly") button(this, W / 2 - 130, by, 230, 50, t("menu.town"), () => this.scene.start("Town"), 20);
     else button(this, W / 2 - 130, by, 230, 50, t("result.again"), () => this.scene.start("Battle", { mode, stageId: data.stageId ?? undefined, chapterId: data.chapterId ?? undefined }), 20);
     const again = () => mode === "friendly" ? this.scene.start("Town") : this.scene.start("Battle", { mode, stageId: data.stageId ?? undefined, chapterId: data.chapterId ?? undefined });
-    const onward = () => adventure ? this.scene.start("Adventure", { chapterId: data.chapterId ? baseId(data.chapterId) : data.stageId ? findStage(data.stageId)?.chapter.id : undefined, tier: fogTierOf(data.stageId ?? data.chapterId ?? "") }) : goHome(this);
+    // a tier's boss beaten for the first time: the map plays the chapter ending (fog lifts, 老墨水 talks)
+    const outro = bossFirstWin ? fogTierOf(data.chapterId ?? "") : undefined;
+    const onward = () => adventure ? this.scene.start("Adventure", { chapterId: data.chapterId ? baseId(data.chapterId) : data.stageId ? findStage(data.stageId)?.chapter.id : undefined, tier: fogTierOf(data.stageId ?? data.chapterId ?? ""), outro }) : goHome(this);
     if (adventure) button(this, W / 2 + 130, by, 230, 50, t("adv.map"), onward, 20);
     else button(this, W / 2 + 130, by, 230, 50, t(homeLabelKey()), onward, 20);
     // keyboard: Enter = map / menu, R = play again (the whole battle loop works without a mouse)
@@ -113,7 +124,7 @@ export class ResultScene extends Phaser.Scene {
       if (!this.scene.isActive() || !r.earned) return;
       sound.play("coin");
       const item = r.item ? `  ·  ${t("adv.gotItem", { item: t(`furn.${r.item}` as never) })}` : "";
-      text(this, this.scale.width / 2, y, t("adv.firstClear", { n: r.earned }) + item, 16, { origin: 0.5, color: "#f5b453", bold: true }).setStroke("#1a1423", 4);
+      text(this, this.scale.width / 2, y, t("adv.firstClear", { n: r.earned }) + item, isPortrait(this) ? 20 : 16, { origin: 0.5, color: "#f5b453", bold: true }).setStroke("#1a1423", 4);
     });
   }
 }

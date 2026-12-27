@@ -1156,6 +1156,13 @@
       "w": 121,
       "h": 157,
       "item": null
+    },
+    {
+      "id": "harvest_basket",
+      "file": "furnitureC/harvest_basket.png",
+      "w": 102,
+      "h": 108,
+      "item": "harvest_basket"
     }
   ],
   "avatarA": {

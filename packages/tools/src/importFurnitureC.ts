@@ -21,6 +21,9 @@ export const C_FURNITURE: readonly [string, string | null][] = [
   ["painting", null], ["window", null], ["desk", "map_table"], ["armchair", null], ["barrel", null], ["crate", null],
 ];
 
+/** Furniture drawn as its own transparent file (art line), not cut from the sheet -> [id, catalogue id]. */
+export const SINGLE_FURNITURE: readonly [string, string | null][] = [["harvest_basket", "harvest_basket"]];
+
 /** Hard key: magenta-ish -> transparent; pixels next to transparency that still lean magenta are dropped too. */
 export function hardKey(img: Image): Image {
   const o: Image = { ...img, data: img.data.slice() };
@@ -80,6 +83,14 @@ export function run(): string[] {
   });
   const mp = `${ROOT}packages/client/public/assets/manifest.json`;
   const manifest = JSON.parse(readFileSync(mp, "utf8")) as Record<string, unknown>;
+  // pieces drawn one by one (art-source/furniture/<id>.png, e.g. the chapter 1 reward basket) are kept as they are
+  for (const [id, item] of SINGLE_FURNITURE) {
+    const img = readPng(`${ROOT}art-source/furniture/${id}.png`);
+    const file = `furnitureC/${id}.png`;
+    writePng(`${ROOT}packages/client/public/assets/${file}`, img);
+    out.push({ id, file, w: img.width, h: img.height, item });
+    lines.push(`${id}: ${img.width}x${img.height} (single file${item ? `, item: ${item}` : ""})`);
+  }
   manifest.furnitureC = out;
   writeFileSync(mp, JSON.stringify(manifest, null, 2) + "\n");
   return lines;

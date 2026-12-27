@@ -2,7 +2,7 @@
  * Practice before a stage (小黑 2026-12-24: "先有每關的練習，再去打 boss，練習可以給他們單字表").
  * A stage asks its 3 name words and more (淡霧: the chapter's 12 words; deeper fog: a pool of ~20); here the player sees every one of them
  * first: the whole word list (pages of 8, with sound, never forced through), then an untimed choose-the-meaning
- * drill of up to 8 words (★ name words + words not yet learned; a miss comes back), then the fight. More drill rounds
+ * drill of the stage's ★ name words (a miss comes back), then the fight. More drill rounds
  * on the other words are optional.
  * The first time a stage is played (at a tier) the practice must be finished; after that it can be skipped
  * (coordinator's pick 12/24, PRACTICE_REQUIRED_FIRST_TIME).
@@ -105,10 +105,14 @@ export class PracticeScene extends Phaser.Scene {
 
   /** The next drill round: ★ words and words not learned yet first (required round), then anything not drilled. */
   private nextRound(): WordEntry[] {
+    // the required round is the stage's ★ words only, so every single stage asks the same few (direction review
+    // 2026-12-27: 8 / 7 / 3 / 3 questions felt random); words not learned yet lead the optional rounds
     const learned = new Set(state.learned?.[state.learning!] ?? []);
     const left = this.words.filter((e) => !this.drilled.has(e.id));
-    const fresh = left.filter((e) => this.own.has(e.id) || !learned.has(e.id));
-    return (fresh.length ? fresh : left).slice(0, this.drilled.size ? PRACTICE_GROUP : PRACTICE_REQUIRED_WORDS);
+    const own = left.filter((e) => this.own.has(e.id));
+    if (!this.drilled.size && own.length) return own.slice(0, PRACTICE_REQUIRED_WORDS);
+    const fresh = left.filter((e) => !learned.has(e.id));
+    return [...fresh, ...left.filter((e) => learned.has(e.id))].slice(0, PRACTICE_GROUP);
   }
 
   /** The chapter map, dimmed, behind everything, with the stage's monster in a corner: "getting ready for it". */
@@ -146,7 +150,7 @@ export class PracticeScene extends Phaser.Scene {
     this.phase = "list";
     const c = this.reset();
     const W = this.scale.width, H = this.scale.height, portrait = isPortrait(this);
-    this.header(c, t("practice.listInfo", { n: this.words.length, page: this.page + 1, pages: this.pages }));
+    this.header(c, t("practice.listInfo", { own: this.own.size, rest: this.words.length - this.own.size, page: this.page + 1, pages: this.pages }));
     const list = this.words.slice(this.page * PRACTICE_GROUP, (this.page + 1) * PRACTICE_GROUP);
     const top = portrait ? 120 : 84, rowH = portrait ? 76 : 46;
     const bottom = top + 16 + rowH * PRACTICE_GROUP;
