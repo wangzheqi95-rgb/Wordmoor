@@ -14,7 +14,7 @@ import { button, isPortrait, panel, text } from "../ui";
 export class ResultScene extends Phaser.Scene {
   constructor() { super("Result"); }
 
-  create(data: { end: BattleEndMsg; mode: "ai" | "online" | "friendly" | "boss" | "stage"; opponent: PlayerCard | null; stageId?: string | null; chapterId?: string | null }): void {
+  create(data: { end: BattleEndMsg; mode: "ai" | "online" | "friendly" | "boss" | "stage"; opponent: PlayerCard | null; stageId?: string | null; chapterId?: string | null; field?: string; monster?: string }): void {
     const { end, mode } = data;
     const adventure = !!(data.stageId || data.chapterId);
     music.play(end.result === "loss" ? "defeat" : "victory");
@@ -23,6 +23,15 @@ export class ResultScene extends Phaser.Scene {
     // phones show the 540-wide game at ~x0.72: text at least ~14 css px (direction review 2026-12-27)
     const fz = (n: number) => (isPortrait(this) ? Math.max(20, Math.round(n * 1.25)) : n);
     const gap = (n: number) => (isPortrait(this) ? Math.round(n * 1.35) : n);
+    // the battle's own field, darkened, behind everything (art review 2026-12-27: a bare purple page read as a debug
+    // screen); the monster stands on it, awake after a win (strip frame 3), as it was after a loss
+    if (data.field && this.textures.exists(data.field)) {
+      const bg = this.add.image(W / 2, H / 2, data.field);
+      bg.setScale(Math.max(W / bg.width, H / bg.height)).setDepth(-10);
+      this.add.rectangle(0, 0, W, H, 0x1a1423, 0.6).setOrigin(0).setDepth(-9);
+    }
+    const mon = data.monster && this.textures.exists(data.monster) ? data.monster : null;
+    const portraitLayout = isPortrait(this);
 
     // spaced repetition (srs.ts, spec 12/26): every answer is graded; older servers send only right / missed words
     const answers: AnswerRecord[] = end.answers ?? [
@@ -82,24 +91,41 @@ export class ResultScene extends Phaser.Scene {
     }
 
     // nothing missed: a short box under the numbers instead of a big empty one (direction review 2026-12-27)
-    const listTop = y + 10;
+    // the monster: wide screens on the left of the word box, phones between the numbers and the box
+    let px = 30, pw = W - 60;
+    let listTop = y + 10;
+    if (mon) {
+      const win = end.result === "win", frame = win && this.textures.get(mon).frameTotal > 4 ? 3 : 0;
+      const img = this.add.image(0, 0, mon, frame).setOrigin(0.5, 1);
+      if (portraitLayout) { img.setPosition(W / 2, y + 10 + img.displayHeight); listTop = y + 24 + img.displayHeight; }
+      else { img.setPosition(170, H - 84); px = 330; pw = W - 360; }
+      this.add.ellipse(img.x, img.y - 4, img.displayWidth * 0.8, 22, 0x000000, 0.3).setDepth(-1);
+      if (win) {
+        // a few twinkles round the woken monster
+        for (let k = 0; k < 7; k++) {
+          const sx = img.x + (Math.random() - 0.5) * img.displayWidth * 1.1, sy = img.y - Math.random() * img.displayHeight;
+          const st = text(this, sx, sy, "✦", 14 + Math.floor(Math.random() * 10), { origin: 0.5, color: "#ffe9a8" }).setAlpha(0);
+          this.tweens.add({ targets: st, alpha: 1, yoyo: true, duration: 600, delay: k * 220, repeat: -1, repeatDelay: 900 });
+        }
+      }
+    }
     const listH = end.missed.length === 0 ? Math.min(110, H - listTop - 100) : H - listTop - 100;
-    panel(this, 30, listTop, W - 60, listH);
-    text(this, 46, listTop + 10, t("result.missed"), fz(18), { bold: true });
+    panel(this, px, listTop, pw, listH);
+    text(this, px + 16, listTop + 10, t("result.missed"), fz(18), { bold: true });
     if (end.missed.length === 0) {
-      text(this, W / 2, listTop + listH / 2, t("result.noMissed"), fz(18), { origin: 0.5, color: "#c9e07a" });
+      text(this, px + pw / 2, listTop + listH / 2, t("result.noMissed"), fz(18), { origin: 0.5, color: "#c9e07a" });
     } else {
       const head = isPortrait(this) ? 76 : 44, row = gap(28);
       const rows = Math.max(1, Math.floor((listH - head - 6) / row));
       end.missed.slice(0, rows).forEach((m, i) => {
         const yy = listTop + head + i * row;
-        const word = text(this, 46, yy, `🔊 ${m.lemma}${m.reading ? ` (${m.reading})` : ""}`, fz(18));
+        const word = text(this, px + 16, yy, `🔊 ${m.lemma}${m.reading ? ` (${m.reading})` : ""}`, fz(18));
         word.setInteractive({ useHandCursor: true }).on("pointerup", () => speak(m.lemma, lang));
-        text(this, W - 46, yy, m.meaning, fz(18), { origin: [1, 0], color: "#a6dcef" });
+        text(this, px + pw - 16, yy, m.meaning, fz(18), { origin: [1, 0], color: "#a6dcef" });
       });
       // phones: the hint goes under the heading (side by side they overlap at this size)
-      if (isPortrait(this)) text(this, 46, listTop + 40, `${t("result.addedReview")} · ${t("result.tapToHear")}`, fz(14), { color: "#a99bb5" });
-      else text(this, W - 46, listTop + 12, `${t("result.addedReview")} · ${t("result.tapToHear")}`, fz(14), { origin: [1, 0], color: "#a99bb5" });
+      if (isPortrait(this)) text(this, px + 16, listTop + 40, `${t("result.addedReview")} · ${t("result.tapToHear")}`, fz(14), { color: "#a99bb5" });
+      else text(this, px + pw - 16, listTop + 12, `${t("result.addedReview")} · ${t("result.tapToHear")}`, fz(14), { origin: [1, 0], color: "#a99bb5" });
     }
     const by = H - 50;
     if (mode === "friendly") button(this, W / 2 - 130, by, 230, 50, t("menu.town"), () => this.scene.start("Town"), 20);

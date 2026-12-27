@@ -908,7 +908,7 @@ export class BattleScene extends Phaser.Scene {
       });
     } else if (loser) this.tweens.add({ targets: loser, alpha: 0, y: loser.y + 20, duration: 600 });
     this.time.delayedCall(1700, () =>
-      this.scene.start("Result", { end: m, mode: this.mode, opponent: this.match?.opponent ?? null, stageId: this.stageId, chapterId: this.chapterId }),
+      this.scene.start("Result", { end: m, mode: this.mode, opponent: this.match?.opponent ?? null, stageId: this.stageId, chapterId: this.chapterId, field: this.field(), monster: this.oppSprite?.texture.key.startsWith("cm_") ? this.oppSprite.texture.key : undefined }),
     );
   }
 }

@@ -161,6 +161,10 @@ export class AdventureScene extends Phaser.Scene {
     });
     const bossOpen = !locked && bossUnlocked(this.chapter, stars, this.tier);
     this.node(layer, pts[n - 1].x, pts[n - 1].y, t("adv.boss"), stars[bossStarId(this.chapter.id, this.tier)] ? 3 : 0, bossOpen, true, () => this.openBoss());
+    if (soon) {
+      // not made yet: the old map stays under the fog source's colour (art review 2026-12-27: its bright greens clashed)
+      this.add.rectangle(0, 0, W, H, 0x8c9ba5, 0.55).setOrigin(0);
+    }
     // title bar on top of the map
     const bar = this.add.graphics();
     bar.fillStyle(UI.bg, 0.85).fillRect(0, 0, W, 56);
@@ -423,14 +427,16 @@ export class AdventureScene extends Phaser.Scene {
       const b = button(this, x, y, bw, bh, label, () => {
         if (open && !on) this.scene.restart({ chapterId: this.chapter.id, tier: k });
         else if (!open) this.toast(t("adv.tierLocked"));
-      }, portrait ? 20 : 14);
+      }, portrait ? 20 : 16);
+      // 14 px made 深霧 read as 淡霧 (art review 2026-12-27): bigger, bold
+      b.label.setFontStyle("bold");
       if (on) {
         b.setTint("selected"); b.label.setColor("#e8b04a");
         b.container.add(this.add.rectangle(0, 0, bw + 2, bh + 2).setStrokeStyle(3, 0xe8b04a));
       }
       if (!open) {
         // locked: darkened (text stays readable) with a pixel lock
-        b.label.setColor("#b8a68e");
+        b.label.setColor("#d8c8ae");
         b.container.add(this.add.rectangle(0, 0, bw - 4, bh - 4, 0x1a1423, 0.35));
         const ic = pixelIcon(this, -bw / 2 + (portrait ? 22 : 16), 0, "🔒", portrait ? 2 : 1);
         if (ic) { b.container.add(ic); b.label.setX(portrait ? 12 : 8); }
