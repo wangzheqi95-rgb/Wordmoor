@@ -76,21 +76,28 @@ export const CHAPTERS: ChapterSpec[] = [
   {
     id: "ch2",
     titleKey: "adv.ch2",
-    // school life (design doc §5.2.2: "chapter 2 school"); A1-A2
+    // 浮空學院 (school), words-line plan /mnt/project-files/wordmoor-levels/ch2-skyacademy-a1.json (12/04): four sub-themes
+    // of 3 words; "study" became "learn" there. Monsters are the old C art until the 浮空學院 redraws arrive.
     words: {
-      en: ["school", "teacher", "student", "book", "pencil", "homework", "read", "write", "study", "question", "friend", "library"],
-      ja: ["学校", "先生", "学生", "本", "鉛筆", "宿題", "読む", "書く", "勉強する", "質問", "友達", "図書館"],
-      es: ["escuela", "profesor", "estudiante", "libro", "lápiz", "tarea", "leer", "escribir", "estudiar", "pregunta", "amigo", "biblioteca"],
-      zh: ["学校", "老师", "学生", "书", "铅笔", "作业", "读", "写", "学习", "问题", "朋友", "图书馆"],
+      en: ["pencil", "write", "homework", "teacher", "student", "school", "book", "read", "library", "question", "learn", "friend"],
+      ja: ["鉛筆", "書く", "宿題", "先生", "学生", "学校", "本", "読む", "図書館", "質問", "習う", "友達"],
+      es: ["lápiz", "escribir", "tarea", "profesor", "estudiante", "escuela", "libro", "leer", "biblioteca", "pregunta", "aprender", "amigo"],
+      zh: ["铅笔", "写", "作业", "老师", "学生", "学校", "书", "读", "图书馆", "问题", "学", "朋友"],
     },
     stages: [
-      { id: "2-1", monster: "chalkSprite", hp: 70, bot: { rating: 950, accuracy: 0.45, meanMs: 4700 }, newWords: [1, 7, 9] },
-      { id: "2-2", monster: "eraserSlime", hp: 80, bot: { rating: 980, accuracy: 0.47, meanMs: 4500 }, newWords: [5, 8, 2] },
-      { id: "2-3", monster: "pencilBird", hp: 90, bot: { rating: 1000, accuracy: 0.5, meanMs: 4300 }, newWords: [4, 6, 10] },
-      { id: "2-4", monster: "schoolbagMimic", hp: 100, bot: { rating: 1030, accuracy: 0.52, meanMs: 4200 }, newWords: [3, 11, 0] },
-      { id: "2-5", monster: "abacusCrab", hp: 110, bot: { rating: 1060, accuracy: 0.54, meanMs: 4100 }, newWords: [], ownWords: [1, 7, 9, 5, 8, 2] },
-      { id: "2-6", monster: "bellGolem", hp: 120, bot: { rating: 1100, accuracy: 0.56, meanMs: 4000 }, newWords: [], ownWords: [4, 6, 10, 3, 11, 0] },
+      // ① 紙飛機橋 -> 鉛筆鳥 (partner)
+      { id: "2-1", monster: "pencilBird", hp: 70, bot: { rating: 950, accuracy: 0.45, meanMs: 4700 }, newWords: [0, 1, 2] },
+      // ② 黑板教室 -> 粉筆精
+      { id: "2-2", monster: "chalkSprite", hp: 80, bot: { rating: 980, accuracy: 0.47, meanMs: 4500 }, newWords: [3, 4, 5] },
+      // ③ 飛書圖書館 -> 書包寶箱怪
+      { id: "2-3", monster: "schoolbagMimic", hp: 90, bot: { rating: 1000, accuracy: 0.5, meanMs: 4300 }, newWords: [6, 7, 8] },
+      // ④ 齒輪鐘樓 -> 橡皮擦史萊姆
+      { id: "2-4", monster: "eraserSlime", hp: 100, bot: { rating: 1030, accuracy: 0.52, meanMs: 4200 }, newWords: [9, 10, 11] },
+      // mixed ①+② -> 算盤蟹; mixed ③+④ -> 銅鐘石像
+      { id: "2-5", monster: "abacusCrab", hp: 110, bot: { rating: 1060, accuracy: 0.54, meanMs: 4100 }, newWords: [], ownWords: [0, 1, 2, 3, 4, 5] },
+      { id: "2-6", monster: "bellGolem", hp: 120, bot: { rating: 1100, accuracy: 0.56, meanMs: 4000 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
     ],
+    // boss: 時鐘守衛 (ch2_boss_clock_guard)
     boss: "clockkeeper",
     rewardItem: "school_bell",
     levels: ["A1", "A2"],
