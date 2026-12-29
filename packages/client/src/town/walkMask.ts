@@ -41,6 +41,13 @@ export class WalkMask {
     return new WalkMask(c, cols, rows, bits, x0, y0);
   }
 
+  /** Close a rectangle (picture px), e.g. the last stretch before the fog of a district that is not open yet. */
+  block(x: number, y: number, w: number, h: number): void {
+    const x0 = Math.max(0, Math.floor((x - this.ox) / this.cell)), y0 = Math.max(0, Math.floor((y - this.oy) / this.cell));
+    const x1 = Math.min(this.cols, Math.ceil((x + w - this.ox) / this.cell)), y1 = Math.min(this.rows, Math.ceil((y + h - this.oy) / this.cell));
+    for (let yy = y0; yy < y1; yy++) this.bits.fill(0, yy * this.cols + x0, yy * this.cols + x1);
+  }
+
   static fromFine(g: FineGrid): WalkMask {
     const bits = new Uint8Array(g.cols * g.rows);
     g.cells.forEach((row, y) => { for (let x = 0; x < g.cols; x++) bits[y * g.cols + x] = row.charCodeAt(x) === 49 ? 1 : 0; });

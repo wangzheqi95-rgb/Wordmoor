@@ -92,6 +92,5 @@ export const CITY_SEAM_PROPS: readonly { id: string; x: number; y: number; foot:
   { id: "seam-n-right2", x: 1114, y: -43, foot: 27 },
   { id: "seam-w-upper", x: -61, y: 69, foot: 139 },
   { id: "seam-w-mid", x: -67, y: 189, foot: 261 },
-  { id: "seam-w-top", x: -65, y: 307, foot: 379 },
   { id: "seam-w-bottom", x: -81, y: 619, foot: 701 },
 ];

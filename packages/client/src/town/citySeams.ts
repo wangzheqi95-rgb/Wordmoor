@@ -1,11 +1,11 @@
 /**
  * Blends the ground where two main-city pictures meet (art supervision 2026-12-26: two separate pictures joined on a
- * straight line always show the line). On each side of the join, within about 48 px, the neighbour's edge is mirrored
+ * straight line always show the line). On each side of the join, within about 96 px (48 until 12/29; the tone change still showed), the neighbour's edge is mirrored
  * across the line and cross-faded in: half and half right on the line, fading to nothing, with a wobbly (noisy) reach
  * so no straight band shows. Drawing only - walking is not affected.
  * Returns one canvas per side: `a` covers picture A's side (to draw just above A's ground), `b` picture B's side.
  */
-const REACH = 48;
+const REACH = 96;
 
 /** Smooth 1-D value noise in 0..1 along the join (seeded, so every device draws the same). */
 function noise1(n: number, seed: number): (t: number) => number {

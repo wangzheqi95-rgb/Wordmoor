@@ -7,6 +7,7 @@ import { addShade, buildLampPool, buildShafts, shadeAt, sunVector } from "../art
 import { WalkMask, type FineGrid } from "../town/walkMask";
 import { CITY_ART, CITY_SEAM_PROPS } from "../town/cityArt";
 import { seamBlend } from "../town/citySeams";
+import { FEATHER, FOG_SCALE, fogBank, fogFeather } from "../town/cityFog";
 import { music } from "../music";
 import {
   CHAT, CITY, CITY_DISTRICTS, CITY_SEAMS, TOWN_SPAWN, DEFAULT_LOBBY, districtFog, districtOrigin, dueCount, EMOTES, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, LOBBIES, lobbyOrDefault, lobbyReady, lobbyUnlocked, lobbyWalkable, type LobbyDef,
@@ -125,6 +126,8 @@ export class TownScene extends Phaser.Scene {
   private objectPieces: Phaser.GameObjects.Image[] = [];
   /** Main-city districts' foreground pieces (sorted with the characters by their foot line). */
   private cityPieces: Phaser.GameObjects.Image[] = [];
+  /** What the camera may show of the main city: the open pictures and a strip of the fog around them. */
+  private cityBounds = { x: 0, y: 0, w: 1376, h: 768 };
   private objectFaded = new Set<number>();
   /** Floating place signs: they fade too while they cover the player. */
   private spotSigns: Phaser.GameObjects.Container[] = [];
@@ -205,7 +208,8 @@ export class TownScene extends Phaser.Scene {
     // edges into the neighbouring districts (fog until their art and chapter are there)
     if (this.lobby.id === DEFAULT_LOBBY && mapW === CITY.districtW && mapH === CITY.districtH) {
       this.drawCityRing();
-      this.cameras.main.setBounds(-mapW, -mapH, mapW * 3, mapH * 3);
+      const b = this.cityBounds;
+      this.cameras.main.setBounds(b.x, b.y, b.w, b.h);
     }
     this.oldInk = null;
     if (this.lobby.id === DEFAULT_LOBBY && this.textures.exists("npc_oldink")) {
@@ -331,72 +335,100 @@ export class TownScene extends Phaser.Scene {
       const key = `city_seam_${p.id}`;
       if (this.textures.exists(key)) this.cityPieces.push(this.world(this.add.image(p.x, p.y, key).setOrigin(0).setDepth(p.foot)));
     }
-    // blend the ground across each join between the plaza and a district with art (drawing only)
+    // every picture of the city by its place in the 3x3 grid: built (art in) and open (walkable now)
     const plazaKey = `scene_${sceneEntry(this, this.lobby.scene)?.name ?? "town-d"}`;
-    if (this.textures.exists(plazaKey)) {
-      const src = (k: string) => this.textures.get(k).getSourceImage() as HTMLImageElement;
-      for (const d of CITY_DISTRICTS) {
-        if (d.id === "plaza" || !CITY_ART[d.id] || !this.textures.exists(`city_${d.id}_ground`)) continue;
-        const dx = d.at[0] - 1, dy = d.at[1] - 1;
-        if (Math.abs(dx) + Math.abs(dy) !== 1) continue; // only districts that share an edge with the plaza
-        const vertical = dx !== 0, plazaFirst = dx > 0 || dy > 0;
-        const A = plazaFirst ? plazaKey : `city_${d.id}_ground`, B = plazaFirst ? `city_${d.id}_ground` : plazaKey;
-        const bl = seamBlend(src(A), src(B), vertical, vertical ? H : W, d.id.length * 7919 + d.at[0] * 31 + d.at[1]);
-        // the line between the two pictures, in world px
-        const lx = vertical ? (dx > 0 ? W : 0) : 0, ly = vertical ? 0 : (dy > 0 ? H : 0);
-        const put = (cv: HTMLCanvasElement, side: "a" | "b") => {
-          const key = `seam_${d.id}_${side}`;
-          if (this.textures.exists(key)) this.textures.remove(key);
-          this.textures.addCanvas(key, cv);
-          const x = vertical ? (side === "a" ? lx - cv.width : lx) : lx, y = vertical ? ly : (side === "a" ? ly - cv.height : ly);
-          // just above the ground of the side it is drawn on (the plaza's ground is at -1, a district's at -100000)
-          const onPlaza = (side === "a") === plazaFirst;
-          this.world(this.add.image(x, y, key).setOrigin(0).setDepth(onPlaza ? -0.95 : -99999));
-        };
-        put(bl.a, "a"); put(bl.b, "b");
-      }
+    const pics = new Map<string, { d: (typeof CITY_DISTRICTS)[number]; key: string | null; open: boolean }>();
+    for (const d of CITY_DISTRICTS) {
+      const key = d.id === "plaza" ? (this.textures.exists(plazaKey) ? plazaKey : null) : CITY_ART[d.id] && this.textures.exists(`city_${d.id}_ground`) ? `city_${d.id}_ground` : null;
+      pics.set(`${d.at[0]},${d.at[1]}`, { d, key, open: d.id === "plaza" || open.has(d.id) });
+    }
+    const at = (cx: number, cy: number) => pics.get(`${cx},${cy}`);
+    // blend the ground across every join between two built pictures (drawing only; 12/29: all joins, not only the
+    // plaza's - 浮空學院 | 市集 and 浮空學院 | 麵包谷 showed a hard line)
+    const src = (k: string) => this.textures.get(k).getSourceImage() as HTMLImageElement;
+    for (const A of pics.values()) for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
+      const B = at(A.d.at[0] + dx, A.d.at[1] + dy);
+      if (!A.key || !B?.key) continue;
+      const vertical = dx === 1;
+      const bl = seamBlend(src(A.key), src(B.key), vertical, vertical ? H : W, A.d.id.length * 7919 + B.d.id.length * 131 + A.d.at[0] * 31 + A.d.at[1]);
+      const lx = (B.d.at[0] - 1) * W, ly = (B.d.at[1] - 1) * H; // B's top-left: the line between them, in world px
+      const put = (cv: HTMLCanvasElement, side: "a" | "b") => {
+        const key = `seam_${A.d.id}_${B.d.id}_${side}`;
+        if (this.textures.exists(key)) this.textures.remove(key);
+        this.textures.addCanvas(key, cv);
+        const x = vertical ? (side === "a" ? lx - cv.width : lx) : (A.d.at[0] - 1) * W, y = vertical ? (A.d.at[1] - 1) * H : (side === "a" ? ly - cv.height : ly);
+        // just above the ground of the side it is drawn on (the plaza's ground is at -1, a district's at -100000)
+        const onPlaza = (side === "a" ? A : B).d.id === "plaza";
+        this.world(this.add.image(x, y, key).setOrigin(0).setDepth(onPlaza ? -0.95 : -99999));
+      };
+      put(bl.a, "a"); put(bl.b, "b");
     }
     if (parts.length) {
       const seams = CITY_SEAMS.filter((s) => open.has(s.district)).map((s) => s.px);
       this.walk = WalkMask.city(this.walk, -W, -H, W * 3, H * 3, parts, seams);
     }
-    for (const d of CITY_DISTRICTS) {
-      if (d.id === "plaza" || (CITY_ART[d.id] && this.textures.exists(`city_${d.id}_ground`))) continue;
-      const o = districtOrigin(d), fog = districtFog(d, stars);
-      const g = this.world(this.add.graphics().setDepth(-3));
-      g.fillStyle(0x6f7a58, 1).fillRect(o.x, o.y, W, H);
-      // a few darker tree clumps so the ground is not flat
-      const rnd = new Phaser.Math.RandomDataGenerator([d.id]);
-      for (let k = 0; k < 26; k++) {
-        const x = o.x + rnd.between(40, W - 40), y = o.y + rnd.between(40, H - 40), r = rnd.between(30, 70);
-        g.fillStyle(0x4f5d3e, 1).fillCircle(x, y, r);
-        g.fillStyle(0x61704a, 1).fillCircle(x - r * 0.25, y - r * 0.3, r * 0.6);
+    // closed districts (no art yet, or still under thick fog): a bank of fog over them, the open pictures fading into
+    // it, the last stretch before it closed to feet, and a sign where a road runs into it (小黑 12/29)
+    const FOG_DEPTH = 5040, STOP = 110, SIGN_IN = 150;
+    const nameOf = (d: (typeof CITY_DISTRICTS)[number]) => t((d.chapter > 0 ? `city.ch${d.chapter}` : `city.${d.id}`) as I18nKey);
+    const fogged = (d: (typeof CITY_DISTRICTS)[number]) => d.chapter > 0 && districtFog(d, stars) >= 1;
+    for (const P of pics.values()) {
+      if (P.open) continue;
+      const o = districtOrigin(P.d);
+      if (!P.key) {
+        const tk = `cityfog_${P.d.id}`;
+        if (!this.textures.exists(tk)) this.textures.addCanvas(tk, fogBank(W, H, P.d.id.length * 977 + P.d.at[0] * 13 + P.d.at[1] * 7));
+        this.world(this.add.image(o.x, o.y, tk).setOrigin(0).setScale(FOG_SCALE).setDepth(FOG_DEPTH));
       }
-      // fog: a veil plus drifting banks
-      g.fillStyle(0xeef0ea, 0.22 + 0.33 * fog).fillRect(o.x, o.y, W, H);
-      for (let k = 0; k < 14; k++) {
-        g.fillStyle(0xf6f5ee, 0.1 + 0.16 * fog).fillEllipse(o.x + rnd.between(0, W), o.y + rnd.between(0, H), rnd.between(260, 520), rnd.between(90, 180));
-      }
-      if (d.chapter !== 0) {
+      if (P.d.chapter !== 0) {
         const cx = o.x + W / 2, cy = o.y + H / 2;
-        const status = d.chapter < 0 ? t("city.building") : fog >= 1 ? `🔒 ${t("city.fog")}` : fog > 0 ? t("city.thinFog") : t("city.building");
-        const name = (d.chapter > 0 ? `city.ch${d.chapter}` : `city.${d.id}`) as I18nKey;
-        this.world(text(this, cx, cy - 22, t(name), 44, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2e1d10", 8).setDepth(-2));
-        this.world(text(this, cx, cy + 28, status, 24, { origin: 0.5, color: "#fff6dc" }).setStroke("#2e1d10", 6).setDepth(-2));
+        this.world(text(this, cx, cy - 22, nameOf(P.d), 44, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2e1d10", 8).setDepth(FOG_DEPTH + 6));
+        this.world(text(this, cx, cy + 28, fogged(P.d) ? `🔒 ${t("city.fog")}` : t("city.building"), 24, { origin: 0.5, color: "#fff6dc" }).setStroke("#2e1d10", 6).setDepth(FOG_DEPTH + 6));
       }
     }
-    // fog creeping a little over the plaza's edges (drawn above the plaza picture, below characters)
-    // (not along a side that joins a district with its art in: the two pictures meet there)
-    const built = (at: readonly [number, number]) => CITY_DISTRICTS.some((d) => d.at[0] === at[0] && d.at[1] === at[1] && CITY_ART[d.id] && this.textures.exists(`city_${d.id}_ground`));
-    const edge = this.world(this.add.graphics().setDepth(-0.5));
-    for (let k = 0; k < 8; k++) {
-      const a = 0.3 * (1 - k / 8), w = 12;
-      edge.fillStyle(0xeef0ea, a);
-      if (!built([0, 1])) edge.fillRect(k * w, 0, w, H);
-      if (!built([2, 1])) edge.fillRect(W - (k + 1) * w, 0, w, H);
-      if (!built([1, 0])) edge.fillRect(0, k * w, W, w);
-      if (!built([1, 2])) edge.fillRect(0, H - (k + 1) * w, W, w);
+    const signs: { x: number; y: number }[] = [];
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    for (const P of pics.values()) {
+      if (!P.open) continue;
+      const o = districtOrigin(P.d);
+      bx0 = Math.min(bx0, o.x); by0 = Math.min(by0, o.y); bx1 = Math.max(bx1, o.x + W); by1 = Math.max(by1, o.y + H);
+      for (const side of ["n", "s", "e", "w"] as const) {
+        const [dx, dy] = side === "n" ? [0, -1] : side === "s" ? [0, 1] : side === "e" ? [1, 0] : [-1, 0];
+        const N = at(P.d.at[0] + dx, P.d.at[1] + dy);
+        if (!N || N.open) continue; // the edge of the world, or an open neighbour
+        const vertical = side === "e" || side === "w";
+        const tk = `cityfeather_${P.d.id}_${side}`;
+        if (!this.textures.exists(tk)) this.textures.addCanvas(tk, fogFeather(vertical ? H : W, side, P.d.id.length * 61 + "nsew".indexOf(side) * 17 + 5));
+        const fx = side === "e" ? o.x + W - FEATHER : o.x, fy = side === "s" ? o.y + H - FEATHER : o.y;
+        this.world(this.add.image(fx, fy, tk).setOrigin(0).setScale(FOG_SCALE).setDepth(FOG_DEPTH));
+        // feet stop STOP px before the edge
+        const r = side === "n" ? [o.x, o.y, W, STOP] : side === "s" ? [o.x, o.y + H - STOP, W, STOP] : side === "e" ? [o.x + W - STOP, o.y, STOP, H] : [o.x, o.y, STOP, H];
+        this.walk.block(r[0], r[1], r[2], r[3]);
+        // a sign on each road that runs into the fog
+        const line = (u: number) => side === "n" ? { x: o.x + u, y: o.y + SIGN_IN } : side === "s" ? { x: o.x + u, y: o.y + H - SIGN_IN } : side === "e" ? { x: o.x + W - SIGN_IN, y: o.y + u } : { x: o.x + SIGN_IN, y: o.y + u };
+        const len = vertical ? H : W;
+        let run = -1;
+        for (let u = 0; u <= len; u += 8) {
+          const p = line(u), ok = u < len && this.walk.pointOk(p.x, p.y);
+          if (ok && run < 0) run = u;
+          if (!ok && run >= 0) {
+            const c = line((run + u) / 2 - 4);
+            // one sign per opening, never two crowding each other where two pictures' edges meet
+            if (u - run >= 48 && !signs.some((q) => Math.abs(q.x - c.x) < 320 && Math.abs(q.y - c.y) < 120)) {
+              signs.push(c);
+              const label = this.world(text(this, c.x, c.y, `${nameOf(N.d)}・${t("city.notOpen")}`, 15, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2e1d10", 5).setDepth(FOG_DEPTH + 5));
+              const g = this.world(this.add.graphics().setDepth(FOG_DEPTH + 4));
+              g.fillStyle(0x5a3d26, 0.92).fillRoundedRect(c.x - label.width / 2 - 8, c.y - 13, label.width + 16, 26, 4).lineStyle(2, 0x2e1d10, 1).strokeRoundedRect(c.x - label.width / 2 - 8, c.y - 13, label.width + 16, 26, 4);
+            }
+            run = -1;
+          }
+        }
+        // the camera may look a little into the fog on this side
+        if (side === "n") by0 = Math.min(by0, o.y - FEATHER); if (side === "s") by1 = Math.max(by1, o.y + H + FEATHER);
+        if (side === "w") bx0 = Math.min(bx0, o.x - FEATHER); if (side === "e") bx1 = Math.max(bx1, o.x + W + FEATHER);
+      }
     }
+    this.cityBounds = { x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0 };
   }
 
   private world<T extends Phaser.GameObjects.GameObject>(o: T): T { this.worldObjs.push(o); this.uiCam.ignore(o); this.glowCam.ignore(o); return o; }
