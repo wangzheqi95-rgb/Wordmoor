@@ -1376,8 +1376,8 @@
     {
       "id": "schoolbagMimic",
       "file": "monstersC/schoolbagMimic.png",
-      "frameWidth": 153,
-      "frameHeight": 129
+      "frameWidth": 204,
+      "frameHeight": 207
     },
     {
       "id": "seasonKeeper",
