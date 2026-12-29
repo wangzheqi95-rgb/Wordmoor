@@ -1268,8 +1268,8 @@
     {
       "id": "abacusCrab",
       "file": "monstersC/abacusCrab.png",
-      "frameWidth": 134,
-      "frameHeight": 112
+      "frameWidth": 270,
+      "frameHeight": 252
     },
     {
       "id": "bellGolem",
@@ -1316,8 +1316,8 @@
     {
       "id": "eraserSlime",
       "file": "monstersC/eraserSlime.png",
-      "frameWidth": 151,
-      "frameHeight": 77
+      "frameWidth": 208,
+      "frameHeight": 186
     },
     {
       "id": "gatekeeper",

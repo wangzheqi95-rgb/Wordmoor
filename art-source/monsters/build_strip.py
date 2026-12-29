@@ -11,7 +11,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-SRC = {"jamCrow": "ch1_jam_crow", "breakfastChef": "ch1_boss_breakfast_chef", "appleCaterpillar": "ch1_apple_worm", "breadBun": "ch1_bread_bun", "pencilBird": "ch2_pencil_bird", "chalkSprite": "ch2_chalk_sprite", "schoolbagMimic": "ch2_satchel_mimic"}
+SRC = {"jamCrow": "ch1_jam_crow", "breakfastChef": "ch1_boss_breakfast_chef", "appleCaterpillar": "ch1_apple_worm", "breadBun": "ch1_bread_bun", "pencilBird": "ch2_pencil_bird", "chalkSprite": "ch2_chalk_sprite", "schoolbagMimic": "ch2_satchel_mimic", "eraserSlime": "ch2_eraser_slime", "abacusCrab": "ch2_abacus_crab"}
 
 def split(img):
     a = img.getchannel("A"); cols = [any(a.getpixel((x, y)) for y in range(img.height)) for x in range(img.width)]
