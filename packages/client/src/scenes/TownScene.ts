@@ -449,7 +449,8 @@ export class TownScene extends Phaser.Scene {
     if (closedBeyond.w) bx0 -= CAM_OUT;
     if (closedBeyond.n) by0 -= CAM_OUT;
     if (closedBeyond.e) bx1 += CAM_OUT;
-    if (closedBeyond.s) by1 += CAM_OUT;
+    // portrait phones: the button bar covers the bottom, so look 60 px further south (supervision 12/29)
+    if (closedBeyond.s) by1 += CAM_OUT + (this.scale.height > this.scale.width ? 60 : 0);
     this.cityBounds = { x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0 };
   }
 
