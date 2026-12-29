@@ -17,3 +17,6 @@ e2e-output/
 art-source/music/
 .dev-logs/
 .play/
+
+# database backups hold player data: never commit
+backups/

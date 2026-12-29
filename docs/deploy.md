@@ -57,6 +57,22 @@
 - 玩家在「設定」按兩次「刪除帳號」：伺服器刪掉帳號與遊戲資料，裝置存檔清空後重新開始。
 - 若要連 Supabase 上的登入紀錄（Email）一起刪，小黑在 Render 環境變數設 `SUPABASE_SERVICE_ROLE_KEY`（Supabase 專案 Settings → API 的 service_role key，**只放伺服器，不可放進 Cloudflare Pages**）。沒設的話，Render Logs 會出現 `account-delete-login-kept`，要到 Supabase 的 Authentication → Users 手動刪。
 
+## 備份與還原
+
+Supabase 免費版**沒有可下載的備份**，所以要自己備份（檔案裡有全部玩家資料，請放在只有小黑能看的地方，不要放進 repo）：
+
+```bash
+DATABASE_URL='（Supabase 的 Session pooler 連線字串）' scripts/backup-db.sh backups
+```
+
+還原只能還原到**空的**資料庫（新的 Supabase 專案），腳本會拒絕蓋掉已經有資料的資料庫：
+
+```bash
+DATABASE_URL='（新專案的連線字串）' scripts/restore-db.sh backups/wordmoor-….dump
+```
+
+還原後把 Render 的 `DATABASE_URL` 改成新專案的即可。演練：`bash e2e/backup-drill.sh`（本機開一個暫時的 Postgres：玩一下 → 備份 → 還原到空資料庫 → 同一個玩家登入、進度相同；12/29 通過）。
+
 ## 負載測試（12/29）
 
 `npx tsx e2e/load-town.mjs 50 45`：50 人同一線在主城**一直走**（每人每秒約 5 步，比真人多很多）、偶爾發表情，45 秒。
