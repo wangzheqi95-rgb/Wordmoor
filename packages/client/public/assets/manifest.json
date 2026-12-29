@@ -1298,8 +1298,8 @@
     {
       "id": "chalkSprite",
       "file": "monstersC/chalkSprite.png",
-      "frameWidth": 130,
-      "frameHeight": 125
+      "frameWidth": 172,
+      "frameHeight": 207
     },
     {
       "id": "clockkeeper",
@@ -1358,8 +1358,8 @@
     {
       "id": "pencilBird",
       "file": "monstersC/pencilBird.png",
-      "frameWidth": 143,
-      "frameHeight": 112
+      "frameWidth": 226,
+      "frameHeight": 219
     },
     {
       "id": "quillOwl",
