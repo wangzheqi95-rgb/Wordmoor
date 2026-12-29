@@ -13,6 +13,8 @@ type Auth = (req: Request) => Promise<UserRecord | null>;
  * SUPABASE_URL (projects that sign with JWT signing keys) or SUPABASE_JWT_SECRET (legacy HS256) is set. The client signs in with Supabase, then:
  *  - POST /api/account/link  {accessToken}  (with the guest bearer token) attaches the login to this guest;
  *  - POST /api/account/login {accessToken}  on a new device returns a fresh game token for that account.
+ * POST /api/account/delete {confirm:"delete"} (any account, guest or linked) removes the account and its data; with
+ * SUPABASE_SERVICE_ROLE_KEY set the sign-in record (email) at Supabase is removed too.
  */
 export function mountAccountRoutes(app: express.Express, c: AppContext, auth: Auth): void {
   const enabled = () => !!(process.env.SUPABASE_URL || process.env.SUPABASE_JWT_SECRET);
@@ -49,5 +51,26 @@ export function mountAccountRoutes(app: express.Express, c: AppContext, auth: Au
       await c.repo.saveUser(u);
     });
     res.json({ userId: found.id, token, name: found.name });
+  });
+
+  app.post("/api/account/delete", async (req, res) => {
+    const who = await auth(req);
+    if (!who) { res.status(401).json({ error: "unauthorized" }); return; }
+    if (req.body?.confirm !== "delete") { res.status(400).json({ error: "confirm" }); return; }
+    await withUserLock(who.id, () => c.repo.deleteUser(who.id));
+    let login: "removed" | "kept" | "none" = "none";
+    const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (who.authUserId) {
+      login = "kept";
+      if (url && key) {
+        try {
+          const r = await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(who.authUserId)}`, { method: "DELETE", headers: { apikey: key, authorization: `Bearer ${key}` } });
+          if (r.ok || r.status === 404) login = "removed";
+        } catch { /* left for the operator: logged below */ }
+      }
+      if (login === "kept") console.warn(JSON.stringify({ kind: "account-delete-login-kept", authUserId: who.authUserId }));
+    }
+    console.log(JSON.stringify({ kind: "account-deleted", at: new Date().toISOString(), login }));
+    res.json({ deleted: true, login });
   });
 }

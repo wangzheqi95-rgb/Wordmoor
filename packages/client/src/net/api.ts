@@ -192,3 +192,8 @@ export function flushOfflineBattles(): Promise<void> {
   })().finally(() => { flushing = null; });
   return flushing;
 }
+
+/** Delete this account and everything stored under it on the server (settings page, asked twice). */
+export async function deleteAccount(): Promise<boolean> {
+  try { return !!(await req<{ deleted?: boolean }>("/api/account/delete", { method: "POST", body: JSON.stringify({ confirm: "delete" }) })).deleted; } catch { return false; }
+}

@@ -156,6 +156,11 @@ function parse(raw: string | null): LocalState | null {
   return s;
 }
 
+/** After the account is deleted: forget this device's save (and its backups) entirely. */
+export function wipeLocalSave(): void {
+  for (const k of [KEY, BACKUP, BROKEN]) try { localStorage.removeItem(k); } catch { /* storage off */ }
+}
+
 /** Main save, else the backup copy (kept by save()), else a fresh start; an unreadable save is set aside, not lost. */
 function load(): LocalState {
   try {

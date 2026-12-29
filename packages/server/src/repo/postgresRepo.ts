@@ -167,6 +167,11 @@ export class PostgresRepository implements Repository {
     return rows.map((r) => ({ userId: r.id, name: r.name, rating: r.rating }));
   }
 
+  async deleteUser(id: string): Promise<void> {
+    // user_lang_stats and review rows cascade; matches keep the game with an empty seat (on delete set null)
+    await this.db.query(`delete from users where id = $1`, [id]);
+  }
+
   async close(): Promise<void> {
     await this.onClose();
   }

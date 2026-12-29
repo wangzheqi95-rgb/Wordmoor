@@ -1,10 +1,10 @@
 import Phaser from "phaser";
 import { goHome } from "../flow";
 import { t } from "../i18n";
-import { saveServerSettings } from "../net/api";
+import { deleteAccount, saveServerSettings } from "../net/api";
 import { music } from "../music";
 import { sound } from "../sound";
-import { save, state } from "../state";
+import { save, state, wipeLocalSave } from "../state";
 import { button, panel, text } from "../ui";
 import { LICENSES } from "../licenses";
 
@@ -69,6 +69,24 @@ export class SettingsScene extends Phaser.Scene {
     text(this, W / 2, (cols === 2 ? by : by + 46) + 38, state.account ? t("settings.account", { name: state.account.name }) : t("settings.noAccount"), 14, { origin: 0.5, color: "#a99bb5" });
     button(this, W / 2, H - 40, 200, 44, t("common.back"), () => goHome(this), 18);
     button(this, W - 70, H - 40, 120, 36, t("settings.licenses"), () => this.licenses(), 14);
+    if (state.account) this.deleteButton(W, H);
+  }
+
+  /** Delete account: the first tap arms it (5 s), the second deletes on the server, then wipes this device and restarts. */
+  private deleteButton(W: number, H: number): void {
+    let armed = false, busy = false;
+    const b = button(this, 80, H - 40, 140, 36, t("settings.deleteAccount"), async () => {
+      if (busy) return;
+      if (!armed) {
+        armed = true; b.setLabel(t("settings.deleteConfirm")); b.setTint("bad");
+        this.time.delayedCall(5000, () => { if (armed && !busy) { armed = false; b.setLabel(t("settings.deleteAccount")); b.setTint("normal"); } });
+        return;
+      }
+      busy = true;
+      if (await deleteAccount()) { wipeLocalSave(); location.reload(); return; }
+      busy = false; armed = false; b.setLabel(t("settings.deleteAccount")); b.setTint("normal");
+      text(this, W / 2, H - 80, t("settings.deleteFailed"), 14, { origin: 0.5, color: "#e08a7a" });
+    }, 13);
   }
 
   /** Third-party licence notices (MIT: the notice ships with the game). */

@@ -105,6 +105,15 @@ export class LocalJsonRepository implements Repository {
     return Object.values(this.db.users).filter(hit).sort((a, b) => b.lastSeenAt - a.lastSeenAt).slice(0, opts.limit).map((u) => this.clone(u));
   }
 
+  async deleteUser(id: string): Promise<void> {
+    const u = this.db.users[id];
+    if (!u) return;
+    this.byToken.delete(u.tokenHash);
+    delete this.db.users[id];
+    for (const m of this.db.matches) m.players = m.players.map((p) => (p === id ? null : p)) as MatchRecord["players"];
+    this.schedule();
+  }
+
   async close(): Promise<void> {
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     this.flush();

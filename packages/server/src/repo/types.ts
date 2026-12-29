@@ -137,5 +137,7 @@ export interface Repository {
    * recent reports, a mute, a ban or an anti-cheat review flag. Most recently seen first.
    */
   listForModeration(opts: { q?: string; limit: number; now: number }): Promise<UserRecord[]>;
+  /** Remove an account and everything stored under it; its past matches keep only an empty seat. */
+  deleteUser(id: string): Promise<void>;
   close(): Promise<void>;
 }
