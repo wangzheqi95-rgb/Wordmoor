@@ -41,7 +41,7 @@ export const MAPS: Record<string, { key: string; spots: [number, number][]; clea
 };
 
 /** Chapters with finished content; later ones show "coming soon" (direction review 2026-12-27). */
-export const PLAYABLE_CHAPTERS = new Set(["ch1"]);
+export const PLAYABLE_CHAPTERS = new Set(["ch1", "ch2"]);
 // dev builds only: ?preview=ch2 opens a chapter whose art is still coming in, for review screenshots
 if (import.meta.env.DEV && typeof location !== "undefined") for (const id of new URLSearchParams(location.search).getAll("preview")) PLAYABLE_CHAPTERS.add(id);
 
@@ -350,7 +350,9 @@ export class AdventureScene extends Phaser.Scene {
       g.lineStyle(3, 0xfff6dc, open ? 1 : 0.4).strokeCircle(x, y, r);
     }
     const lock = open ? null : pixelIcon(this, x, y, "🔒", 2);
-    made.push(lock ?? text(this, x, y, open ? label : "🔒", boss ? 15 : 14, { origin: 0.5, color: open ? "#1a1423" : "#efe6c8", bold: true }));
+    // the chapter's own boss mark when it has one (art 12/29), else the word
+    const mark = boss && open && this.textures.exists(`bossicon_${this.chapter.id}`) ? this.add.image(x, y, `bossicon_${this.chapter.id}`).setScale(3) : null;
+    made.push(lock ?? mark ?? text(this, x, y, open ? label : "🔒", boss ? 15 : 14, { origin: 0.5, color: open ? "#1a1423" : "#efe6c8", bold: true }));
     if (!boss || stars) made.push(...this.starRow(x, y + Math.max(r, this.cover?.[1] ?? 0) + 12, stars));
     const z = this.add.zone(x, y, r * 2 + 10, r * 2 + 10).setInteractive({ useHandCursor: open });
     made.push(z);

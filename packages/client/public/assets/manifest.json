@@ -1164,6 +1164,13 @@
       "w": 102,
       "h": 108,
       "item": "harvest_basket"
+    },
+    {
+      "id": "school_bell",
+      "file": "furnitureC/school_bell.png",
+      "w": 108,
+      "h": 140,
+      "item": "school_bell"
     }
   ],
   "avatarA": {
