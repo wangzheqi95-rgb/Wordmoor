@@ -1,0 +1,562 @@
+{
+ "size": [
+  1376,
+  768
+ ],
+ "ground": "district-0-0-skyacademy-full.png",
+ "walkable": "district-0-0-skyacademy-walkable.png",
+ "note": "ground = -full.png as is; draw fg pieces sorted by foot y together with characters; a fg piece hides a character whose foot y < piece foot y; collision = walkable.png; v2: academy building merged into one piece, trees merged per tree group; school door is decoration (no entrance)",
+ "objects": [
+  {
+   "id": "fg00",
+   "name": null,
+   "from_v1": [
+    "fg00"
+   ],
+   "foot": [
+    189,
+    458
+   ],
+   "bbox": [
+    167,
+    153,
+    44,
+    306
+   ],
+   "file": "district-0-0-skyacademy-fg-00.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg01",
+   "name": null,
+   "from_v1": [
+    "fg01"
+   ],
+   "foot": [
+    235,
+    383
+   ],
+   "bbox": [
+    191,
+    118,
+    89,
+    266
+   ],
+   "file": "district-0-0-skyacademy-fg-01.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg02",
+   "name": null,
+   "from_v1": [
+    "fg02"
+   ],
+   "foot": [
+    253,
+    188
+   ],
+   "bbox": [
+    198,
+    0,
+    110,
+    189
+   ],
+   "file": "district-0-0-skyacademy-fg-02.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg03",
+   "name": null,
+   "from_v1": [
+    "fg03"
+   ],
+   "foot": [
+    236,
+    461
+   ],
+   "bbox": [
+    214,
+    418,
+    44,
+    44
+   ],
+   "file": "district-0-0-skyacademy-fg-03.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg04",
+   "name": null,
+   "from_v1": [
+    "fg04"
+   ],
+   "foot": [
+    257,
+    563
+   ],
+   "bbox": [
+    242,
+    515,
+    30,
+    49
+   ],
+   "file": "district-0-0-skyacademy-fg-04.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg05",
+   "name": null,
+   "from_v1": [
+    "fg05"
+   ],
+   "foot": [
+    263,
+    271
+   ],
+   "bbox": [
+    256,
+    244,
+    14,
+    28
+   ],
+   "file": "district-0-0-skyacademy-fg-05.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg06",
+   "name": null,
+   "from_v1": [
+    "fg06"
+   ],
+   "foot": [
+    307,
+    375
+   ],
+   "bbox": [
+    277,
+    336,
+    61,
+    40
+   ],
+   "file": "district-0-0-skyacademy-fg-06.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg07",
+   "name": "academy",
+   "from_v1": [
+    "fg07",
+    "fg11",
+    "fg15",
+    "fg16"
+   ],
+   "foot": [
+    485,
+    196
+   ],
+   "bbox": [
+    278,
+    0,
+    415,
+    404
+   ],
+   "file": "district-0-0-skyacademy-fg-07.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg08",
+   "name": null,
+   "from_v1": [
+    "fg08"
+   ],
+   "foot": [
+    307,
+    162
+   ],
+   "bbox": [
+    299,
+    140,
+    16,
+    23
+   ],
+   "file": "district-0-0-skyacademy-fg-08.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg09",
+   "name": null,
+   "from_v1": [
+    "fg09"
+   ],
+   "foot": [
+    314,
+    131
+   ],
+   "bbox": [
+    308,
+    0,
+    12,
+    132
+   ],
+   "file": "district-0-0-skyacademy-fg-09.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg10",
+   "name": "bush-sw",
+   "from_v1": [
+    "fg10",
+    "fg14"
+   ],
+   "foot": [
+    441,
+    705
+   ],
+   "bbox": [
+    354,
+    543,
+    175,
+    163
+   ],
+   "file": "district-0-0-skyacademy-fg-10.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg11",
+   "name": null,
+   "from_v1": [
+    "fg12"
+   ],
+   "foot": [
+    415,
+    760
+   ],
+   "bbox": [
+    402,
+    686,
+    27,
+    75
+   ],
+   "file": "district-0-0-skyacademy-fg-11.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg12",
+   "name": null,
+   "from_v1": [
+    "fg13"
+   ],
+   "foot": [
+    408,
+    744
+   ],
+   "bbox": [
+    406,
+    687,
+    4,
+    58
+   ],
+   "file": "district-0-0-skyacademy-fg-12.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg13",
+   "name": null,
+   "from_v1": [
+    "fg17"
+   ],
+   "foot": [
+    671,
+    298
+   ],
+   "bbox": [
+    660,
+    225,
+    22,
+    74
+   ],
+   "file": "district-0-0-skyacademy-fg-13.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg14",
+   "name": null,
+   "from_v1": [
+    "fg18"
+   ],
+   "foot": [
+    695,
+    284
+   ],
+   "bbox": [
+    681,
+    213,
+    28,
+    72
+   ],
+   "file": "district-0-0-skyacademy-fg-14.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg15",
+   "name": null,
+   "from_v1": [
+    "fg19"
+   ],
+   "foot": [
+    724,
+    185
+   ],
+   "bbox": [
+    693,
+    0,
+    62,
+    186
+   ],
+   "file": "district-0-0-skyacademy-fg-15.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg16",
+   "name": null,
+   "from_v1": [
+    "fg20"
+   ],
+   "foot": [
+    713,
+    299
+   ],
+   "bbox": [
+    703,
+    204,
+    20,
+    96
+   ],
+   "file": "district-0-0-skyacademy-fg-16.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg17",
+   "name": null,
+   "from_v1": [
+    "fg21"
+   ],
+   "foot": [
+    753,
+    283
+   ],
+   "bbox": [
+    717,
+    0,
+    73,
+    284
+   ],
+   "file": "district-0-0-skyacademy-fg-17.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg18",
+   "name": null,
+   "from_v1": [
+    "fg22"
+   ],
+   "foot": [
+    793,
+    300
+   ],
+   "bbox": [
+    785,
+    0,
+    17,
+    301
+   ],
+   "file": "district-0-0-skyacademy-fg-18.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg19",
+   "name": null,
+   "from_v1": [
+    "fg23"
+   ],
+   "foot": [
+    804,
+    275
+   ],
+   "bbox": [
+    798,
+    0,
+    12,
+    276
+   ],
+   "file": "district-0-0-skyacademy-fg-19.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg20",
+   "name": null,
+   "from_v1": [
+    "fg24"
+   ],
+   "foot": [
+    847,
+    322
+   ],
+   "bbox": [
+    810,
+    0,
+    74,
+    323
+   ],
+   "file": "district-0-0-skyacademy-fg-20.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg21",
+   "name": null,
+   "from_v1": [
+    "fg25"
+   ],
+   "foot": [
+    902,
+    300
+   ],
+   "bbox": [
+    881,
+    0,
+    42,
+    301
+   ],
+   "file": "district-0-0-skyacademy-fg-21.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg22",
+   "name": "trees-mid",
+   "from_v1": [
+    "fg26",
+    "fg27",
+    "fg28"
+   ],
+   "foot": [
+    1040,
+    152
+   ],
+   "bbox": [
+    923,
+    0,
+    234,
+    273
+   ],
+   "file": "district-0-0-skyacademy-fg-22.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg23",
+   "name": "trees-ne1",
+   "from_v1": [
+    "fg29",
+    "fg30"
+   ],
+   "foot": [
+    1213,
+    79
+   ],
+   "bbox": [
+    1157,
+    0,
+    112,
+    156
+   ],
+   "file": "district-0-0-skyacademy-fg-23.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg24",
+   "name": null,
+   "from_v1": [
+    "fg31"
+   ],
+   "foot": [
+    1236,
+    717
+   ],
+   "bbox": [
+    1223,
+    643,
+    27,
+    75
+   ],
+   "file": "district-0-0-skyacademy-fg-24.png",
+   "collide": null,
+   "entrance": null
+  },
+  {
+   "id": "fg25",
+   "name": "trees-ne2",
+   "from_v1": [
+    "fg32",
+    "fg33"
+   ],
+   "foot": [
+    1322,
+    98
+   ],
+   "bbox": [
+    1269,
+    0,
+    107,
+    235
+   ],
+   "file": "district-0-0-skyacademy-fg-25.png",
+   "collide": null,
+   "entrance": null
+  }
+ ],
+ "exits_measured": {
+  "N": {
+   "width": 0,
+   "from": 0,
+   "to": 0
+  },
+  "S": {
+   "width": 488,
+   "from": 516,
+   "to": 1003
+  },
+  "W": {
+   "width": 0,
+   "from": 0,
+   "to": 0
+  },
+  "E": {
+   "width": 332,
+   "from": 235,
+   "to": 566
+  }
+ },
+ "walkable_fraction": 0.478
+}

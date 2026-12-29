@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_LOBBY, DISTRICT_GRIDS, TOWN_SPAWN, lobbyPath, lobbyWalkable } from "../src/index.js";
 
 describe("main city districts (art in 2026-12-26)", () => {
-  it("the market and 麵包谷 have walk grids", () => {
-    expect(Object.keys(DISTRICT_GRIDS).sort()).toEqual(["ch1", "market"]);
+  it("the market, 麵包谷 and 浮空學院 have walk grids", () => {
+    expect(Object.keys(DISTRICT_GRIDS).sort()).toEqual(["ch1", "ch2", "market"]);
+    expect(DISTRICT_GRIDS.ch2.x0).toBe(-48);
+    expect(DISTRICT_GRIDS.ch2.y0).toBe(-27);
     expect(DISTRICT_GRIDS.market.y0).toBe(-27);
     expect(DISTRICT_GRIDS.ch1.x0).toBe(-48);
   });
