@@ -13,10 +13,10 @@ const which = process.argv[2] ?? "both", times = process.argv[3] ?? "both";
 const W = 1376, H = 768;
 // [name, world x, world y]: a spot near each edge facing a closed district, and on each join
 export const SPOTS = process.env.SPOTS ? JSON.parse(process.env.SPOTS) : [
-  ["breadvalley-south", -688, H - 40],        // 麵包谷 → 住宅區 (not built)
-  ["plaza-south", 688, H - 40],                 // plaza → 天氣工坊 (ch4)
-  ["plaza-east", W - 40, 400],                  // plaza → 蝸牛鐵道 (ch3)
-  ["market-east", W - 40, -400],                // market → 對決場 (not built)
+  ["breadvalley-south", -688, H - 110],        // 麵包谷 → 住宅區 (not built)
+  ["plaza-south", 688, H - 110],                 // plaza → 天氣工坊 (ch4)
+  ["plaza-east", W - 110, 400],                  // plaza → 蝸牛鐵道 (ch3)
+  ["market-east", W - 110, -400],                // market → 對決場 (not built)
   ["join-breadvalley-plaza", 0, 520],           // 麵包谷 | plaza
   ["join-market-plaza", 900, 0],                // market | plaza
   ["join-academy-market", 0, -390],             // 浮空學院 | market

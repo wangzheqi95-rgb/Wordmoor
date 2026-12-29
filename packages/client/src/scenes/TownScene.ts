@@ -369,7 +369,7 @@ export class TownScene extends Phaser.Scene {
     }
     // closed districts (no art yet, or still under thick fog): a bank of fog over them, the open pictures fading into
     // it, the last stretch before it closed to feet, and a sign where a road runs into it (小黑 12/29)
-    const FOG_DEPTH = 5040, STOP = 110, SIGN_IN = 150;
+    const FOG_DEPTH = 5040, STOP = 96, SIGN_IN = 190;
     const nameOf = (d: (typeof CITY_DISTRICTS)[number]) => t((d.chapter > 0 ? `city.ch${d.chapter}` : `city.${d.id}`) as I18nKey);
     const fogged = (d: (typeof CITY_DISTRICTS)[number]) => d.chapter > 0 && districtFog(d, stars) >= 1;
     for (const P of pics.values()) {
@@ -416,16 +416,16 @@ export class TownScene extends Phaser.Scene {
             // one sign per opening, never two crowding each other where two pictures' edges meet
             if (u - run >= 48 && !signs.some((q) => Math.abs(q.x - c.x) < 320 && Math.abs(q.y - c.y) < 120)) {
               signs.push(c);
-              const label = this.world(text(this, c.x, c.y, `${nameOf(N.d)}・${t("city.notOpen")}`, 15, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2e1d10", 5).setDepth(FOG_DEPTH + 5));
-              const g = this.world(this.add.graphics().setDepth(FOG_DEPTH + 4));
+              const label = this.world(text(this, c.x, c.y, `${nameOf(N.d)}・${t("city.notOpen")}`, 15, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2e1d10", 5).setDepth(c.y + 13.1));
+              // a board standing on the road: sorted with the characters by its foot line
+              const g = this.world(this.add.graphics().setDepth(c.y + 13));
               g.fillStyle(0x5a3d26, 0.92).fillRoundedRect(c.x - label.width / 2 - 8, c.y - 13, label.width + 16, 26, 4).lineStyle(2, 0x2e1d10, 1).strokeRoundedRect(c.x - label.width / 2 - 8, c.y - 13, label.width + 16, 26, 4);
             }
             run = -1;
           }
         }
-        // the camera may look a little into the fog on this side
-        if (side === "n") by0 = Math.min(by0, o.y - FEATHER); if (side === "s") by1 = Math.max(by1, o.y + H + FEATHER);
-        if (side === "w") bx0 = Math.min(bx0, o.x - FEATHER); if (side === "e") bx1 = Math.max(bx1, o.x + W + FEATHER);
+        // the camera stops at the open pictures' edges: at most the fading strip shows (supervision 12/29: fog no
+        // more than about a quarter of the screen)
       }
     }
     this.cityBounds = { x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0 };
