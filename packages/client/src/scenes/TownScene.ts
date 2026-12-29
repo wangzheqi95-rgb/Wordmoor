@@ -7,7 +7,14 @@ import { addShade, buildLampPool, buildShafts, shadeAt, sunVector } from "../art
 import { WalkMask, type FineGrid } from "../town/walkMask";
 import { CITY_ART, CITY_SEAM_PROPS } from "../town/cityArt";
 import { seamBlend } from "../town/citySeams";
-import { FEATHER, FOG_SCALE, fogBank, fogFeather } from "../town/cityFog";
+/** Cloud shade beyond the city's open pictures (art thread cloud wall, 12/29). */
+const CLOUD_SHADE = 0xb5c9cf;
+/**
+ * The art thread's cloud walls (art-source/city/cloudwall/, 2-px cells, drawn 1:1 like the district pictures): which
+ * picture for which closed side, and the first fully solid row (column for E/W) counted from the open side's far end
+ * of the picture: S/E 92 from the top/left, N 175 and W 147 (their solid side is up/left).
+ */
+const CLOUD_WALL = { s: { n: "S", solid: 92 }, n: { n: "N", solid: 175 }, e: { n: "E", solid: 92 }, w: { n: "W", solid: 147 } } as const;
 import { music } from "../music";
 import {
   CHAT, CITY, CITY_DISTRICTS, CITY_SEAMS, TOWN_SPAWN, DEFAULT_LOBBY, districtFog, districtOrigin, dueCount, EMOTES, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, LOBBIES, lobbyOrDefault, lobbyReady, lobbyUnlocked, lobbyWalkable, type LobbyDef,
@@ -178,6 +185,7 @@ export class TownScene extends Phaser.Scene {
         for (const p of pieces) this.load.image(`city_${id}_${p.id}`, `assets/city/${id}/fg/${p.id}.webp`);
       }
       for (const p of CITY_SEAM_PROPS) this.load.image(`city_seam_${p.id}`, `assets/city/seams/${p.id}.webp`);
+      for (const n of ["S", "N", "E", "W"]) this.load.image(`cloudwall_${n}`, `assets/city/cloudwall/${n}.png`);
     }
   }
 
@@ -367,19 +375,17 @@ export class TownScene extends Phaser.Scene {
       const seams = CITY_SEAMS.filter((s) => open.has(s.district)).map((s) => s.px);
       this.walk = WalkMask.city(this.walk, -W, -H, W * 3, H * 3, parts, seams);
     }
-    // closed districts (no art yet, or still under thick fog): a bank of fog over them, the open pictures fading into
-    // it, the last stretch before it closed to feet, and a sign where a road runs into it (小黑 12/29)
-    const FOG_DEPTH = 5040, STOP = 96, SIGN_IN = 190;
+    // closed districts (no art yet, or still under thick fog): filled with the cloud shade, a wall of pixel clouds
+    // along each open picture's closed side, the last stretch before it closed to feet, and a sign where a road runs
+    // into it (小黑 12/29; supervision 12/29: art-thread cloud wall, 2-px cells like the district art, shade #B5C9CF
+    // beyond it, puffs reaching at least 48 px into the open picture so its straight edge never shows)
+    const FOG_DEPTH = 5040, STOP = 96, SIGN_IN = 190, OUT = 8, CAM_OUT = 40;
     const nameOf = (d: (typeof CITY_DISTRICTS)[number]) => t((d.chapter > 0 ? `city.ch${d.chapter}` : `city.${d.id}`) as I18nKey);
     const fogged = (d: (typeof CITY_DISTRICTS)[number]) => d.chapter > 0 && districtFog(d, stars) >= 1;
     for (const P of pics.values()) {
       if (P.open) continue;
       const o = districtOrigin(P.d);
-      if (!P.key) {
-        const tk = `cityfog_${P.d.id}`;
-        if (!this.textures.exists(tk)) this.textures.addCanvas(tk, fogBank(W, H, P.d.id.length * 977 + P.d.at[0] * 13 + P.d.at[1] * 7));
-        this.world(this.add.image(o.x, o.y, tk).setOrigin(0).setScale(FOG_SCALE).setDepth(FOG_DEPTH));
-      }
+      this.world(this.add.rectangle(o.x, o.y, W, H, CLOUD_SHADE).setOrigin(0).setDepth(FOG_DEPTH - 1));
       if (P.d.chapter !== 0) {
         const cx = o.x + W / 2, cy = o.y + H / 2;
         this.world(text(this, cx, cy - 22, nameOf(P.d), 44, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2e1d10", 8).setDepth(FOG_DEPTH + 6));
@@ -387,20 +393,32 @@ export class TownScene extends Phaser.Scene {
       }
     }
     const signs: { x: number; y: number }[] = [];
+    const closedBeyond = { n: false, s: false, e: false, w: false };
     let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
     for (const P of pics.values()) {
       if (!P.open) continue;
       const o = districtOrigin(P.d);
       bx0 = Math.min(bx0, o.x); by0 = Math.min(by0, o.y); bx1 = Math.max(bx1, o.x + W); by1 = Math.max(by1, o.y + H);
+    }
+    for (const P of pics.values()) {
+      if (!P.open) continue;
+      const o = districtOrigin(P.d);
       for (const side of ["n", "s", "e", "w"] as const) {
         const [dx, dy] = side === "n" ? [0, -1] : side === "s" ? [0, 1] : side === "e" ? [1, 0] : [-1, 0];
         const N = at(P.d.at[0] + dx, P.d.at[1] + dy);
         if (!N || N.open) continue; // the edge of the world, or an open neighbour
         const vertical = side === "e" || side === "w";
-        const tk = `cityfeather_${P.d.id}_${side}`;
-        if (!this.textures.exists(tk)) this.textures.addCanvas(tk, fogFeather(vertical ? H : W, side, P.d.id.length * 61 + "nsew".indexOf(side) * 17 + 5));
-        const fx = side === "e" ? o.x + W - FEATHER : o.x, fy = side === "s" ? o.y + H - FEATHER : o.y;
-        this.world(this.add.image(fx, fy, tk).setOrigin(0).setScale(FOG_SCALE).setDepth(FOG_DEPTH));
+        if ((side === "n" && o.y === by0) || (side === "s" && o.y + H === by1) || (side === "w" && o.x === bx0) || (side === "e" && o.x + W === bx1)) closedBeyond[side] = true;
+        // the wall: tiled along the edge from a different place on each side (no repeat lines up), its first
+        // solid row OUT px outside the edge, so the puffs lie over the open picture's ground
+        const wall = CLOUD_WALL[side], key = `cloudwall_${wall.n}`;
+        if (this.textures.exists(key)) {
+          const len = vertical ? H : W, rnd = new Phaser.Math.RandomDataGenerator([P.d.id + side]);
+          const x = side === "e" ? o.x + W + OUT - wall.solid : side === "w" ? o.x - OUT - wall.solid : o.x;
+          const y = side === "s" ? o.y + H + OUT - wall.solid : side === "n" ? o.y - OUT - wall.solid : o.y;
+          const ts = this.world(this.add.tileSprite(x, y, vertical ? 240 : len, vertical ? len : 240, key).setOrigin(0).setDepth(FOG_DEPTH));
+          if (vertical) ts.tilePositionY = rnd.between(0, 511); else ts.tilePositionX = rnd.between(0, 511);
+        }
         // feet stop STOP px before the edge
         const r = side === "n" ? [o.x, o.y, W, STOP] : side === "s" ? [o.x, o.y + H - STOP, W, STOP] : side === "e" ? [o.x + W - STOP, o.y, STOP, H] : [o.x, o.y, STOP, H];
         this.walk.block(r[0], r[1], r[2], r[3]);
@@ -414,7 +432,7 @@ export class TownScene extends Phaser.Scene {
           if (!ok && run >= 0) {
             const c = line((run + u) / 2 - 4);
             // one sign per opening, never two crowding each other where two pictures' edges meet
-            if (u - run >= 48 && !signs.some((q) => Math.abs(q.x - c.x) < 320 && Math.abs(q.y - c.y) < 120)) {
+            if (u - run >= 48 && !signs.some((q) => Math.hypot(q.x - c.x, q.y - c.y) < 320)) {
               signs.push(c);
               const label = this.world(text(this, c.x, c.y, `${nameOf(N.d)}・${t("city.notOpen")}`, 15, { origin: 0.5, color: "#fff6dc", bold: true }).setStroke("#2e1d10", 5).setDepth(c.y + 13.1));
               // a board standing on the road: sorted with the characters by its foot line
@@ -424,10 +442,14 @@ export class TownScene extends Phaser.Scene {
             run = -1;
           }
         }
-        // the camera stops at the open pictures' edges: at most the fading strip shows (supervision 12/29: fog no
-        // more than about a quarter of the screen)
       }
     }
+    // the camera stops a little past the open pictures where clouds lie beyond, so the wall reads as clouds and
+    // not as the end of a picture (supervision 12/29: clouds at most about a quarter of the screen)
+    if (closedBeyond.w) bx0 -= CAM_OUT;
+    if (closedBeyond.n) by0 -= CAM_OUT;
+    if (closedBeyond.e) bx1 += CAM_OUT;
+    if (closedBeyond.s) by1 += CAM_OUT;
     this.cityBounds = { x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0 };
   }
 

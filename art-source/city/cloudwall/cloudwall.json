@@ -1,0 +1,15 @@
+{
+ "S": "cloudwall-S.png 512×240，放南緣：雲團朝上（朝地圖內側），下方 66px 以上是實心 #B5C9CF；左右無縫，沿 x 重複鋪。陰影帶上緣是一排較小的雲團，沒有直線",
+ "N": "cloudwall-N.png 512×240，放北緣：上方是實心 #B5C9CF，雲團朝下垂、亮面在左上；左右無縫，沿 x 重複鋪（Flow 另產，不是 S 翻轉）",
+ "E": "cloudwall-E.png 240×512，放東緣：右側是實心 #B5C9CF，左緣是一列正立的雲團（亮面在左上）；上下無縫，沿 y 重複鋪（Flow 另產直圖，不是 S 旋轉）",
+ "W": "cloudwall-W.png＝E 水平翻轉，放西緣，雲團朝右；沿 y 重複鋪",
+ "anchor": "S 對齊圖下緣、N 對齊圖上緣、E 對齊圖右緣、W 對齊圖左緣；實心一側往畫面外延伸時用 #B5C9CF 補滿",
+ "scale": "示意圖用 ×2 最近鄰",
+ "pixel": "2px 格，5 色（#F5EDE0 #E2D8CA #CFD5CF #B5C9CF，描邊 #B0AAA5），alpha 只有 0/255",
+ "source": "S: raw/cloudwall-1.png；N: raw/cloudwallN2-1.png；E: raw/cloudwallE-0.png（Flow，附第 2 章雲圖當畫風參考），mkwall.py 轉檔（參數：無＝S、flip＝N、rot＝E）",
+ "mocks": [
+  "cloudwall-mock-breadvalley-south.png",
+  "cloudwall-mock-market-north.png（無北緣實機截圖，用市集底圖約 1.25 倍自拼）",
+  "cloudwall-mock-plaza-east.png"
+ ]
+}
