@@ -1353,8 +1353,8 @@
     {
       "id": "mapScroll",
       "file": "monstersC/mapScroll.png",
-      "frameWidth": 141,
-      "frameHeight": 183
+      "frameWidth": 192,
+      "frameHeight": 204
     },
     {
       "id": "paperBat",
@@ -1425,8 +1425,8 @@
     {
       "id": "ticketMoth",
       "file": "monstersC/ticketMoth.png",
-      "frameWidth": 137,
-      "frameHeight": 102
+      "frameWidth": 202,
+      "frameHeight": 201
     },
     {
       "id": "waxCrab",

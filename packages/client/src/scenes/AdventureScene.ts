@@ -34,8 +34,9 @@ export const MAPS: Record<string, { key: string; spots: [number, number][]; clea
   // 浮空學院 map (art thread 2026-12-27): paper-plane bridge, blackboard classroom, flying-book library, gear clock tower,
   // two mixed clearings, the clock spire (boss); centres from the art line's clearings json
   ch2: { key: "bg_chapter2_map", spots: [[213, 623], [427, 521], [482, 300], [652, 410], [906, 538], [890, 300], [1088, 336]] },
-  // small station, bus stop, by the river, shops, park, hospital, big station platform (boss; the map has six clearings)
-  ch3: { key: "bg_chapter3_map", spots: [[405, 140], [128, 345], [160, 630], [1238, 155], [1055, 345], [910, 625], [1215, 690]] },
+  // 蝸牛鐵道 map (art thread 2026-12-29): snail-shell platform, map square, walking bridge, cloud shop street, lamp
+  // square and shell top (mixed), the snail terminal (boss); centres from the art line's clearings json
+  ch3: { key: "bg_chapter3_map", spots: [[281, 608], [412, 505], [448, 326], [698, 479], [865, 570], [891, 217], [1084, 287]] },
   // spring meadow, spring path, sunflowers, forest by the stream, autumn grove, snowfield, windmill hilltop (boss)
   ch4: { key: "bg_chapter4_map", spots: [[200, 240], [165, 640], [525, 630], [620, 245], [885, 425], [1210, 645], [1220, 205]] },
 };
