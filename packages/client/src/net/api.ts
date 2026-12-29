@@ -46,7 +46,10 @@ export async function ensureAccount(native: NativeLang): Promise<NonNullable<typ
 export async function fetchProfile(): Promise<ProfileResponse | null> {
   if (!state.account) return null;
   try {
-    return await req<ProfileResponse>("/api/me", {}, 2500);
+    const p = await req<ProfileResponse>("/api/me", {}, 2500);
+    // signed in on another device since: remember it here too (the title screen shows it)
+    if (state.account && p.linked !== undefined && !!state.account.linked !== p.linked) { state.account.linked = p.linked; save(); }
+    return p;
   } catch {
     return null;
   }

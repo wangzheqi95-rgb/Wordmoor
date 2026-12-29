@@ -18,6 +18,7 @@ import { ArtSampleScene } from "./scenes/ArtSampleScene";
 import { BackdropScene } from "./scenes/BackdropScene";
 import { TitleScene } from "./scenes/TitleScene";
 import { installMusicHooks } from "./music";
+import { finishLoginFromUrl } from "./net/login";
 import { AvatarScene } from "./scenes/AvatarScene";
 
 // Pick a landscape or portrait virtual resolution once, from the device shape. The short side is
@@ -59,3 +60,6 @@ window.addEventListener("resize", () => {
 });
 
 installMusicHooks();
+
+// back from Google / an email sign-in link: hand the login to our server (the token is removed from the address bar)
+void finishLoginFromUrl();

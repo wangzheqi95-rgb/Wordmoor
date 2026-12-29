@@ -81,3 +81,9 @@ export function wakeServer(fresh = false): Promise<boolean> {
 
 /** Note a successful request, so later calls skip the health ping for a while. */
 export function markAwake(): void { awakeAt = Date.now(); }
+
+/** A short message in the same top banner (e.g. the result of signing in, which happens before any scene asks). */
+export function notice(text: string, ms = 5000): void {
+  showBanner(text);
+  setTimeout(() => { if (banner?.textContent === text) showBanner(null); }, ms);
+}

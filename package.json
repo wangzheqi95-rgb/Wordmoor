@@ -36,6 +36,7 @@
     "e2e:save": "node e2e/save.mjs",
     "e2e:review": "node e2e/review.mjs",
     "e2e:wake": "node e2e/wake.mjs",
+    "e2e:login": "tsx e2e/login.mjs",
     "dev:client": "npm run dev -w @lingo/client",
     "art:import": "tsx packages/tools/src/importStyleA.ts",
     "art:avatar": "tsx packages/tools/src/importAvatar.ts",

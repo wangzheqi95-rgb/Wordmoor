@@ -10,7 +10,7 @@ export interface LocalState {
   bands: Partial<Record<LearningLang, Cefr>>;
   review: Partial<Record<LearningLang, ReviewItem[]>>;
   /** Guest account issued by the server (online play). */
-  account: { userId: string; token: string; name: string } | null;
+  account: { userId: string; token: string; name: string; /** signed in with Google or an email link (12/29) */ linked?: boolean } | null;
   settings: ClientSettings;
   /** The player's look (made on the avatar page); null until made. */
   avatar: AvatarConfig | null;

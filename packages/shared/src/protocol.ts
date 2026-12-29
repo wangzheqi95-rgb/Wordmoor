@@ -141,6 +141,8 @@ export interface ProfileResponse {
   gamesPlayed: number;
   earnedToday: number;
   dailyCap: number;
+  /** Signed in with Google or an email link (Supabase Auth), so the progress is kept beyond this device. */
+  linked?: boolean;
   xp: number;
   level: number;
   bands: Partial<Record<LearningLang, Cefr>>;

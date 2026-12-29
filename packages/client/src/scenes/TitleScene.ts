@@ -16,6 +16,7 @@ import { ageGroupFrom, type AgeGroup } from "@lingo/shared";
 import { t } from "../i18n";
 import { motionOK, save, state } from "../state";
 import { button, text } from "../ui";
+import { isSignedIn, loginAvailable, sendEmailLink, startGoogleLogin } from "../net/login";
 
 const DOZE_AFTER_MS = 6000;
 
@@ -87,7 +88,7 @@ export class TitleScene extends Phaser.Scene {
     const bw = Math.min(300, W - 60), by = Math.max(hy + 60, H - 118);
     const start = button(this, W / 2, by, bw, 56, t("title.start"), () => this.start(), 22);
     start.container.setDepth(1e5);
-    const login = button(this, W / 2, by + 64, bw * 0.7, 40, t("title.login"), () => this.toast(t("title.loginSoon")), 16);
+    const login = button(this, W / 2, by + 64, bw * 0.7, 40, t("title.login"), () => this.openLogin(), 16);
     login.container.setDepth(1e5);
   }
 
@@ -131,7 +132,7 @@ export class TitleScene extends Phaser.Scene {
 
     const bw = Math.min(300, W - 60), by = portrait ? H - 150 : H - 112;
     button(this, W / 2, by, bw, 56, t("title.start"), () => this.start(), 22).container.setDepth(1e5);
-    button(this, W / 2, by + 64, bw * 0.7, 40, t("title.login"), () => this.toast(t("title.loginSoon")), 16).container.setDepth(1e5);
+    button(this, W / 2, by + 64, bw * 0.7, 40, t("title.login"), () => this.openLogin(), 16).container.setDepth(1e5);
   }
 
   /** Continue the first-run steps (also used by tests); the age check comes first (design doc §1.1). */
@@ -154,6 +155,47 @@ export class TitleScene extends Phaser.Scene {
    * Birth year and month only, no preset values, nothing that hints at an age limit (design doc §1.1).
    * Plain HTML selects over the canvas: native pickers on phones, keyboard friendly.
    */
+  /** Sign in (Google or an email link) so the progress is kept beyond this device (12/29). */
+  private openLogin(): void {
+    if (!loginAvailable()) { this.toast(t(state.ageGroup === "child" ? "login.childNo" : "title.loginSoon")); return; }
+    if (isSignedIn()) { this.toast(t("login.linked")); return; }
+    if (document.getElementById("wm-login")) return;
+    const box = document.createElement("div");
+    box.id = "wm-login";
+    box.setAttribute("role", "dialog");
+    Object.assign(box.style, {
+      position: "fixed", left: "50%", top: "50%", transform: "translate(-50%,-50%)", zIndex: "1000",
+      background: "#2F2718", color: "#EFE6C8", border: "3px solid #1a1423", boxShadow: "0 0 0 3px #8A6A3A inset",
+      padding: "18px 20px", font: "16px system-ui, sans-serif", textAlign: "center", width: "min(340px, 88vw)",
+    } as CSSStyleDeclaration);
+    const btn = "font-size:17px;padding:10px 12px;margin:6px 0;width:100%;min-height:44px;border:2px solid #1a1423;cursor:pointer";
+    box.innerHTML = `<div style="font-weight:bold;font-size:18px;margin-bottom:6px">${t("login.title")}</div>
+      <div style="font-size:14px;margin-bottom:12px;opacity:.9">${t("login.why")}</div>
+      <button id="wm-login-g" style="${btn};background:#EFE6C8;color:#1a1423">${t("login.google")}</button>
+      <div style="margin:10px 0 4px;opacity:.6">—</div>
+      <input id="wm-login-e" type="email" autocomplete="email" maxlength="254" placeholder="${t("login.email")}"
+        style="font-size:17px;padding:9px;width:100%;box-sizing:border-box;min-height:44px;background:#EFE6C8;color:#1a1423;border:2px solid #1a1423">
+      <button id="wm-login-s" style="${btn};background:#f5b453;color:#1a1423">${t("login.send")}</button>
+      <div id="wm-login-msg" role="status" style="min-height:20px;color:#f5d28a;font-size:14px;margin:6px 0"></div>
+      <button id="wm-login-x" style="font-size:15px;padding:6px 18px;min-height:44px;background:transparent;color:#EFE6C8;border:2px solid #8A6A3A;cursor:pointer">${t("login.close")}</button>`;
+    document.body.appendChild(box);
+    const close = () => box.remove();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, close);
+    const $ = <T extends HTMLElement>(id: string) => box.querySelector(`#${id}`) as T;
+    const msg = (s: string) => { $<HTMLDivElement>("wm-login-msg").textContent = s; };
+    $<HTMLButtonElement>("wm-login-x").onclick = close;
+    $<HTMLButtonElement>("wm-login-g").onclick = () => startGoogleLogin();
+    const send = async () => {
+      const b = $<HTMLButtonElement>("wm-login-s");
+      b.disabled = true;
+      const r = await sendEmailLink($<HTMLInputElement>("wm-login-e").value);
+      b.disabled = false;
+      msg(t(r === "sent" ? "login.sent" : r === "bad-email" ? "login.badEmail" : "login.failed"));
+    };
+    $<HTMLButtonElement>("wm-login-s").onclick = () => void send();
+    $<HTMLInputElement>("wm-login-e").onkeydown = (e) => { if (e.key === "Enter") void send(); };
+  }
+
   private openAgeForm(): void {
     if (document.getElementById("wm-age")) return;
     const box = document.createElement("div");

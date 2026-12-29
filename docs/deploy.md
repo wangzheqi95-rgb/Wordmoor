@@ -23,7 +23,15 @@
 1. 建專案，區域選 Singapore（和 Render 同區）。
 2. 「Connect」→ 複製 **Session pooler** 連線字串（Render 只能連 IPv4，直接連線是 IPv6），把 `[YOUR-PASSWORD]` 換成資料庫密碼。這串就是 `DATABASE_URL`。
 3. 「Database settings」→ SSL 下載憑證，整份內容就是 `DATABASE_CA`。
-4. 開正式登入時才需要：Project settings → JWT keys 的 JWT secret，就是 `SUPABASE_JWT_SECRET`。
+4. 專案網址（`https://<專案>.supabase.co`）就是 `SUPABASE_URL`（伺服器用它驗證登入）；舊專案若還用 JWT secret，也可以填 `SUPABASE_JWT_SECRET`。
+5. 網頁建置要的公開值：`VITE_SUPABASE_URL`（同上）、`VITE_SUPABASE_ANON_KEY`（Project settings → API keys 的 anon / publishable key，這把是公開的，不是 service role）。
+
+### 登入設定（小黑在 Supabase 後台）
+
+- Authentication → URL Configuration：Site URL 和 Redirect URLs 填 Cloudflare Pages 的網址（內測期也加 `http://127.0.0.1:5280`）。
+- Google 登入：在 Google Cloud Console 建一個 OAuth 用戶端（網頁應用程式，免費），授權的重新導向 URI 填 Supabase 給的 callback（`https://<專案>.supabase.co/auth/v1/callback`），再把用戶端 ID 和密鑰貼到 Supabase → Authentication → Providers → Google。
+- Email 登入連結：Supabase 內建寄信只寄給專案成員、每小時很少封，給真正玩家用要接自己的寄信服務（Authentication → SMTP Settings，例如 Resend 免費方案每月 3,000 封）。內測只有親友可以先只開 Google。
+- 遊戲不存 Supabase 的登入狀態，只把一次性的 access token 交給伺服器換成遊戲帳號；未滿 13 歲不顯示登入。
 
 ### 2. Render（小黑註冊，主線協助）
 
@@ -41,5 +49,6 @@
 
 ## 檢查
 
+- `npm run e2e:login`：用模擬的 Supabase 跑 Google 登入、Email 連結、第二台裝置登入同一帳號。
 - `npm run e2e:wake`：伺服器睡著時顯示喚醒中、醒來自動進主城、伺服器重開後自動回主城。
 - `packages/server/.env.example`：所有環境變數的說明。

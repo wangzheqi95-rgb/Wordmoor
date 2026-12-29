@@ -22,6 +22,8 @@ services:
         sync: false
       - key: DATABASE_CA
         sync: false
+      - key: SUPABASE_URL
+        sync: false
       - key: SUPABASE_JWT_SECRET
         sync: false
       - key: CORS_ORIGINS

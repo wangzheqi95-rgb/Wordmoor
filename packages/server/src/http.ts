@@ -61,6 +61,7 @@ export function createHttpApp(c: AppContext): express.Express {
       earnedToday: u.daily.earned, dailyCap: ECONOMY.dailyCap, xp: u.xp, level: levelForXp(u.xp), bands: u.bands, house: u.house,
       goals: u.goals,
       adventure: u.adventure ?? {},
+      linked: !!u.authUserId,
     };
     res.json(body);
   });
