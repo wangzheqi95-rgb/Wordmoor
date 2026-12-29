@@ -11,6 +11,7 @@ import type { AppContext } from "./context.js";
 import { mountShopRoutes } from "./shopRoutes.js";
 import { mountFriendRoutes } from "./friendsRoutes.js";
 import { mountAccountRoutes } from "./accountRoutes.js";
+import { mountAdminRoutes } from "./adminRoutes.js";
 import { withUserLock } from "./locks.js";
 
 /** Review sync limits: items / records per request (the body limit is small), cards and records kept per language. */
@@ -21,6 +22,8 @@ export const PLACEMENT_RETAKE_DAYS = 7;
 export function createHttpApp(c: AppContext): express.Express {
   const app = express();
   app.disable("x-powered-by");
+  // behind the host's proxy (Render, Fly…): the player's address is in X-Forwarded-For; per-IP limits need it
+  if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
   app.use(cors({ origin: c.config.corsOrigins === "*" ? true : c.config.corsOrigins }));
   app.use(express.json({ limit: "16kb" }));
 
@@ -209,6 +212,7 @@ export function createHttpApp(c: AppContext): express.Express {
   mountShopRoutes(app, c, auth);
   mountFriendRoutes(app, c, auth);
   mountAccountRoutes(app, c, auth);
+  mountAdminRoutes(app, c);
 
   return app;
 }

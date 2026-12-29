@@ -48,7 +48,9 @@ export async function createGuest(repo: Repository, native: unknown, ageGroup?: 
 
 export async function userFromToken(repo: Repository, token: unknown): Promise<UserRecord | null> {
   if (typeof token !== "string" || token.length < 20 || token.length > 200) return null;
-  return repo.findUserByTokenHash(hashToken(token));
+  const u = await repo.findUserByTokenHash(hashToken(token));
+  // banned by a moderator: no online play until the ban ends
+  return u && (u.flags.bannedUntil ?? 0) > Date.now() ? null : u;
 }
 
 /** Reset daily counters when the UTC day changes, and soft-reset ratings when a new season starts. */

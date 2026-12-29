@@ -95,6 +95,25 @@ export class PostgresRepository implements Repository {
     return withDefaults(u);
   }
 
+  async listForModeration(opts: { q?: string; limit: number; now: number }): Promise<UserRecord[]> {
+    const q = opts.q?.trim();
+    const limit = Math.max(1, Math.min(100, opts.limit));
+    const { rows } = q
+      ? await this.db.query<{ id: string }>(
+        `select id from users where id::text = $1 or name ilike '%' || $2 || '%' order by last_seen_at desc limit $3`,
+        [q, q.replace(/[\\%_]/g, (m) => `\\${m}`), limit])
+      : await this.db.query<{ id: string }>(
+        `select id from users where
+           coalesce(jsonb_array_length(case when jsonb_typeof(flags->'reports') = 'array' then flags->'reports' end), 0) > 0
+           or coalesce((flags->>'mutedUntil')::bigint, 0) > $1 or coalesce((flags->>'bannedUntil')::bigint, 0) > $1
+           or coalesce((flags->>'underReview')::boolean, false)
+         order by last_seen_at desc limit $2`, [opts.now, limit]);
+    const out: UserRecord[] = [];
+    for (const r of rows) { const u = await this.getUser(r.id); if (u) out.push(u); }
+    if (!q) { const weekAgo = opts.now - 7 * 86_400_000; return out.filter((u) => (u.flags.reports ?? []).some((x) => x.at > weekAgo) || (u.flags.mutedUntil ?? 0) > opts.now || (u.flags.bannedUntil ?? 0) > opts.now || !!u.flags.underReview); }
+    return out;
+  }
+
   getUser(id: string): Promise<UserRecord | null> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return Promise.resolve(null); // not a uuid: avoid a SQL cast error
     return this.load("id", id);

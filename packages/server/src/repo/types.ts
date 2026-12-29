@@ -36,7 +36,12 @@ export interface UserRecord {
     /** Moderator cleared the account. */
     reviewed: boolean;
     mutedUntil?: number;
-    reports?: { by: string; at: number }[];
+    /** Chat reports (kept 7 days): who, when, and the reported line. */
+    reports?: { by: string; at: number; text?: string }[];
+    /** Set by a moderator: the account cannot sign in or play online until then (ms). */
+    bannedUntil?: number;
+    /** Moderator actions on this account, newest last (kept 20). */
+    modLog?: { at: number; action: string; note?: string }[];
   };
   house: HouseState;
   social: SocialState;
@@ -127,5 +132,10 @@ export interface Repository {
   countMatchesBetween(a: string, b: string, since: number): Promise<number>;
   /** Top ratings for a language among players active in `season`. */
   leaderboard(lang: LearningLang, limit: number, season: number): Promise<LeaderboardRow[]>;
+  /**
+   * Moderation queue: with `q`, accounts whose id equals it or whose name contains it; without, accounts with
+   * recent reports, a mute, a ban or an anti-cheat review flag. Most recently seen first.
+   */
+  listForModeration(opts: { q?: string; limit: number; now: number }): Promise<UserRecord[]>;
   close(): Promise<void>;
 }

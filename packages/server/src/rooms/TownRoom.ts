@@ -227,11 +227,12 @@ export class TownRoom extends Room {
         const target = await repo.getUser(b.from);
         if (!target) return;
         const now = Date.now();
-        const reports = (target.flags.reports ?? []).filter((r) => now - r.at < DAY && r.by !== me.player.id);
-        reports.push({ by: me.player.id, at: now });
-        target.flags.reports = reports;
+        // kept 7 days with the reported line, for the moderators (admin page); one report per reporter per day
+        const reports = (target.flags.reports ?? []).filter((r) => now - r.at < 7 * DAY && !(r.by === me.player.id && now - r.at < DAY));
+        reports.push({ by: me.player.id, at: now, ...(b.text ? { text: b.text.slice(0, 200) } : {}) });
+        target.flags.reports = reports.slice(-30);
         // Distinct reporters within 24h auto-mute for a day pending moderator review.
-        if (reports.length >= CHAT.autoMuteReports) target.flags.mutedUntil = now + DAY;
+        if (new Set(reports.filter((r) => now - r.at < DAY).map((r) => r.by)).size >= CHAT.autoMuteReports) target.flags.mutedUntil = now + DAY;
         await repo.saveUser(target);
       });
     }

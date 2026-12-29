@@ -47,8 +47,14 @@
 - 環境變數：`NODE_VERSION=22`、`VITE_SERVER_URL=wss://<Render 網址主機名>`、`VITE_SERVER_SLEEPS=1`
 - 部署後把 Pages 網址填回 Render 的 `CORS_ORIGINS`。
 
+## 營運頁與錯誤回報
+
+- 營運頁：`https://<Render 網址>/admin`。小黑在 Render 的環境變數設 `ADMIN_TOKEN`（24 個字以上的隨機長字串，只有小黑知道），沒設這頁就不存在。可以用名字或 ID 查玩家、看近 7 天被檢舉的那句話、禁言、停權（停權期間該帳號不能上線）、清除作弊嫌疑；每次處理都記在該玩家的處理紀錄。打錯密碼 10 次會鎖 15 分鐘。
+- 錯誤回報：正式版遊戲遇到沒接住的錯誤，會把錯誤訊息、發生的畫面和瀏覽器名稱送回伺服器（不含存檔和帳號），寫進 Render 的 Logs，營運頁也看得到最近 200 種。不需要另外付費的錯誤服務。
+
 ## 檢查
 
+- `npm run e2e:admin`：營運頁登入、查玩家、禁言、看錯誤回報。
 - `npm run e2e:login`：用模擬的 Supabase 跑 Google 登入、Email 連結、第二台裝置登入同一帳號。
 - `npm run e2e:wake`：伺服器睡著時顯示喚醒中、醒來自動進主城、伺服器重開後自動回主城。
 - `packages/server/.env.example`：所有環境變數的說明。

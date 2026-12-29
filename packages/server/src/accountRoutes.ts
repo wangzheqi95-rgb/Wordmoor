@@ -40,6 +40,7 @@ export function mountAccountRoutes(app: express.Express, c: AppContext, auth: Au
     if (!claims) { res.status(401).json({ error: "bad-login" }); return; }
     const found = await c.repo.findUserByAuthId(claims.sub);
     if (!found) { res.status(404).json({ error: "no-linked-account" }); return; }
+    if ((found.flags.bannedUntil ?? 0) > Date.now()) { res.status(403).json({ error: "banned", until: found.flags.bannedUntil }); return; }
     const token = newToken();
     // One active game token per account: logging in elsewhere signs the old device out.
     await withUserLock(found.id, async () => {

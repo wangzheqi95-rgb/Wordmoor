@@ -19,6 +19,7 @@ import { BackdropScene } from "./scenes/BackdropScene";
 import { TitleScene } from "./scenes/TitleScene";
 import { installMusicHooks } from "./music";
 import { finishLoginFromUrl } from "./net/login";
+import { installErrorReports } from "./net/errorReport";
 import { AvatarScene } from "./scenes/AvatarScene";
 
 // Pick a landscape or portrait virtual resolution once, from the device shape. The short side is
@@ -40,6 +41,9 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [BootScene, TitleScene, AvatarScene, LanguageScene, PlacementScene, MenuScene, BattleScene, ResultScene, ReviewScene, SpellScene, AdventureScene, PracticeScene, HouseScene, ShopScene, LeaderboardScene, SettingsScene, TownScene, ArtSampleScene, BackdropScene],
 });
+
+// uncaught errors in the released game go to our server (operations page and host logs)
+if (import.meta.env.PROD) installErrorReports(() => game.scene.getScenes(true)[0]?.scene.key);
 
 // Expose for automated browser tests / debugging.
 (window as unknown as { __game: Phaser.Game }).__game = game;

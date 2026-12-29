@@ -18,6 +18,10 @@ services:
         value: "1"
       - key: DATABASE_POOL_MAX
         value: "5"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ADMIN_TOKEN
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_CA

@@ -96,6 +96,15 @@ export class LocalJsonRepository implements Repository {
       .slice(0, limit);
   }
 
+  async listForModeration(opts: { q?: string; limit: number; now: number }): Promise<UserRecord[]> {
+    const q = opts.q?.trim().toLowerCase();
+    const weekAgo = opts.now - 7 * 86_400_000;
+    const hit = (u: UserRecord) => q
+      ? u.id === q || u.name.toLowerCase().includes(q)
+      : (u.flags.reports ?? []).some((r) => r.at > weekAgo) || (u.flags.mutedUntil ?? 0) > opts.now || (u.flags.bannedUntil ?? 0) > opts.now || !!u.flags.underReview;
+    return Object.values(this.db.users).filter(hit).sort((a, b) => b.lastSeenAt - a.lastSeenAt).slice(0, opts.limit).map((u) => this.clone(u));
+  }
+
   async close(): Promise<void> {
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     this.flush();
