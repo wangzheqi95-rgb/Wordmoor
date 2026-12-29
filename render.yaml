@@ -1,0 +1,28 @@
+# Render Blueprint: the game server on the free plan (closed beta, 12/29).
+# Free plan: sleeps after ~15 min without traffic (first visit then waits ~1 min; the client shows
+# "waking the server"), may restart at any time, no persistent disk. All player data is in Supabase.
+# Secrets (sync: false) are typed into the Render dashboard by the owner, never committed.
+services:
+  - type: web
+    name: wordmoor-server
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: REPO
+        value: postgres
+      - key: RUN_MIGRATIONS
+        value: "1"
+      - key: DATABASE_POOL_MAX
+        value: "5"
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_CA
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

@@ -2,7 +2,7 @@ import { Room, type Client } from "colyseus";
 import {
   CHAT, EMOTES, utcDayKey, isLearningLang, isNativeLang, isNearby, PRESET_PHRASES, takeToken, TOWN, TOWN_MSG,
   feetInCell, DEFAULT_LOBBY, lobbyOrDefault, lobbySpawn, lobbyWalkable, questionLevels, cefrCompatible, validateChatText, type Bucket, type ChatBubble, type ChatModeration,
-  type ChatSend, type FriendAction, type InviteAnswer, type LearningLang, type NativeLang, type TownPlayer,
+  type ChatSend, type FriendAction, type InviteAnswer, type LearningLang, type NativeLang, type TownPlayer, SEAT_REPLACED_CODE,
 } from "@lingo/shared";
 import { randomUUID } from "node:crypto";
 import { userFromToken } from "../auth.js";
@@ -67,7 +67,7 @@ export class TownRoom extends Room {
     const native: NativeLang = isNativeLang(options?.native) ? options.native : user.native;
     // One presence per account: a second tab replaces the first.
     const old = online.get(user.id);
-    if (old) old.client.leave(4001);
+    if (old) old.client.leave(SEAT_REPLACED_CODE);
     const player: TownPlayer = { id: user.id, name: user.name, ...lobbySpawn(this.lobby, options?.at, options?.pos), sprite: "hero_town", learning, native };
     const me: Present = { player, client, room: this, lastStep: 0, blocked: new Set(user.social.blocked), chatFreeText: user.settings.chatFreeText, seen: new Set() };
     client.userData = { userId: user.id };

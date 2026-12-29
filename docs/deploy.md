@@ -1,0 +1,45 @@
+# 部署（內測：Render 免費版＋Cloudflare Pages＋Supabase）
+
+2026-12-29 定：內測先用免費方案，公開上線前再評估付費。帳號註冊、付款、密碼與金鑰都由小黑本人在各家網站操作，金鑰不貼進對話、不提交到 repo。
+
+| 部分 | 放哪裡 | 費用 |
+| --- | --- | --- |
+| 遊戲伺服器（API＋對戰＋主城） | Render 免費 web service（`render.yaml`、`Dockerfile`） | 免費 |
+| 網頁（遊戲本體） | Cloudflare Pages | 免費 |
+| 玩家資料、登入 | Supabase | 免費版 |
+
+## Render 免費版的限制與對策
+
+- 15 分鐘沒有流量會休眠，下一個玩家要等約 1 分鐘：網頁顯示「伺服器喚醒中…（約 1 分鐘）」，醒了自動繼續（`packages/client/src/net/wake.ts`，網頁建置時要設 `VITE_SERVER_SLEEPS=1`）。
+- 隨時可能重開：主城自動重新連線回原位（`TownScene`）；對戰進行中遇到重開，那一場會中斷。
+- 沒有永久磁碟：資料一律存 Supabase。`NODE_ENV=production` 沒設 `REPO=postgres` 時伺服器拒絕啟動。
+- 資料庫結構更新（`supabase/migrations`）在 `RUN_MIGRATIONS=1` 時自動套用，每個檔只套一次（記在 `schema_migrations` 表），重開不會重跑。
+- 換主機：`Dockerfile` 在任何能跑容器的主機都能用（Fly.io、Railway、VPS），環境變數照搬即可。
+
+## 步驟
+
+### 1. Supabase（小黑）
+
+1. 建專案，區域選 Singapore（和 Render 同區）。
+2. 「Connect」→ 複製 **Session pooler** 連線字串（Render 只能連 IPv4，直接連線是 IPv6），把 `[YOUR-PASSWORD]` 換成資料庫密碼。這串就是 `DATABASE_URL`。
+3. 「Database settings」→ SSL 下載憑證，整份內容就是 `DATABASE_CA`。
+4. 開正式登入時才需要：Project settings → JWT keys 的 JWT secret，就是 `SUPABASE_JWT_SECRET`。
+
+### 2. Render（小黑註冊，主線協助）
+
+1. 用 GitHub 登入 Render，授權讀取 `Wordmoor` repo。
+2. New → Blueprint → 選這個 repo，Render 會讀 `render.yaml` 建立 `wordmoor-server`。
+3. 依提示填 `DATABASE_URL`、`DATABASE_CA`、`CORS_ORIGINS`（先填 Cloudflare Pages 給的網址），`SUPABASE_JWT_SECRET` 可先空著。
+4. 部署完成後開 `https://wordmoor-server.onrender.com/api/health`（實際網址以 Render 顯示為準），看到 `{"ok":true}` 就好了。
+
+### 3. Cloudflare Pages（小黑在 Cloudflare 連 GitHub，主線協助）
+
+- Build command：`npm ci && npm run build`
+- Build output directory：`packages/client/dist`
+- 環境變數：`NODE_VERSION=22`、`VITE_SERVER_URL=wss://<Render 網址主機名>`、`VITE_SERVER_SLEEPS=1`
+- 部署後把 Pages 網址填回 Render 的 `CORS_ORIGINS`。
+
+## 檢查
+
+- `npm run e2e:wake`：伺服器睡著時顯示喚醒中、醒來自動進主城、伺服器重開後自動回主城。
+- `packages/server/.env.example`：所有環境變數的說明。

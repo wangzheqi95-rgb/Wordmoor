@@ -1,14 +1,17 @@
 import { DAILY_GOALS, OFFLINE_WEEKLY, type DailyGoalsState, type GuestResponse, type LearningLang, type NativeLang, type ProfileResponse, type Cefr, type ReviewItem, type ReviewLogEntry } from "@lingo/shared";
 import { save, state } from "../state";
 import { serverHttpUrl } from "./config";
+import { markAwake, wakeServer } from "./wake";
 
 async function req<T>(path: string, init: RequestInit = {}, timeoutMs = 5000): Promise<T> {
+  await wakeServer();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (state.account) headers.authorization = `Bearer ${state.account.token}`;
     const res = await fetch(`${serverHttpUrl()}${path}`, { ...init, headers, signal: ctrl.signal });
+    markAwake();
     if (!res.ok) throw new Error(`${res.status}`);
     return (await res.json()) as T;
   } finally {
@@ -85,8 +88,10 @@ async function mutate(path: string, body: object): Promise<HouseMutation> {
 async function post<T>(path: string, body: object): Promise<T & { error?: string }> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (state.account) headers.authorization = `Bearer ${state.account.token}`;
+  await wakeServer();
   try {
     const res = await fetch(`${serverHttpUrl()}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+    markAwake();
     return (await res.json()) as T & { error?: string };
   } catch {
     return { error: "offline" } as T & { error?: string };

@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+.git
+art-source
+docs
+e2e
+e2e-output
+packages/client/public
+packages/server/.data
+.env
+.env.*
+*.log

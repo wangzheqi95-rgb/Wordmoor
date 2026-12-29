@@ -178,6 +178,12 @@ export interface TownInitMsg {
   blocked: string[];
 }
 
+/**
+ * Close code when the same account joins again elsewhere (another tab or device) and the older seat is closed.
+ * Not 4001: Colyseus uses that for a server shutdown, which clients should recover from by joining again.
+ */
+export const SEAT_REPLACED_CODE = 4100;
+
 export const TOWN_MSG = {
   init: "townInit",
   joined: "playerJoined",

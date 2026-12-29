@@ -10,7 +10,7 @@ import { seamBlend } from "../town/citySeams";
 import { music } from "../music";
 import {
   CHAT, CITY, CITY_DISTRICTS, CITY_SEAMS, TOWN_SPAWN, DEFAULT_LOBBY, districtFog, districtOrigin, dueCount, EMOTES, PRESET_PHRASES, TOWN_H, TOWN_MSG, TOWN_W, validateChatText, LOBBIES, lobbyOrDefault, lobbyReady, lobbyUnlocked, lobbyWalkable, type LobbyDef,
-  type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer,
+  type ChatBubble, type I18nKey, type InviteResult, type TownInitMsg, type TownPlayer, SEAT_REPLACED_CODE,
 } from "@lingo/shared";
 import { buildObjectOcclusion, buildOcclusion, gridToBools, loadBackdrop, sceneEntry, type CellGrid } from "../art/backdrop";
 import { addShadow } from "../art/lighting";
@@ -21,6 +21,7 @@ import { defaultAvatar } from "../avatar/defaults";
 import { t } from "../i18n";
 import { EMOTE_GLYPHS, TownClient } from "../net/townClient";
 import { fetchProfile } from "../net/api";
+import { wakeServer } from "../net/wake";
 import { sound } from "../sound";
 import { reviewList, motionOK, save, state } from "../state";
 import { dueNow, syncReview, today } from "../srsClient";
@@ -864,7 +865,33 @@ export class TownScene extends Phaser.Scene {
         sound.play("start");
         this.scene.start("Battle", { mode: "friendly", reservation: m.reservation });
       });
-      room.onLeave((code) => { if (code !== 1000 && this.scene.isActive()) this.toast(t("town.offline"), 0); });
+      // the server restarted or went to sleep (free hosting, 12/29): its rooms are gone, so the SDK's own
+      // reconnect can't help; wait for the server, then join again where we stood
+      let rejoining = false;
+      const rejoin = (): void => {
+        if (rejoining || !this.scene.isActive() || this.net !== net) return;
+        rejoining = true;
+        this.toast(t("town.reconnecting"), 0);
+        void wakeServer(true).then((ok) => {
+          if (!this.scene.isActive() || this.net !== net) return;
+          if (ok) this.scene.restart({ lobby: this.lobby.id }); else this.toast(t("town.offline"), 0);
+        });
+      };
+      let dropTimer: Phaser.Time.TimerEvent | null = null;
+      room.onDrop(() => {
+        if (this.net !== net || !this.scene.isActive()) return;
+        this.toast(t("town.reconnecting"), 0);
+        // a short network blip reconnects by itself within a few seconds; longer means the room is gone
+        dropTimer = this.time.delayedCall(6000, () => { if (rejoining) return; rejoin(); void room.leave(); });
+      });
+      room.onReconnect(() => { dropTimer?.remove(); dropTimer = null; if (!rejoining) this.toast(""); });
+      room.onLeave((code) => {
+        // 1000 / 4000: we left on purpose (Colyseus CloseCode NORMAL_CLOSURE / CONSENTED)
+        if (code === 1000 || code === 4000 || rejoining || !this.scene.isActive() || this.net !== net) return;
+        // this account opened the town somewhere else: don't fight over the seat
+        if (code === SEAT_REPLACED_CODE) { this.toast(t("town.offline"), 0); return; }
+        rejoin();
+      });
     } catch (err) {
       console.warn(err);
       // no server (offline play): the menu is the home screen instead

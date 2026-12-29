@@ -2,7 +2,7 @@ import { Room, type Client } from "colyseus";
 import { createBattle } from "../battleFactory.js";
 import {
   botProfileFor, MONSTER_KEYS, isCefr, isLearningLang, isNativeLang, isSameLanguage, MSG, questionLevels, cefrForRating,
-  type Cefr, type LearningLang, type NativeLang,
+  type Cefr, type LearningLang, type NativeLang, SEAT_REPLACED_CODE,
 } from "@lingo/shared";
 import { randomInt } from "node:crypto";
 import { ratingOf, userFromToken } from "../auth.js";
@@ -60,7 +60,7 @@ export class QueueRoom extends Room {
     }
     const ticket: Ticket = { id: client.sessionId, userId: user.id, learning, rating: ratingOf(user, learning), band, joinedAt: Date.now() };
     // Same account in two tabs: drop the older entry.
-    for (const [id, w] of this.waiting) if (w.user.id === user.id) { this.waiting.delete(id); w.client.leave(4001); }
+    for (const [id, w] of this.waiting) if (w.user.id === user.id) { this.waiting.delete(id); w.client.leave(SEAT_REPLACED_CODE); }
     this.queue.add(ticket);
     this.waiting.set(ticket.id, { ticket, client, user, native: options.native });
     client.send(MSG.queued, { waitedMs: 0 });
