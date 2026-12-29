@@ -39,6 +39,7 @@
     "e2e:login": "tsx e2e/login.mjs",
     "e2e:admin": "node e2e/admin.mjs",
     "e2e:delete": "node e2e/delete-account.mjs",
+    "load:town": "tsx e2e/load-town.mjs",
     "dev:client": "npm run dev -w @lingo/client",
     "art:import": "tsx packages/tools/src/importStyleA.ts",
     "art:avatar": "tsx packages/tools/src/importAvatar.ts",

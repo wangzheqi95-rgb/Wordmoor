@@ -57,6 +57,19 @@
 - 玩家在「設定」按兩次「刪除帳號」：伺服器刪掉帳號與遊戲資料，裝置存檔清空後重新開始。
 - 若要連 Supabase 上的登入紀錄（Email）一起刪，小黑在 Render 環境變數設 `SUPABASE_SERVICE_ROLE_KEY`（Supabase 專案 Settings → API 的 service_role key，**只放伺服器，不可放進 Cloudflare Pages**）。沒設的話，Render Logs 會出現 `account-delete-login-kept`，要到 Supabase 的 Authentication → Users 手動刪。
 
+## 負載測試（12/29）
+
+`npx tsx e2e/load-town.mjs 50 45`：50 人同一線在主城**一直走**（每人每秒約 5 步，比真人多很多）、偶爾發表情，45 秒。
+
+| 項目 | 結果 |
+|---|---|
+| 移動送到別人畫面 | 中位數 1 ms，99% 在 2 ms 內，最慢 26 ms（同一台機器，不含網路） |
+| 伺服器 CPU | 平均約 0.14 核，最高 0.22 核 |
+| 記憶體 | 約 180 MB |
+| 被拒絕的移動 | 0 |
+
+結論：Render 免費版只有 0.1 核、512 MB，記憶體夠；CPU 在「50 人全部一直走」的極端情況會不夠，封測幾個人沒問題。公開上線換付費方案（0.5 核以上）即可撐一線 50 人；若要再省，可以把移動訊息改成每 0.1 秒合併送一次。
+
 ## 檢查
 
 - `npm run e2e:delete`：設定頁按兩次刪除帳號，伺服器與裝置都清掉。
