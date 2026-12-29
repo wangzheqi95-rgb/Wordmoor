@@ -58,6 +58,8 @@ export class AdventureScene extends Phaser.Scene {
   private intro = false;
   /** The fog tier whose boss was just beaten for the first time: play the chapter ending (openOutro). */
   private outro: number | null = null;
+  /** The map's frame on screen (C maps): the chapter ending's fog stays inside it. */
+  private mapView: { x: number; y: number; w: number; h: number } | null = null;
 
   constructor() { super("Adventure"); }
 
@@ -68,6 +70,7 @@ export class AdventureScene extends Phaser.Scene {
   init(data: { chapterId?: string; intro?: boolean; tier?: number; outro?: number }): void {
     // Phaser keeps the last start data when a later start passes none: show the intro only once
     this.intro = !!data?.intro && !state.introDone;
+    this.mapView = null;
     this.outro = typeof data?.outro === "number" ? data.outro : null;
     const stars = state.learning ? starsFor(state.learning) : {};
     const open = CHAPTERS.filter((c) => chapterUnlocked(c, stars) && PLAYABLE_CHAPTERS.has(c.id));
@@ -130,6 +133,7 @@ export class AdventureScene extends Phaser.Scene {
       if (!portrait) this.add.rectangle((W - mapW) / 2 - 1, layer.y - 1, mapW + 2, mapH + 2).setOrigin(0).setStrokeStyle(2, 0x2f2718);
       layer.add(this.add.image(0, 0, mapKey).setOrigin(0).setScale(sc));
       layer.add(this.fogOver(mapW, mapH));
+      this.mapView = portrait ? { x: 0, y: layer.y, w: W, h: Math.min(mapH, H - layer.y) } : { x: (W - mapW) / 2, y: layer.y, w: mapW, h: mapH };
       pts = map.spots.map(([x, y]) => ({ x: x * sc, y: y * sc }));
       if (map.clearing) this.cover = [map.clearing[0] * sc, map.clearing[1] * sc];
       const minX = Math.min(0, W - mapW);
@@ -231,15 +235,21 @@ export class AdventureScene extends Phaser.Scene {
     const W = this.scale.width, H = this.scale.height;
     const ox = (layer?.x ?? 0) + at.x, oy = (layer?.y ?? 0) + at.y;
     // fog blowing off: soft banks drift outward from the boss and thin out; a ring of light where it stood
-    const fog = this.add.container(0, 0).setDepth(90);
-    fog.add(this.add.rectangle(0, 0, W, H, 0x8c9ba5, 0.45).setOrigin(0));
+    // inside the map's frame and under the title bar and buttons (supervision 12/29: grey rings showed over the UI)
+    const v = this.mapView ?? { x: 0, y: 0, w: W, h: H };
+    const fog = this.add.container(0, 0);
+    if (layer) this.children.moveAbove(fog as never, layer as never);
+    const clip = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(v.x, v.y, v.w, v.h);
+    fog.setMask(clip.createGeometryMask());
+    fog.add(this.add.rectangle(v.x, v.y, v.w, v.h, 0x8c9ba5, 0.45).setOrigin(0));
     for (let k = 0; k < 9; k++) {
       const a = (k / 9) * Math.PI * 2, e = this.add.ellipse(ox + Math.cos(a) * 60, oy + Math.sin(a) * 40, 360, 120, 0xdfe5e8, 0.55);
       fog.add(e);
       this.tweens.add({ targets: e, x: ox + Math.cos(a) * (W + 200), y: oy + Math.sin(a) * (H + 200), alpha: 0, duration: 1700, ease: "Quad.easeIn" });
     }
-    this.tweens.add({ targets: fog, alpha: 0, duration: 1700, onComplete: () => fog.destroy() });
-    const glow = this.add.circle(ox, oy, 20, 0xfff3c4, 0.8).setDepth(91);
+    this.tweens.add({ targets: fog, alpha: 0, duration: 1700, onComplete: () => { fog.destroy(); clip.destroy(); } });
+    const glow = this.add.circle(ox, oy, 20, 0xfff3c4, 0.8);
+    fog.add(glow);
     this.tweens.add({ targets: glow, radius: 140, alpha: 0, duration: 1100, ease: "Quad.easeOut", onComplete: () => glow.destroy() });
     sound.play("fanfare");
     this.time.delayedCall(1500, () => {
