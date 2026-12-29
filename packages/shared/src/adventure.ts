@@ -106,22 +106,23 @@ export const CHAPTERS: ChapterSpec[] = [
   {
     id: "ch3",
     titleKey: "adv.ch3",
-    // getting around town (transport, places, money); A1-A2. C art is requested (docs/art-requests-chapter3.md).
+    // 蝸牛鐵道 (transport and places), words-line plan ch3-snailrail-a1.json (12/04); old C monsters until the redraws
     words: {
-      en: ["train", "bus", "ticket", "map", "street", "bridge", "park", "hospital", "shop", "money", "city", "airport"],
-      ja: ["電車", "バス", "切符", "地図", "道", "橋", "公園", "病院", "店", "お金", "町", "空港"],
-      es: ["tren", "autobús", "billete", "mapa", "calle", "puente", "parque", "hospital", "tienda", "dinero", "ciudad", "aeropuerto"],
-      zh: ["火车", "公共汽车", "票", "地图", "路", "桥", "公园", "医院", "商店", "钱", "城市", "机场"],
+      en: ["ticket", "train", "bus", "map", "street", "city", "bridge", "park", "hospital", "money", "shop", "airport"],
+      ja: ["切符", "電車", "バス", "地図", "通り", "町", "橋", "公園", "病院", "お金", "店", "空港"],
+      es: ["billete", "tren", "autobús", "mapa", "calle", "ciudad", "puente", "parque", "hospital", "dinero", "tienda", "aeropuerto"],
+      zh: ["车票", "火车", "公共汽车", "地图", "街", "城市", "桥", "公园", "医院", "钱", "商店", "机场"],
     },
     stages: [
-      // mixed stages: ①+② and ③+④ like the other chapters (until 2026-12-04, 3-5 used ②+③ so ticket/train/airport never came back)
-      { id: "3-1", monster: "ticketMoth", hp: 80, bot: { rating: 1000, accuracy: 0.48, meanMs: 4500 }, newWords: [2, 0, 11] },
-      { id: "3-2", monster: "mapScroll", hp: 90, bot: { rating: 1030, accuracy: 0.5, meanMs: 4400 }, newWords: [3, 4, 10] },
-      { id: "3-3", monster: "busSnail", hp: 100, bot: { rating: 1060, accuracy: 0.52, meanMs: 4300 }, newWords: [1, 5, 6] },
-      { id: "3-4", monster: "coinPurse", hp: 110, bot: { rating: 1090, accuracy: 0.54, meanMs: 4200 }, newWords: [9, 8, 7] },
-      { id: "3-5", monster: "lampSprite", hp: 120, bot: { rating: 1120, accuracy: 0.56, meanMs: 4100 }, newWords: [], ownWords: [2, 0, 11, 3, 4, 10] },
-      { id: "3-6", monster: "bridgeTurtle", hp: 130, bot: { rating: 1150, accuracy: 0.58, meanMs: 4000 }, newWords: [], ownWords: [1, 5, 6, 9, 8, 7] },
+      // ① 車票蛾 (partner) ② 地圖卷軸怪 ③ 橋龜 ④ 錢包怪; mixed ①+② 路燈精靈, ③+④ 鐵軌蝸牛 (the bus snail stands in)
+      { id: "3-1", monster: "ticketMoth", hp: 80, bot: { rating: 1000, accuracy: 0.48, meanMs: 4500 }, newWords: [0, 1, 2] },
+      { id: "3-2", monster: "mapScroll", hp: 90, bot: { rating: 1030, accuracy: 0.5, meanMs: 4400 }, newWords: [3, 4, 5] },
+      { id: "3-3", monster: "bridgeTurtle", hp: 100, bot: { rating: 1060, accuracy: 0.52, meanMs: 4300 }, newWords: [6, 7, 8] },
+      { id: "3-4", monster: "coinPurse", hp: 110, bot: { rating: 1090, accuracy: 0.54, meanMs: 4200 }, newWords: [9, 10, 11] },
+      { id: "3-5", monster: "lampSprite", hp: 120, bot: { rating: 1120, accuracy: 0.56, meanMs: 4100 }, newWords: [], ownWords: [0, 1, 2, 3, 4, 5] },
+      { id: "3-6", monster: "busSnail", hp: 130, bot: { rating: 1150, accuracy: 0.58, meanMs: 4000 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
     ],
+    // boss: 蝸牛站長 (ch3_boss_snail_master)
     boss: "stationmaster",
     rewardItem: "travel_trunk",
     levels: ["A1", "A2"],
@@ -130,22 +131,23 @@ export const CHAPTERS: ChapterSpec[] = [
   {
     id: "ch4",
     titleKey: "adv.ch4",
-    // weather and the seasons; A1-A2. C art is requested (docs/art-requests-chapter4.md).
+    // 天氣工坊 (weather and seasons), words-line plan ch4-weatherworks-a1.json (12/04); old C monsters until the redraws
     words: {
-      en: ["sun", "rain", "snow", "wind", "cloud", "weather", "hot", "cold", "spring", "summer", "autumn", "winter"],
-      ja: ["太陽", "雨", "雪", "風", "雲", "天気", "暑い", "寒い", "春", "夏", "秋", "冬"],
-      es: ["sol", "lluvia", "nieve", "viento", "nube", "tiempo", "caliente", "frío", "primavera", "verano", "otoño", "invierno"],
-      zh: ["太阳", "雨", "雪", "风", "云", "天气", "热", "冷", "春天", "夏天", "秋天", "冬天"],
+      en: ["rain", "cloud", "weather", "sun", "hot", "summer", "snow", "cold", "winter", "wind", "autumn", "spring"],
+      ja: ["雨", "雲", "天気", "太陽", "暑い", "夏", "雪", "寒い", "冬", "風", "秋", "春"],
+      es: ["lluvia", "nube", "clima", "sol", "caluroso", "verano", "nieve", "frío", "invierno", "viento", "otoño", "primavera"],
+      zh: ["雨", "云", "天气", "太阳", "热", "夏天", "雪", "冷", "冬天", "风", "秋天", "春天"],
     },
     stages: [
-      { id: "4-1", monster: "rainCloud", hp: 90, bot: { rating: 1050, accuracy: 0.5, meanMs: 4400 }, newWords: [1, 4, 2] },
-      { id: "4-2", monster: "windKite", hp: 100, bot: { rating: 1080, accuracy: 0.52, meanMs: 4300 }, newWords: [3, 8, 5] },
-      { id: "4-3", monster: "sunflowerImp", hp: 110, bot: { rating: 1110, accuracy: 0.54, meanMs: 4200 }, newWords: [0, 9, 6] },
-      { id: "4-4", monster: "leafFox", hp: 120, bot: { rating: 1140, accuracy: 0.56, meanMs: 4100 }, newWords: [10, 11, 7] },
-      // mixed stages pair by look rather than by order: snow bunny = ①+④ (rain/snow + autumn/winter/cold), thunder drum = ②+③
-      { id: "4-5", monster: "snowBunny", hp: 130, bot: { rating: 1170, accuracy: 0.58, meanMs: 4000 }, newWords: [], ownWords: [1, 4, 2, 10, 11, 7] },
-      { id: "4-6", monster: "thunderDrum", hp: 140, bot: { rating: 1200, accuracy: 0.6, meanMs: 3900 }, newWords: [], ownWords: [3, 8, 5, 0, 9, 6] },
+      // ① 雨雲 ② 向日葵小鬼 ③ 雪兔 ④ 落葉狐; mixed ①+② 雷鼓, ③+④ 霜貓頭鷹 (the wind kite stands in)
+      { id: "4-1", monster: "rainCloud", hp: 90, bot: { rating: 1050, accuracy: 0.5, meanMs: 4400 }, newWords: [0, 1, 2] },
+      { id: "4-2", monster: "sunflowerImp", hp: 100, bot: { rating: 1080, accuracy: 0.52, meanMs: 4300 }, newWords: [3, 4, 5] },
+      { id: "4-3", monster: "snowBunny", hp: 110, bot: { rating: 1110, accuracy: 0.54, meanMs: 4200 }, newWords: [6, 7, 8] },
+      { id: "4-4", monster: "leafFox", hp: 120, bot: { rating: 1140, accuracy: 0.56, meanMs: 4100 }, newWords: [9, 10, 11] },
+      { id: "4-5", monster: "thunderDrum", hp: 130, bot: { rating: 1170, accuracy: 0.58, meanMs: 4000 }, newWords: [], ownWords: [0, 1, 2, 3, 4, 5] },
+      { id: "4-6", monster: "windKite", hp: 140, bot: { rating: 1200, accuracy: 0.6, meanMs: 3900 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
     ],
+    // boss: 工坊長 (ch4_boss_workshop_master)
     boss: "seasonKeeper",
     rewardItem: "weather_vane",
     levels: ["A1", "A2"],
@@ -157,32 +159,28 @@ export const CHAPTERS: ChapterSpec[] = [
  * Chapter 5 鯨背港 (design doc §25), ready but NOT playable: its 6 monsters, the boss 霧笛船長 (fogCaptain, not in
  * boss.ts yet), the reward furniture, the i18n names and the lobby are not made. Turn on CHAPTER5_ENABLED only when
  * those exist; packages/content/test/chapters.test.ts then checks its words against the bank like the others.
- * Words (checked 2026-12-04, all A1-A2 with an example in en/ja/es/zh): the draft's ship, port and duck are swapped,
+ * Words: the words-line plan (12/27 switched to it; checked against the bank in content/test/chapters.test.ts). Earlier: ship, port and duck were swapped,
  * because en has no "ship" or "port", ja 港 is B1, zh 港口 is B2 and ja has no duck. ship -> boat (ja/zh 船, es barco),
  * port -> swim, duck -> animal. Monster keys are proposals (docs/單字與關卡.md); ✎ alternatives wait on decision I.
  */
 export const CHAPTER5_DRAFT: ChapterSpec = {
   id: "ch5",
   titleKey: "adv.ch5",
+  // words-line plan ch5-whaleport-a1.json (12/04): monsters as named there (keys are proposals until the art exists)
   words: {
-    en: ["sea", "beach", "island", "boat", "swim", "bird", "dog", "cat", "horse", "cow", "animal", "rabbit"],
-    ja: ["海", "砂浜", "島", "船", "泳ぐ", "鳥", "犬", "猫", "馬", "牛", "動物", "うさぎ"],
-    es: ["mar", "playa", "isla", "barco", "nadar", "pájaro", "perro", "gato", "caballo", "vaca", "animal", "conejo"],
-    zh: ["海", "沙滩", "岛", "船", "游泳", "鸟", "狗", "猫", "马", "牛", "动物", "兔子"],
+    en: ["sea", "beach", "island", "boat", "swim", "bird", "dog", "cat", "rabbit", "horse", "cow", "animal"],
+    ja: ["海", "砂浜", "島", "船", "泳ぐ", "鳥", "犬", "猫", "うさぎ", "馬", "牛", "動物"],
+    es: ["mar", "playa", "isla", "barco", "nadar", "pájaro", "perro", "gato", "conejo", "caballo", "vaca", "animal"],
+    zh: ["海", "沙滩", "岛", "船", "游泳", "鸟", "狗", "猫", "兔子", "马", "牛", "动物"],
   },
   stages: [
-    // ① 鯨背沙灘 sea, beach, island -> 寄居蟹 (hermit crab)
+    // ① 寄居蟹 ② 海鷗 ③ 迷路毛球團 ④ 拖船海馬; mixed ①+② 漂流瓶精, ③+④ 海馬牧童
     { id: "5-1", monster: "hermitCrab", hp: 100, bot: { rating: 1100, accuracy: 0.52, meanMs: 4300 }, newWords: [0, 1, 2] },
-    // ② 碼頭 boat, swim, bird -> 海鷗 (seagull)
     { id: "5-2", monster: "seagull", hp: 110, bot: { rating: 1130, accuracy: 0.54, meanMs: 4200 }, newWords: [3, 4, 5] },
-    // ③ 動物船 dog, cat, horse -> 救生圈精 (lifebuoy sprite; ✎ or 水手貓 sailor cat)
-    { id: "5-3", monster: "lifebuoySprite", hp: 120, bot: { rating: 1160, accuracy: 0.56, meanMs: 4100 }, newWords: [6, 7, 8] },
-    // ④ 牧場甲板 cow, animal, rabbit -> 章魚 (octopus; ✎ or 鴨子郵差 duck postman)
-    { id: "5-4", monster: "octopus", hp: 130, bot: { rating: 1190, accuracy: 0.58, meanMs: 4000 }, newWords: [9, 10, 11] },
-    // mixed ①+② -> 漂流瓶精 (message-bottle sprite)
+    { id: "5-3", monster: "fluffPack", hp: 120, bot: { rating: 1160, accuracy: 0.56, meanMs: 4100 }, newWords: [6, 7, 8] },
+    { id: "5-4", monster: "tugSeahorse", hp: 130, bot: { rating: 1190, accuracy: 0.58, meanMs: 4000 }, newWords: [9, 10, 11] },
     { id: "5-5", monster: "bottleSprite", hp: 140, bot: { rating: 1220, accuracy: 0.6, meanMs: 3900 }, newWords: [], ownWords: [0, 1, 2, 3, 4, 5] },
-    // mixed ③+④ -> 海馬 (seahorse)
-    { id: "5-6", monster: "seahorse", hp: 150, bot: { rating: 1250, accuracy: 0.62, meanMs: 3800 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
+    { id: "5-6", monster: "seahorseRanch", hp: 150, bot: { rating: 1250, accuracy: 0.62, meanMs: 3800 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
   ],
   // proposed BOSSES entry: hp 165, bot { rating 1300, accuracy 0.62, meanMs 4100 }, same phase rules as the others
   boss: "fogCaptain",
