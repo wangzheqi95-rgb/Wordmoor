@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { BattleSession, BOSSES, counterDamage, createRng, monsterAttacks, MSG, pveDamage, pvePhase, pveRules, pveStars, speedFactor, tierForStage, type CounterResultMsg, type RoundResultMsg, type RoundStartMsg, type WordEntry } from "../src/index.js";
+import { BattleSession, BOSSES, counterDamage, createRng, monsterAttacks, MSG, pveDamage, pvePhase, pveRules, pveStars, payFast, FAST_COINS, speedFactor, tierForStage, type CounterResultMsg, type RoundResultMsg, type RoundStartMsg, type WordEntry } from "../src/index.js";
 
 const tr = (i: number) => ({ en: `word ${i}`, "zh-Hant": `字${i}`, "zh-Hans": `字${i}`, ja: `語${i}`, es: `palabra ${i}` });
 const bank = Array.from({ length: 60 }, (_, i) => ({ id: `en:wo${i}rd:noun`, lang: "en", lemma: `wo${i}rd`, pos: "noun", cefr: "A1", translations: tr(i), tags: ["topic:daily"] }) as unknown as WordEntry);
 
 /** Run one adventure battle with a scripted hero: answer(round) -> [correct?, share of the time limit]; dodge -> outcome. */
 function run(tier: "small" | "medium" | "boss", answer: (round: number) => [boolean, number], dodge: "dodged" | "hit" | null, noQte = false) {
-  let t = 0, end: { won: boolean; stars: number; hp: number } | null = null;
+  let t = 0, end: { won: boolean; stars: number; hp: number; fast: number } | null = null;
   const timers: { at: number; fn: () => void }[] = [];
   const counters: CounterResultMsg[] = [], results: RoundResultMsg[] = [];
   let s!: BattleSession;
@@ -35,7 +35,7 @@ function run(tier: "small" | "medium" | "boss", answer: (round: number) => [bool
       { native: "en", card: { name: "m", rating: 1000, isBot: true, sprite: "m" }, bot: { rating: 1000, accuracy: 0.9, meanMs: 1000 } },
     ],
   });
-  s.onFinish = (sum) => { end = { won: sum.state.winner === 0, stars: sum.sides[0].stats.stars ?? -1, hp: sum.state.players[0].hp }; };
+  s.onFinish = (sum) => { end = { won: sum.state.winner === 0, stars: sum.sides[0].stats.stars ?? -1, hp: sum.state.players[0].hp, fast: sum.sides[0].stats.fast ?? -1 }; };
   s.start();
   for (let n = 0; n < 5000 && !end; n++) { timers.sort((a, b) => a.at - b.at); const nx = timers.shift(); if (!nx) break; t = nx.at; nx.fn(); }
   return { end: end!, counters, results };
@@ -118,5 +118,20 @@ describe("adventure battle rules (小黑 12/29: every word asked, only a perfect
     expect(results.map((m) => m.boss?.phase)).toEqual([1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3]);
     expect(results[12].hp.opponent).toBe(0);
     expect(end).toMatchObject({ won: true, stars: 3 });
+  });
+});
+
+describe("quick answers pay coins (小黑 12/29 card)", () => {
+  it("counts right answers in the first half of their time; wrong or slow ones do not count", () => {
+    // rounds 1-3 quick and right, 4 quick and wrong, 5-7 slow and right
+    const r = run("small", (n) => [n !== 4, n <= 4 ? 0.3 : 0.8], "dodged");
+    expect(r.end.fast).toBe(3);
+  });
+  it("pays per quick answer up to the daily cap, and starts again the next day", () => {
+    expect(payFast(undefined, 5, "d1")).toEqual({ coins: 5 * FAST_COINS.perAnswer, paid: { day: "d1", n: 5 * FAST_COINS.perAnswer } });
+    const nearly = { day: "d1", n: FAST_COINS.dailyCap - 4 };
+    expect(payFast(nearly, 13, "d1").coins).toBe(4);
+    expect(payFast({ day: "d1", n: FAST_COINS.dailyCap }, 13, "d1").coins).toBe(0);
+    expect(payFast({ day: "d1", n: FAST_COINS.dailyCap }, 3, "d2").coins).toBe(3 * FAST_COINS.perAnswer);
   });
 });

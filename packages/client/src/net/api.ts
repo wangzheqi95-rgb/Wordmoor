@@ -115,7 +115,7 @@ export const reviewApi = {
 };
 
 export const adventureApi = {
-  clear: (id: string, lang: LearningLang, stars: number) => post<{ earned?: number; coins?: number; stars?: Record<string, number>; item?: string }>("/api/adventure/clear", { id, lang, stars }),
+  clear: (id: string, lang: LearningLang, stars: number, fast = 0) => post<{ earned?: number; fastCoins?: number; coins?: number; stars?: Record<string, number>; item?: string }>("/api/adventure/clear", { id, lang, stars, fast }),
 };
 
 export const shopApi = {

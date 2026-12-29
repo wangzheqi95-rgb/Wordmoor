@@ -53,12 +53,12 @@ export class ResultScene extends Phaser.Scene {
     if (adventure && end.stats) { queueOfflineBattle(end.stats.correct, end.stats.rounds); void flushOfflineBattles(); }
     if (data.stageId && end.stats) {
       // adventure stars: win / 80%+ right / no timeouts (kept per stage, best result)
-      // adventure rules: stars come from the battle (HP left and speed); older summaries use the stage rule
+      // adventure rules: stars come from the battle (share of right answers); older summaries use the stage rule
       const stars = end.stats.stars ?? stageStars(end.result === "win", end.stats);
       recordStars(lang, data.stageId, stars);
       text(this, W / 2, y, `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`, fz(30), { origin: 0.5, color: "#f5b453" }); y += gap(34);
       text(this, W / 2, y, t("adv.starRules"), fz(13), { origin: 0.5, color: "#a99bb5" }); y += gap(24);
-      if (stars > 0) { this.reportClear(data.stageId, stars, y); y += gap(26); } // a row for "first clear +coins"
+      if (stars > 0) { this.reportClear(data.stageId, stars, y, end.stats.fast ?? 0); y += gap(26); } // a row for "first clear / quick answers +coins"
     } else if (data.chapterId && end.result === "win") {
       const bossStars = Math.max(1, end.stats?.stars ?? 3);
       const bossId = bossStarId(data.chapterId, fogTierOf(data.chapterId));
@@ -68,7 +68,7 @@ export class ResultScene extends Phaser.Scene {
       text(this, W / 2, y, t("adv.bossCleared"), fz(18), { origin: 0.5, color: "#f5b453" }); y += gap(30);
       const ch = chapterById(data.chapterId);
       if (ch && firstWin) { text(this, W / 2, y, t("adv.titleEarned", { title: fogTitle(ch, fogTierOf(data.chapterId)) }), fz(16), { origin: 0.5, color: "#e8b04a", bold: true }); y += gap(26); }
-      this.reportClear(bossId, bossStars, y); y += gap(26);
+      this.reportClear(bossId, bossStars, y, end.stats?.fast ?? 0); y += gap(26);
     } else if (end.practice) {
       text(this, W / 2, y, t("result.practice"), fz(16), { origin: 0.5, color: "#a99bb5" }); y += gap(30);
     } else {
@@ -143,14 +143,15 @@ export class ResultScene extends Phaser.Scene {
     });
   }
 
-  /** Tell the server about an adventure clear; the first clear of a stage or boss pays coins once. */
-  private reportClear(id: string, stars: number, y: number): void {
+  /** Tell the server about an adventure clear; the first clear of a stage or boss pays coins once, quick answers every time (daily cap). */
+  private reportClear(id: string, stars: number, y: number, fast: number): void {
     if (!state.account || isChildOffline()) return;
-    void adventureApi.clear(id, state.learning!, stars).then((r) => {
-      if (!this.scene.isActive() || !r.earned) return;
+    void adventureApi.clear(id, state.learning!, stars, fast).then((r) => {
+      if (!this.scene.isActive() || (!r.earned && !r.fastCoins)) return;
       sound.play("coin");
       const item = r.item ? `  ·  ${t("adv.gotItem", { item: t(`furn.${r.item}` as never) })}` : "";
-      text(this, this.scale.width / 2, y, t("adv.firstClear", { n: r.earned }) + item, isPortrait(this) ? 20 : 16, { origin: 0.5, color: "#f5b453", bold: true }).setStroke("#1a1423", 4);
+      const parts = [r.earned ? t("adv.firstClear", { n: r.earned }) + item : "", r.fastCoins ? t("adv.fastCoins", { k: fast, n: r.fastCoins }) : ""].filter(Boolean);
+      text(this, this.scale.width / 2, y, parts.join("  ·  "), isPortrait(this) ? 20 : 16, { origin: 0.5, color: "#f5b453", bold: true }).setStroke("#1a1423", 4);
     });
   }
 }

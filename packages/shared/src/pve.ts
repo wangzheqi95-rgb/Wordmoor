@@ -60,6 +60,25 @@ export function speedFactor(elapsedMs: number, limitMs: number): number {
   return Math.min(1, Math.max(0, elapsedMs / Math.max(1, limitMs)));
 }
 
+/**
+ * Quick answers pay coins (小黑 12/29 card: speed no longer changes damage, so a right answer in the first half of
+ * its time earns coins instead). Adventure battles are offline and reported by the client, so the server caps it per
+ * UTC day; stars and the result never depend on it.
+ */
+export const FAST_COINS = { share: 0.5, perAnswer: 2, dailyCap: 60 } as const;
+
+/** Whether a right answer counts as quick. */
+export function isFast(elapsedMs: number, limitMs: number): boolean {
+  return elapsedMs <= limitMs * FAST_COINS.share;
+}
+
+/** Pay for `fast` quick answers against today's counter: the coins to pay and the counter after. */
+export function payFast(paidToday: { day: string; n: number } | undefined, fast: number, day: string): { coins: number; paid: { day: string; n: number } } {
+  const n = paidToday?.day === day ? paidToday.n : 0;
+  const coins = Math.max(0, Math.min(Math.floor(fast) * FAST_COINS.perAnswer, FAST_COINS.dailyCap - n));
+  return { coins, paid: { day, n: n + coins } };
+}
+
 /** Damage of a correct answer: always the same, so only a perfect run knocks the monster out. */
 export function pveDamage(rules: PveRules): number {
   return rules.base;

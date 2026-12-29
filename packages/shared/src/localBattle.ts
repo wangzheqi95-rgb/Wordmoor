@@ -12,7 +12,7 @@ import {
 import { botAnswer, type BotProfile } from "./bot.js";
 import { bossKind, bossPhase, SEAL_BREAK_BONUS, type BossInfo, type BossPhase, type BossSpec } from "./boss.js";
 import type { BattleStats, CardUsedMsg, CounterResultMsg, MatchStartMsg, MissedWord, PlayerCard, RoundResultMsg, RoundStartMsg } from "./protocol.js";
-import { counterDamage, monsterAttacks, pveDamage, pvePhase, pveStars, type DodgeOutcome, type PveRules } from "./pve.js";
+import { counterDamage, isFast, monsterAttacks, pveDamage, pvePhase, pveStars, type DodgeOutcome, type PveRules } from "./pve.js";
 import { MSG } from "./protocol.js";
 import { buildQuestion, KIND_TIME_MS, pickPrompt, planKinds, supportsKind, toPlayerQuestion, type Question, type QuestionKind } from "./quiz.js";
 import type { Rng } from "./rng.js";
@@ -543,6 +543,7 @@ export class BattleSession {
       if (this.opts.pve && side === 0) {
         const hpLeft = Math.max(0, this.state.players[0].hp);
         stats.heroHpLeft = hpLeft;
+        stats.fast = this.history.filter((h) => h.results[0].outcome === "correct" && isFast(h.elapsed[0], h.limitMs)).length;
         stats.stars = this.state.winner === 0 ? pveStars(this.state.players[0].correct, this.opts.pve.rounds, hpLeft > 0) : 0;
       }
       return { missed, correctIds, answeredRounds: answered, correct: this.state.players[side].correct, stats, answers };

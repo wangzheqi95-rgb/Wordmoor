@@ -73,7 +73,7 @@ describe("daily goals API", () => {
 describe("adventure clears (design doc §10.2 first-clear rewards)", () => {
   it("pays the first clear once, keeps the best stars, refuses unknown stages", async () => {
     const g = await guest();
-    const clear = (id: string, stars: number) => post(g.token, "/api/adventure/clear", { id, lang: "en", stars }) as Promise<{ status: number; body: { earned?: number; stars?: Record<string, number>; error?: string } }>;
+    const clear = (id: string, stars: number, fast?: number) => post(g.token, "/api/adventure/clear", { id, lang: "en", stars, ...(fast !== undefined ? { fast } : {}) }) as Promise<{ status: number; body: { earned?: number; fastCoins?: number; coins?: number; stars?: Record<string, number>; error?: string } }>;
     expect((await clear("9-9", 3)).body.error).toBe("bad-request");
     expect((await clear("1-1", 4)).body.error).toBe("bad-request");
     expect((await clear("1-1", 1)).body.earned).toBe(50);
@@ -81,6 +81,13 @@ describe("adventure clears (design doc §10.2 first-clear rewards)", () => {
     expect(again.body.earned).toBe(0);
     expect(again.body.stars!["1-1"]).toBe(3);
     expect((await clear("1-1", 2)).body.stars!["1-1"]).toBe(3);
+    // quick answers pay on replays too, up to the daily cap; a count past the longest battle is refused
+    expect((await clear("1-1", 3, 99)).body.error).toBe("bad-request");
+    const quick = await clear("1-1", 3, 5);
+    expect(quick.body).toMatchObject({ earned: 0, fastCoins: 10 });
+    let paid = 10;
+    for (let i = 0; i < 10; i++) paid += (await clear("1-1", 3, 13)).body.fastCoins ?? 0;
+    expect(paid).toBe(60);
     // unlock order is enforced: 1-3 before 1-2, or the boss before 1-6, is refused
     const early = await clear("1-3", 3);
     expect(early.status).toBe(409);
@@ -98,7 +105,7 @@ describe("adventure clears (design doc §10.2 first-clear rewards)", () => {
     expect(sellBackPrice(itemById("harvest_basket")!)).toBe(0);
     const me = (await (await fetch(`${base}/api/me`, { headers: { authorization: `Bearer ${g.token}` } })).json()) as ProfileResponse;
     expect(me.adventure?.en?.["ch1-boss"]).toBe(3);
-    expect(me.coins).toBe(50 * 6 + 200);
+    expect(me.coins).toBe(50 * 6 + 200 + 60); // first clears + the quick-answer cap paid above
   });
 });
 

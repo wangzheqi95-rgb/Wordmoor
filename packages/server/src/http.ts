@@ -2,7 +2,7 @@ import express, { type Request, type Response } from "express";
 import cors from "cors";
 import { randomUUID } from "node:crypto";
 import {
-  isCefr, isLearningLang, isReviewItem, mergeReview, appendLog, type ReviewItem, type ReviewLogEntry, ECONOMY, levelForXp, seasonAt, daysLeftInSeason, claimGoal, rollGoals, utcDayKey, DAILY_GOALS,
+  isCefr, isLearningLang, isReviewItem, mergeReview, appendLog, type ReviewItem, type ReviewLogEntry, ECONOMY, levelForXp, seasonAt, daysLeftInSeason, claimGoal, rollGoals, utcDayKey, DAILY_GOALS, PVE_TIERS, payFast,
   HOUSE_VISITS, isAgeGroup, adventureRewardFor, clearAllowed, startTierForBand, recordClear, clearRewardItem, MAX_OWNED_ITEMS, type ProfileResponse, type GuestResponse,
 } from "@lingo/shared";
 import { countGoal } from "./goals.js";
@@ -93,8 +93,9 @@ export function createHttpApp(c: AppContext): express.Express {
   app.post("/api/adventure/clear", async (req: Request, res: Response) => {
     const u = await auth(req);
     if (!u) { res.status(401).json({ error: "unauthorized" }); return; }
-    const id = String(req.body?.id ?? ""), lang = req.body?.lang, stars = Number(req.body?.stars);
+    const id = String(req.body?.id ?? ""), lang = req.body?.lang, stars = Number(req.body?.stars), fast = Number(req.body?.fast ?? 0);
     if (!isLearningLang(lang) || adventureRewardFor(id) === null || !Number.isInteger(stars) || stars < 1 || stars > 3) { res.status(400).json({ error: "bad-request" }); return; }
+    if (!Number.isInteger(fast) || fast < 0 || fast > PVE_TIERS.boss.rounds) { res.status(400).json({ error: "bad-request" }); return; }
     const out = await withUserLock(u.id, async () => {
       const fresh = (await c.repo.getUser(u.id))!;
       fresh.adventure ??= {};
@@ -103,6 +104,10 @@ export function createHttpApp(c: AppContext): express.Express {
       if (!(mine[id] > 0) && !clearAllowed(id, mine, startTierForBand(fresh.bands[lang]))) return { error: "locked" as const, stars: mine };
       const earned = recordClear(mine, id, stars);
       fresh.coins += earned;
+      // quick answers pay on every clear, replays too, up to a daily cap (小黑 12/29)
+      const day = utcDayKey(Date.now()), od = fresh.offlineDaily?.day === day ? fresh.offlineDaily : { day, battles: 0, correct: 0 };
+      const fp = payFast({ day, n: od.fastCoins ?? 0 }, fast, day);
+      if (fp.coins > 0) { fresh.coins += fp.coins; fresh.offlineDaily = { ...od, fastCoins: fp.paid.n }; }
       // first clear of a chapter boss (any fog tier): the chapter's furniture too, once (skipped if the inventory is full)
       const reward = earned > 0 ? clearRewardItem(id) : null;
       const item = reward && !fresh.house.items.some((i) => i.itemId === reward) ? reward : null;
@@ -112,7 +117,7 @@ export function createHttpApp(c: AppContext): express.Express {
         gotItem = item;
       }
       await c.repo.saveUser(fresh);
-      return { earned, coins: fresh.coins, stars: mine, ...(gotItem ? { item: gotItem } : {}) };
+      return { earned, fastCoins: fp.coins, coins: fresh.coins, stars: mine, ...(gotItem ? { item: gotItem } : {}) };
     });
     res.status("error" in out ? 409 : 200).json(out);
   });

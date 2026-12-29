@@ -80,6 +80,8 @@ export interface BattleStats {
   /** Adventure rules: stars earned (HP left and speed), and the hero's HP at the end. */
   stars?: number;
   heroHpLeft?: number;
+  /** Adventure: right answers in the first half of their time (they pay coins, pve FAST_COINS). */
+  fast?: number;
 }
 
 export interface BattleEndMsg {

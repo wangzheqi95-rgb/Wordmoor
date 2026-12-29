@@ -102,7 +102,11 @@ export const OFFLINE_WEEKLY = {
 } as const;
 
 export interface OfflineBattleEntry { at: number; correct: number; rounds: number }
-export interface OfflineDaily { day: string; battles: number; correct: number }
+export interface OfflineDaily {
+  day: string; battles: number; correct: number;
+  /** Coins paid today for quick adventure answers (pve FAST_COINS cap). */
+  fastCoins?: number;
+}
 
 /**
  * Credit queued offline battles to this week's numbers. Returns the new weekly record, the new daily counter and
