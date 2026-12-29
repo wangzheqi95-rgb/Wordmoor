@@ -1274,8 +1274,8 @@
     {
       "id": "bellGolem",
       "file": "monstersC/bellGolem.png",
-      "frameWidth": 158,
-      "frameHeight": 152
+      "frameWidth": 232,
+      "frameHeight": 246
     },
     {
       "id": "bridgeTurtle",
