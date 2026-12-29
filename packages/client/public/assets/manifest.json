@@ -1304,8 +1304,8 @@
     {
       "id": "clockkeeper",
       "file": "monstersC/clockkeeper.png",
-      "frameWidth": 167,
-      "frameHeight": 166
+      "frameWidth": 288,
+      "frameHeight": 285
     },
     {
       "id": "coinPurse",
