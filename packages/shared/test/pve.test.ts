@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BattleSession, BOSSES, counterDamage, createRng, monsterAttacks, MSG, pveDamage, pveRules, pveStars, speedFactor, tierForStage, type CounterResultMsg, type RoundResultMsg, type RoundStartMsg, type WordEntry } from "../src/index.js";
+import { BattleSession, BOSSES, counterDamage, createRng, monsterAttacks, MSG, pveDamage, pvePhase, pveRules, pveStars, speedFactor, tierForStage, type CounterResultMsg, type RoundResultMsg, type RoundStartMsg, type WordEntry } from "../src/index.js";
 
 const tr = (i: number) => ({ en: `word ${i}`, "zh-Hant": `字${i}`, "zh-Hans": `字${i}`, ja: `語${i}`, es: `palabra ${i}` });
 const bank = Array.from({ length: 60 }, (_, i) => ({ id: `en:wo${i}rd:noun`, lang: "en", lemma: `wo${i}rd`, pos: "noun", cefr: "A1", translations: tr(i), tags: ["topic:daily"] }) as unknown as WordEntry);
@@ -41,18 +41,25 @@ function run(tier: "small" | "medium" | "boss", answer: (round: number) => [bool
   return { end: end!, counters, results };
 }
 
-describe("adventure battle rules (decision B)", () => {
-  it("speed is damage: a faster correct answer hits harder", () => {
-    const r = pveRules("small");
-    expect(speedFactor(0, 7000)).toBeCloseTo(1.3);
-    expect(speedFactor(7000, 7000)).toBeCloseTo(0.7);
-    expect(pveDamage(r, 700, 7000)).toBeGreaterThan(pveDamage(r, 5000, 7000));
-  });
-  it("tiers: small ~4 hits, medium 6-7, boss ~10 at a medium speed", () => {
-    expect(Math.ceil(pveRules("small").monsterHp / 10)).toBe(4);
-    expect(pveRules("medium").monsterHp / 10).toBeGreaterThanOrEqual(6);
-    expect(pveRules("boss").monsterHp / 10).toBe(10);
+describe("adventure battle rules (小黑 12/29: every word asked, only a perfect run knocks it out)", () => {
+  it("every right answer hits the same; the monster's HP is exactly questions x hit", () => {
+    for (const tier of ["small", "medium", "boss"] as const) {
+      const r = pveRules(tier);
+      expect(r.monsterHp).toBe(r.rounds * pveDamage(r));
+    }
+    expect([pveRules("small").rounds, pveRules("medium").rounds, pveRules("boss").rounds]).toEqual([7, 10, 13]);
+    expect(speedFactor(0, 7000)).toBe(0);
     expect([0, 1, 2, 3, 4, 5].map(tierForStage)).toEqual(["small", "small", "small", "small", "medium", "medium"]);
+  });
+  it("stars: all right 3, 80%+ 2, 60%+ 1, less = not cleared; a fallen hero gets none", () => {
+    expect(pveStars(7, 7)).toBe(3);
+    expect(pveStars(9, 10)).toBe(2);
+    expect(pveStars(8, 10)).toBe(2);
+    expect(pveStars(7, 10)).toBe(1);
+    expect(pveStars(6, 10)).toBe(1);
+    expect(pveStars(5, 10)).toBe(0);
+    expect(pveStars(10, 10, false)).toBe(0);
+    expect(pvePhase(4, 13)).toBe(1); expect(pvePhase(5, 13)).toBe(2); expect(pvePhase(9, 13)).toBe(3); expect(pvePhase(13, 13)).toBe(3);
   });
   it("the monster attacks after a miss; bosses also every 3rd round; dodge / hit / QTE off", () => {
     const r = pveRules("boss");
@@ -62,13 +69,30 @@ describe("adventure battle rules (decision B)", () => {
     expect(monsterAttacks(pveRules("small"), 3, true)).toBe(false);
     expect(counterDamage(r, "dodged")).toBe(0);
     expect(counterDamage(r, "off")).toBe(Math.ceil(r.counter / 2));
+    expect(counterDamage(r, "hit", false)).toBe(r.pressure);
   });
-  it("a quick, correct hero beats a small monster in 4 hits, no counter-attacks, 3 stars", () => {
-    const { end, counters, results } = run("small", () => [true, 0.2], null);
-    expect(end.won).toBe(true);
-    expect(results.length).toBeLessThanOrEqual(4);
+  it("a quick, perfect hero asks every question, knocks the monster out on the last one: 3 stars", () => {
+    const { end, counters, results } = run("small", () => [true, 0.1], null);
+    expect(results).toHaveLength(7);
+    expect(results.slice(0, 6).every((m) => m.hp.opponent > 0)).toBe(true);
+    expect(results[6].hp.opponent).toBe(0);
     expect(counters).toHaveLength(0);
-    expect(end.stars).toBe(3);
+    expect(end).toMatchObject({ won: true, stars: 3 });
+  });
+  it("speed does not change the damage", () => {
+    const fast = run("small", () => [true, 0.05], null), slow = run("small", () => [true, 0.9], null);
+    expect(fast.results.map((m) => m.you.damageDealt)).toEqual(slow.results.map((m) => m.you.damageDealt));
+  });
+  it("misses: still every question; enough right = cleared with fewer stars, the monster left standing", () => {
+    const one = run("medium", (r) => [r !== 4, 0.3], "dodged"); // 9 of 10
+    expect(one.results).toHaveLength(10);
+    expect(one.end).toMatchObject({ won: true, stars: 2 });
+    expect(one.results[9].hp.opponent).toBe(10);
+    const four = run("medium", (r) => [r > 4, 0.3], "dodged"); // 6 of 10
+    expect(four.end).toMatchObject({ won: true, stars: 1 });
+    const five = run("medium", (r) => [r > 5, 0.3], "dodged"); // 5 of 10
+    expect(five.results).toHaveLength(10);
+    expect(five.end).toMatchObject({ won: false, stars: 0 });
   });
   it("misses: the monster strikes back; dodging avoids it, not dodging hurts, QTE off halves it", () => {
     const miss = (round: number): [boolean, number] => [round > 2, 0.3]; // two misses first
@@ -80,29 +104,19 @@ describe("adventure battle rules (decision B)", () => {
     expect(hit.end.hp).toBe(100 - 2 * pveRules("small").counter);
     const off = run("small", miss, null, true);
     expect(off.counters.every((c) => c.outcome === "off" && c.damage === Math.ceil(pveRules("small").counter / 2))).toBe(true);
-    // no dodge sent while the QTE is on: the attack lands when the window closes
     const ignored = run("small", miss, null);
     expect(ignored.counters.map((c) => c.outcome)).toEqual(["hit", "hit"]);
   });
-  it("out of questions before the monster falls = a loss; HP at 0 = a loss", () => {
-    const slow = run("small", () => [false, 0.5], "dodged");
-    expect(slow.end.won).toBe(false);
-    expect(slow.results).toHaveLength(pveRules("small").rounds);
+  it("HP at 0 = a loss before the questions run out", () => {
     const beaten = run("medium", () => [false, 0.5], "hit");
     expect(beaten.end.won).toBe(false);
     expect(beaten.end.hp).toBe(0);
   });
-  it("stars: win, half HP left, fast answers", () => {
-    expect(pveStars(false, 100, 100, 0.1)).toBe(0);
-    expect(pveStars(true, 40, 100, 0.6)).toBe(1);
-    expect(pveStars(true, 60, 100, 0.6)).toBe(2);
-    expect(pveStars(true, 60, 100, 0.3)).toBe(3);
-  });
-  it("a boss attacks every 3rd round even when answered right", () => {
-    const { counters, results } = run("boss", () => [true, 0.5], "hit");
-    const attacked = results.filter((m) => m.counter).map((m) => m.round);
-    expect(attacked.length).toBeGreaterThan(0);
-    expect(attacked.every((r) => r % 3 === 0)).toBe(true);
-    expect(counters.length).toBe(attacked.length);
+  it("a boss: every question asked in three phases (4 / 4 / 5); a perfect run beats it on the last one", () => {
+    const { end, results } = run("boss", () => [true, 0.5], "dodged");
+    expect(results).toHaveLength(13);
+    expect(results.map((m) => m.boss?.phase)).toEqual([1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3]);
+    expect(results[12].hp.opponent).toBe(0);
+    expect(end).toMatchObject({ won: true, stars: 3 });
   });
 });

@@ -67,11 +67,12 @@ export function play(tier: MonsterTier, p: Player, seed: number, rules: PveRules
 }
 
 export function table(games: number, noQte = false, rulesFor: (t: MonsterTier) => PveRules = (t) => pveRules(t)) {
-  const rows: { tier: MonsterTier; player: string; win: number; stars: number; rounds: number }[] = [];
+  const rows: { tier: MonsterTier; player: string; win: number; stars: number; rounds: number; fell: number }[] = [];
   for (const tier of ["small", "medium", "boss"] as MonsterTier[]) for (const p of PLAYERS) {
-    let w = 0, st = 0, rd = 0;
-    for (let g = 1; g <= games; g++) { const r = play(tier, p, g * 31 + p.acc * 1000, rulesFor(tier), noQte); if (r.won) { w++; st += r.stars; } rd += r.rounds; }
-    rows.push({ tier, player: p.name, win: w / games, stars: w ? st / w : 0, rounds: rd / games });
+    let w = 0, st = 0, rd = 0, fell = 0;
+    const rules = rulesFor(tier);
+    for (let g = 1; g <= games; g++) { const r = play(tier, p, g * 31 + p.acc * 1000, rules, noQte); if (r.won) { w++; st += r.stars; } rd += r.rounds; if (r.rounds < rules.rounds) fell++; }
+    rows.push({ tier, player: p.name, win: w / games, stars: w ? st / w : 0, rounds: rd / games, fell: fell / games });
   }
   return rows;
 }
@@ -81,6 +82,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log("tiers", JSON.stringify(PVE_TIERS));
   for (const noQte of [false, true]) {
     console.log(noQte ? "\n-- QTE off (half damage) --" : "-- QTE on --");
-    for (const r of table(games, noQte)) console.log(`${r.tier.padEnd(6)} ${r.player}: win ${(r.win * 100).toFixed(1)}%  stars(win) ${r.stars.toFixed(2)}  rounds ${r.rounds.toFixed(1)}`);
+    for (const r of table(games, noQte)) console.log(`${r.tier.padEnd(6)} ${r.player}: win ${(r.win * 100).toFixed(1)}%  stars(win) ${r.stars.toFixed(2)}  questions ${r.rounds.toFixed(1)}  hero fell before the last question ${(r.fell * 100).toFixed(1)}%`);
   }
 }

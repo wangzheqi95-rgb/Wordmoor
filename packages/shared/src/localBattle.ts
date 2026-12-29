@@ -12,7 +12,7 @@ import {
 import { botAnswer, type BotProfile } from "./bot.js";
 import { bossKind, bossPhase, SEAL_BREAK_BONUS, type BossInfo, type BossPhase, type BossSpec } from "./boss.js";
 import type { BattleStats, CardUsedMsg, CounterResultMsg, MatchStartMsg, MissedWord, PlayerCard, RoundResultMsg, RoundStartMsg } from "./protocol.js";
-import { counterDamage, monsterAttacks, pveDamage, pveStars, type DodgeOutcome, type PveRules } from "./pve.js";
+import { counterDamage, monsterAttacks, pveDamage, pvePhase, pveStars, type DodgeOutcome, type PveRules } from "./pve.js";
 import { MSG } from "./protocol.js";
 import { buildQuestion, KIND_TIME_MS, pickPrompt, planKinds, supportsKind, toPlayerQuestion, type Question, type QuestionKind } from "./quiz.js";
 import type { Rng } from "./rng.js";
@@ -121,7 +121,7 @@ export class BattleSession {
   private boss: { spec: BossSpec; phase: BossPhase; shield: boolean; seal: boolean; event?: BossInfo["event"] } | null = null;
   private foeHp: number | null = null;
   /** Adventure rules: the monster's attack waiting for the hero's dodge (one at a time). */
-  private pendingCounter: { round: number; timer: unknown } | null = null;
+  private pendingCounter: { round: number; timer: unknown; full: boolean } | null = null;
   private heroSpeedSum = 0;
   private heroHits = 0;
   private only: ReadonlySet<string> | undefined;
@@ -373,7 +373,8 @@ export class BattleSession {
   private resolvePve(q: Question, round: number, answers: [RoundAnswer, RoundAnswer], outcome: RoundResult["outcome"]): void {
     const pv = this.opts.pve!;
     const correct = outcome === "correct";
-    const dmg = correct ? pveDamage(pv, answers[0].elapsedMs, this.roundCfg.roundTimeMs) : 0;
+    // the same hit for every right answer (小黑 12/29): only a perfect run knocks the monster out
+    const dmg = correct ? pveDamage(pv) : 0;
     if (correct) { this.heroHits++; this.heroSpeedSum += answers[0].elapsedMs / this.roundCfg.roundTimeMs; }
     const none: RoundResult = { outcome: "timeout", damageDealt: 0, selfDamage: 0, reason: "timeout", combo: 0, pursuitBonus: 0, strike: 0, blocked: 0 };
     const results: [RoundResult, RoundResult] = [
@@ -381,18 +382,23 @@ export class BattleSession {
       none,
     ];
     const players = this.state.players.map((p) => ({ ...p })) as BattleState["players"];
-    players[1].hp -= dmg; players[0].dealt += dmg;
+    players[1].hp = Math.max(0, players[1].hp - dmg); players[0].dealt += dmg;
     if (correct) players[0].correct += 1;
     let state: BattleState = { ...this.state, round: this.state.round + 1, players };
-    if (this.boss) state = this.applyBoss(state, results, q);
+    const guardUp = !!this.boss && (this.boss.shield || this.boss.seal);
+    if (this.boss) state = this.applyBossPve(state, results, q, round);
     const monsterDown = state.players[1].hp <= 0;
-    const attack = !monsterDown && monsterAttacks(pv, round, correct);
     const outOfRounds = round >= pv.rounds;
+    // a boss whose shield / seal stayed up through this answer strikes too (pressure)
+    const pressured = guardUp && !!this.boss && (this.boss.shield || this.boss.seal);
+    const attack = !monsterDown && (monsterAttacks(pv, round, correct) || pressured);
+    const full = !correct;
+    const won = monsterDown || (outOfRounds && pveStars(state.players[0].correct, pv.rounds) > 0);
     state = { ...state, finished: monsterDown, winner: monsterDown ? 0 : null };
     this.state = state;
     this.history.push({ question: q, results, elapsed: [answers[0].elapsedMs, answers[1].elapsedMs], limitMs: this.roundCfg.roundTimeMs, removed: [this.removed[0] !== null, this.removed[1] !== null] });
     this.question = null;
-    const counter = attack ? { damage: pv.counter, windowMs: this.opts.noQte ? 0 : pv.dodgeWindowMs } : undefined;
+    const counter = attack ? { damage: full ? pv.counter : pv.pressure, windowMs: this.opts.noQte ? 0 : pv.dodgeWindowMs } : undefined;
     ([0, 1] as Side[]).forEach((side) => {
       const other = (1 - side) as Side;
       const msg: RoundResultMsg = {
@@ -407,15 +413,39 @@ export class BattleSession {
     this.onRound?.(round, results);
     if (monsterDown) { this.endReason = "hp"; this.finish(); return; }
     const next = () => {
-      if (outOfRounds) { this.state = { ...this.state, finished: true, winner: 1 }; this.endReason = "rounds"; this.finish(); return; }
+      // out of questions: cleared with fewer stars when enough answers were right, else the monster wins
+      if (outOfRounds) { this.state = { ...this.state, finished: true, winner: won ? 0 : 1 }; this.endReason = "rounds"; this.finish(); return; }
       this.schedule(() => this.startRound(), correct ? REVEAL_CORRECT_MS : REVEAL_MISS_MS);
     };
     if (!attack) { next(); return; }
-    if (this.opts.noQte) { this.landCounter(round, "off", next); return; }
+    if (this.opts.noQte) { this.landCounter(round, "off", next, full); return; }
     // the attack winds up during the reveal; the window closes REVEAL_MISS_MS later at the latest (no dodge = hit)
-    const timer = this.schedule(() => this.landCounter(round, "hit", next), pv.dodgeWindowMs + 1200);
-    this.pendingCounter = { round, timer };
+    const timer = this.schedule(() => this.landCounter(round, "hit", next, full), pv.dodgeWindowMs + 1200);
+    this.pendingCounter = { round, timer, full };
     this.afterCounter = next;
+  }
+
+  /**
+   * Boss in adventure rules: phases follow the question number (each phase's questions are all asked); the phase-2
+   * mute shield and the phase-3 seal no longer cut damage, the boss strikes after every answer while one is up
+   * (resolvePve); a right listening answer breaks the shield, a right spelling answer the seal.
+   */
+  private applyBossPve(state: BattleState, results: [RoundResult, RoundResult], q: Question, round: number): BattleState {
+    const b = this.boss!, rounds = this.opts.pve!.rounds;
+    b.event = undefined;
+    if (results[0].outcome === "correct") {
+      if (b.shield && q.kind === "listen") { b.shield = false; b.event = "shieldBroken"; }
+      if (b.seal && q.kind === "spell") { b.seal = false; b.event = "sealBroken"; }
+    }
+    if (round < rounds) {
+      const phase = pvePhase(round + 1, rounds);
+      if (phase > b.phase) {
+        if (phase === 2) { b.shield = true; b.event = "phase2"; }
+        if (phase === 3) { b.shield = false; b.seal = this.canSpell; b.event = "phase3"; }
+        b.phase = phase;
+      }
+    }
+    return state;
   }
 
   private afterCounter: (() => void) | null = null;
@@ -428,14 +458,14 @@ export class BattleSession {
     const pc = this.pendingCounter;
     if (side !== 0 || !pc || pc.round !== round || this.ended) return false;
     this.deps.clearTimer(pc.timer); this.timers.delete(pc.timer);
-    this.landCounter(round, outcome, this.afterCounter ?? (() => {}));
+    this.landCounter(round, outcome, this.afterCounter ?? (() => {}), pc.full);
     return true;
   }
 
-  private landCounter(round: number, outcome: DodgeOutcome, next: () => void): void {
+  private landCounter(round: number, outcome: DodgeOutcome, next: () => void, full = true): void {
     if (this.ended) return;
     this.pendingCounter = null; this.afterCounter = null;
-    const dmg = counterDamage(this.opts.pve!, outcome);
+    const dmg = counterDamage(this.opts.pve!, outcome, full);
     const players = this.state.players.map((p) => ({ ...p })) as BattleState["players"];
     players[0].hp = Math.max(0, players[0].hp - dmg);
     const heroDown = players[0].hp <= 0;
@@ -513,7 +543,7 @@ export class BattleSession {
       if (this.opts.pve && side === 0) {
         const hpLeft = Math.max(0, this.state.players[0].hp);
         stats.heroHpLeft = hpLeft;
-        stats.stars = pveStars(this.state.winner === 0, hpLeft, this.opts.pve.heroHp, this.heroHits ? this.heroSpeedSum / this.heroHits : null);
+        stats.stars = this.state.winner === 0 ? pveStars(this.state.players[0].correct, this.opts.pve.rounds, hpLeft > 0) : 0;
       }
       return { missed, correctIds, answeredRounds: answered, correct: this.state.players[side].correct, stats, answers };
     }) as [SideSummary, SideSummary];
