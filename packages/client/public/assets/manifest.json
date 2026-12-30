@@ -1450,8 +1450,8 @@
     {
       "id": "thunderDrum",
       "file": "monstersC/thunderDrum.png",
-      "frameWidth": 176,
-      "frameHeight": 133
+      "frameWidth": 210,
+      "frameHeight": 243
     },
     {
       "id": "ticketMoth",
