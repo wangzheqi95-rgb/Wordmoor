@@ -1545,6 +1545,18 @@
       "file": "monstersC/tugSeahorse.png",
       "frameWidth": 174,
       "frameHeight": 243
+    },
+    {
+      "id": "bottleSprite",
+      "file": "monstersC/bottleSprite.png",
+      "frameWidth": 178,
+      "frameHeight": 192
+    },
+    {
+      "id": "seahorseRanch",
+      "file": "monstersC/seahorseRanch.png",
+      "frameWidth": 304,
+      "frameHeight": 261
     }
   ],
   "avatarD": {
