@@ -1689,6 +1689,12 @@
       "file": "monstersC/teacupCat.png",
       "frameWidth": 214,
       "frameHeight": 192
+    },
+    {
+      "id": "sockSnake",
+      "file": "monstersC/sockSnake.png",
+      "frameWidth": 202,
+      "frameHeight": 180
     }
   ],
   "avatarD": {
