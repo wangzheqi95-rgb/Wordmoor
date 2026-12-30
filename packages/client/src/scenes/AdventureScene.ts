@@ -37,8 +37,9 @@ export const MAPS: Record<string, { key: string; spots: [number, number][]; clea
   // 蝸牛鐵道 map (art thread 2026-12-29): snail-shell platform, map square, walking bridge, cloud shop street, lamp
   // square and shell top (mixed), the snail terminal (boss); centres from the art line's clearings json
   ch3: { key: "bg_chapter3_map", spots: [[281, 608], [412, 505], [448, 326], [698, 479], [865, 570], [891, 217], [1084, 287]] },
-  // spring meadow, spring path, sunflowers, forest by the stream, autumn grove, snowfield, windmill hilltop (boss)
-  ch4: { key: "bg_chapter4_map", spots: [[200, 240], [165, 640], [525, 630], [620, 245], [885, 425], [1210, 645], [1220, 205]] },
+  // 天氣工坊 map (art thread 2026-12-30): rain-jar floor, cloud-drying balcony, snow windmill, leaf stairs, thunder drum tower,
+  // frost window pavilion (mixed), workshop rooftop (boss); centres from the art line's clearings json
+  ch4: { key: "bg_chapter4_map", spots: [[272, 606], [412, 507], [586, 385], [692, 481], [831, 349], [856, 572], [1083, 288]] },
 };
 
 /** Chapters with finished content; later ones show "coming soon" (direction review 2026-12-27). */
