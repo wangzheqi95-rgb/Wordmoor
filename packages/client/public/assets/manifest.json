@@ -1195,6 +1195,13 @@
       "w": 108,
       "h": 140,
       "item": "school_bell"
+    },
+    {
+      "id": "travel_trunk",
+      "file": "furnitureC/travel_trunk.png",
+      "w": 95,
+      "h": 100,
+      "item": "travel_trunk"
     }
   ],
   "avatarA": {
