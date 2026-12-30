@@ -39,7 +39,7 @@ const FIELD_BY_STAGE: Record<string, string> = {
 const BOSS_FIELD_BY_CHAPTER: Record<string, string> = { ch1: "bg_battle_gate", ch2: "bg_battle_clocktower", ch3: "bg_battle_hall", ch4: "bg_battle_roof" };
 const BOSS_FIELD = "bg_battle_gate";
 /** Move the monster sideways on a field (screen px, landscape / portrait): the clock tower's bell stands behind the boss spot. */
-const FIELD_OPP_DX: Record<string, [number, number]> = { bg_battle_clocktower: [-70, -24], bg_battle_stairs: [-150, -40] };
+const FIELD_OPP_DX: Record<string, [number, number]> = { bg_battle_clocktower: [-70, -24], bg_battle_stairs: [-90, -40] };
 /** Where each field picture is cut (1:1): landscape band top, portrait band bottom; feet land on its road. */
 const FIELD_CROP: Record<string, { top: number; bottom: number }> = {
   bg_battle_meadow: { top: 360, bottom: 728 },
