@@ -1226,6 +1226,13 @@
       "w": 95,
       "h": 100,
       "item": "travel_trunk"
+    },
+    {
+      "id": "weather_vane",
+      "file": "furnitureC/weather_vane.png",
+      "w": 76,
+      "h": 140,
+      "item": "weather_vane"
     }
   ],
   "avatarA": {
