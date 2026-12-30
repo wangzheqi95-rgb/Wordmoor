@@ -146,7 +146,7 @@ export const CHAPTERS: ChapterSpec[] = [
       { id: "4-3", monster: "snowBunny", hp: 110, bot: { rating: 1110, accuracy: 0.54, meanMs: 4200 }, newWords: [6, 7, 8] },
       { id: "4-4", monster: "leafFox", hp: 120, bot: { rating: 1140, accuracy: 0.56, meanMs: 4100 }, newWords: [9, 10, 11] },
       { id: "4-5", monster: "thunderDrum", hp: 130, bot: { rating: 1170, accuracy: 0.58, meanMs: 4000 }, newWords: [], ownWords: [0, 1, 2, 3, 4, 5] },
-      { id: "4-6", monster: "windKite", hp: 140, bot: { rating: 1200, accuracy: 0.6, meanMs: 3900 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
+      { id: "4-6", monster: "frostOwl", hp: 140, bot: { rating: 1200, accuracy: 0.6, meanMs: 3900 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
     ],
     // boss: 工坊長 (ch4_boss_workshop_master)
     boss: "seasonKeeper",
