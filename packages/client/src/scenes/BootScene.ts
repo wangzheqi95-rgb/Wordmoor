@@ -47,6 +47,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image("bossicon_ch3", "assets/ui/bossicon-ch3.png");
     this.load.image("bossicon_ch4", "assets/ui/bossicon-ch4.png");
     this.load.image("bossicon_ch5", "assets/ui/bossicon-ch5.png");
+    this.load.image("bossicon_ch6", "assets/ui/bossicon-ch6.png");
     if (manifest?.avatarA) {
       this.registry.set("avatarA", { frame: manifest.avatarA.frame, poses: manifest.avatarA.poses });
       this.load.image("ava_full", `assets/${manifest.avatarA.file}`);

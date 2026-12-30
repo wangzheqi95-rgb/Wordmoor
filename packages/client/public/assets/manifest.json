@@ -651,6 +651,30 @@
       "frameHeight": 896
     },
     {
+      "key": "bg_battle_pool",
+      "kind": "background",
+      "file": "backgrounds/battle-pool.webp",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_herbstreet",
+      "kind": "background",
+      "file": "backgrounds/battle-herbstreet.webp",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_shrine",
+      "kind": "background",
+      "file": "backgrounds/battle-shrine.webp",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
       "key": "bg_chapter2_map",
       "kind": "background",
       "file": "backgrounds/chapter2-map.webp",
@@ -1280,6 +1304,13 @@
       "w": 70,
       "h": 120,
       "item": "ship_wheel"
+    },
+    {
+      "id": "hot_spring_bucket",
+      "file": "furnitureC/hot_spring_bucket.png",
+      "w": 71,
+      "h": 90,
+      "item": "hot_spring_bucket"
     }
   ],
   "avatarA": {

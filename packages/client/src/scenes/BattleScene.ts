@@ -36,9 +36,11 @@ const FIELD_BY_STAGE: Record<string, string> = {
   "4-1": "bg_battle_stairs", "4-2": "bg_battle_balcony", "4-3": "bg_battle_stairs", "4-4": "bg_battle_balcony", "4-5": "bg_battle_balcony", "4-6": "bg_battle_stairs",
   // chapter 5 (12/30 art, supervision's pairing): the pier for the crab, gull and bottle; the seahorse ranch for the fluff pack, tug and rancher
   "5-1": "bg_battle_pier", "5-2": "bg_battle_pier", "5-3": "bg_battle_ranch", "5-4": "bg_battle_ranch", "5-5": "bg_battle_pier", "5-6": "bg_battle_ranch",
+  // chapter 6 (12/30 art, supervision's pairing): the spring pool for the frog, turtle and crane; the herb street for the sprite, mummy and bee
+  "6-1": "bg_battle_pool", "6-2": "bg_battle_herbstreet", "6-3": "bg_battle_herbstreet", "6-4": "bg_battle_pool", "6-5": "bg_battle_herbstreet", "6-6": "bg_battle_pool",
 };
 /** Boss field per chapter (the gate for chapter 1 and the menu's boss button). */
-const BOSS_FIELD_BY_CHAPTER: Record<string, string> = { ch1: "bg_battle_gate", ch2: "bg_battle_clocktower", ch3: "bg_battle_hall", ch4: "bg_battle_roof", ch5: "bg_battle_deck" };
+const BOSS_FIELD_BY_CHAPTER: Record<string, string> = { ch1: "bg_battle_gate", ch2: "bg_battle_clocktower", ch3: "bg_battle_hall", ch4: "bg_battle_roof", ch5: "bg_battle_deck", ch6: "bg_battle_shrine" };
 const BOSS_FIELD = "bg_battle_gate";
 /** Move the monster sideways on a field (screen px, landscape / portrait): the clock tower's bell stands behind the boss spot. */
 const FIELD_OPP_DX: Record<string, [number, number]> = { bg_battle_clocktower: [-70, -24], bg_battle_stairs: [-90, -40], bg_battle_deck: [-70, -24] };
@@ -61,6 +63,9 @@ const FIELD_CROP: Record<string, { top: number; bottom: number }> = {
   bg_battle_pier: { top: 340, bottom: 880 },
   bg_battle_ranch: { top: 340, bottom: 880 },
   bg_battle_deck: { top: 300, bottom: 880 },
+  bg_battle_pool: { top: 340, bottom: 880 },
+  bg_battle_herbstreet: { top: 340, bottom: 880 },
+  bg_battle_shrine: { top: 300, bottom: 880 },
   bg_battle_hill: { top: 420, bottom: 880 },
   bg_battle_snowfield: { top: 420, bottom: 880 },
   bg_battle_skytop: { top: 420, bottom: 880 },
