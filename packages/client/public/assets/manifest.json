@@ -1557,6 +1557,12 @@
       "file": "monstersC/seahorseRanch.png",
       "frameWidth": 304,
       "frameHeight": 261
+    },
+    {
+      "id": "fogCaptain",
+      "file": "monstersC/fogCaptain.png",
+      "frameWidth": 304,
+      "frameHeight": 288
     }
   ],
   "avatarD": {
