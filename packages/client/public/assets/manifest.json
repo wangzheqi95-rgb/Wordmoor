@@ -1341,8 +1341,8 @@
     {
       "id": "lampSprite",
       "file": "monstersC/lampSprite.png",
-      "frameWidth": 140,
-      "frameHeight": 152
+      "frameWidth": 166,
+      "frameHeight": 192
     },
     {
       "id": "leafFox",
