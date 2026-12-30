@@ -1378,8 +1378,8 @@
     {
       "id": "leafFox",
       "file": "monstersC/leafFox.png",
-      "frameWidth": 155,
-      "frameHeight": 112
+      "frameWidth": 198,
+      "frameHeight": 204
     },
     {
       "id": "mapScroll",
