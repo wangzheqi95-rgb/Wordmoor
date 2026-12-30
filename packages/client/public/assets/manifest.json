@@ -1638,6 +1638,12 @@
       "file": "monstersC/thermoCrane.png",
       "frameWidth": 286,
       "frameHeight": 261
+    },
+    {
+      "id": "hotspringSage",
+      "file": "monstersC/hotspringSage.png",
+      "frameWidth": 382,
+      "frameHeight": 279
     }
   ],
   "avatarD": {
