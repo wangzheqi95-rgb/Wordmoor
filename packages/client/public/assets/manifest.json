@@ -1408,8 +1408,8 @@
     {
       "id": "rainCloud",
       "file": "monstersC/rainCloud.png",
-      "frameWidth": 157,
-      "frameHeight": 115
+      "frameWidth": 234,
+      "frameHeight": 192
     },
     {
       "id": "schoolbagMimic",
