@@ -42,10 +42,10 @@ export function mdToHtml(md: string): { title: string; body: string } {
   return { title, body: out.join("\n") };
 }
 
-export function page(md: string): string {
+export function page(md: string, lang = "zh-Hant"): string {
   const { title, body } = mdToHtml(md);
   return `<!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <style>
 body{margin:0;background:#2b1d33;color:#efe6c8;font:16px/1.7 system-ui,-apple-system,"Noto Sans TC",sans-serif}
@@ -61,8 +61,9 @@ ${body}
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  for (const name of ["privacy", "terms"]) {
-    writeFileSync(`${root}packages/client/public/legal/${name}.html`, page(readFileSync(`${root}docs/legal/${name}.md`, "utf8")));
-    console.log("wrote", `legal/${name}.html`);
+  // zh-Hant is the reference text; English (docs/legal/*.en.md) is for players whose UI is not Chinese
+  for (const name of ["privacy", "terms"]) for (const [suffix, lang] of [["", "zh-Hant"], [".en", "en"]]) {
+    writeFileSync(`${root}packages/client/public/legal/${name}${suffix}.html`, page(readFileSync(`${root}docs/legal/${name}${suffix}.md`, "utf8"), lang));
+    console.log("wrote", `legal/${name}${suffix}.html`);
   }
 }

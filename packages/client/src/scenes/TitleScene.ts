@@ -102,8 +102,10 @@ export class TitleScene extends Phaser.Scene {
       const z = this.add.zone(ox === 0 ? x - 8 : x + 8 - (l.width + 16), H - 44, l.width + 16, 44).setOrigin(0).setDepth(1e5).setInteractive({ useHandCursor: true });
       z.on("pointerup", () => window.open(url, "_blank", "noopener"));
     };
-    link(14, t("title.privacy"), "legal/privacy.html", 0);
-    link(W - 14, t("title.terms"), "legal/terms.html", 1);
+    // Chinese UIs get the reference text, the others the English translation
+    const sfx = state.native.startsWith("zh") ? "" : ".en";
+    link(14, t("title.privacy"), `legal/privacy${sfx}.html`, 0);
+    link(W - 14, t("title.terms"), `legal/terms${sfx}.html`, 1);
   }
 
   /**
