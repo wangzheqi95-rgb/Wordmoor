@@ -1420,8 +1420,8 @@
     {
       "id": "seasonKeeper",
       "file": "monstersC/seasonKeeper.png",
-      "frameWidth": 240,
-      "frameHeight": 224
+      "frameWidth": 724,
+      "frameHeight": 285
     },
     {
       "id": "snowBunny",

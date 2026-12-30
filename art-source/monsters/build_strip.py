@@ -11,9 +11,11 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-SRC = {"jamCrow": "ch1_jam_crow", "breakfastChef": "ch1_boss_breakfast_chef", "appleCaterpillar": "ch1_apple_worm", "breadBun": "ch1_bread_bun", "pencilBird": "ch2_pencil_bird", "chalkSprite": "ch2_chalk_sprite", "schoolbagMimic": "ch2_satchel_mimic", "eraserSlime": "ch2_eraser_slime", "abacusCrab": "ch2_abacus_crab", "bellGolem": "ch2_bell_golem", "clockkeeper": "ch2_boss_clock_guard", "ticketMoth": "ch3_ticket_moth", "mapScroll": "ch3_map_scroll", "bridgeTurtle": "ch3_bridge_turtle", "coinPurse": "ch3_wallet_monster", "lampSprite": "ch3_lamp_sprite", "busSnail": "ch3_rail_snail", "stationmaster": "ch3_boss_snail_master", "rainCloud": "ch4_rain_cloud", "sunflowerImp": "ch4_sunflower_imp", "snowBunny": "ch4_snow_rabbit", "leafFox": "ch4_leaf_fox", "thunderDrum": "ch4_thunder_drum", "frostOwl": "ch4_frost_owl"}
+SRC = {"jamCrow": "ch1_jam_crow", "breakfastChef": "ch1_boss_breakfast_chef", "appleCaterpillar": "ch1_apple_worm", "breadBun": "ch1_bread_bun", "pencilBird": "ch2_pencil_bird", "chalkSprite": "ch2_chalk_sprite", "schoolbagMimic": "ch2_satchel_mimic", "eraserSlime": "ch2_eraser_slime", "abacusCrab": "ch2_abacus_crab", "bellGolem": "ch2_bell_golem", "clockkeeper": "ch2_boss_clock_guard", "ticketMoth": "ch3_ticket_moth", "mapScroll": "ch3_map_scroll", "bridgeTurtle": "ch3_bridge_turtle", "coinPurse": "ch3_wallet_monster", "lampSprite": "ch3_lamp_sprite", "busSnail": "ch3_rail_snail", "stationmaster": "ch3_boss_snail_master", "rainCloud": "ch4_rain_cloud", "sunflowerImp": "ch4_sunflower_imp", "snowBunny": "ch4_snow_rabbit", "leafFox": "ch4_leaf_fox", "thunderDrum": "ch4_thunder_drum", "frostOwl": "ch4_frost_owl", "seasonKeeper": "ch4_boss_workshop_master"}
 # flying monsters: no feet, so the frame is centred on its whole width (art thread: anchor on the picture's bottom edge)
 FLY = {"ticketMoth"}
+# feet centre per frame (native px from the frame's left edge) where the bottom row also holds a staff or prop tip
+FEET = {"seasonKeeper": [46, 120, 46, 47]}
 
 def split(img):
     a = img.getchannel("A"); cols = [any(a.getpixel((x, y)) for y in range(img.height)) for x in range(img.width)]
@@ -32,13 +34,20 @@ mid = sys.argv[1]; src = SRC[mid]
 frames = split(Image.open(HERE / f"{src}-native.png").convert("RGBA"))
 assert len(frames) == 3, f"expected 3 frames, got {len(frames)}"
 aw = Image.open(HERE / "awake" / f"{src}-awake-native.png").convert("RGBA"); frames.append(aw.crop(aw.getchannel("A").getbbox()))
+aw_left = aw.getchannel("A").getbbox()[0]
 frames = [f.crop((0, 0, f.width, f.getchannel("A").getbbox()[3])) for f in frames]  # feet on the bottom row
 frames = [f.resize((f.width * 3, f.height * 3), Image.NEAREST) for f in frames]
-fw, fh = max(f.width for f in frames), max(f.height for f in frames)
+def centre(k, f):
+    if mid in FEET: return (FEET[mid][k] - (aw_left if k == 3 else 0) + 0.5) * 3
+    return f.width / 2 if mid in FLY else feet_cx(f)
+cxs = [centre(k, f) for k, f in enumerate(frames)]
+fh = max(f.height for f in frames)
+# wide enough that every frame's feet can sit on the cell centre (a lopsided attack frame widens the cell)
+fw = max(f.width for f in frames) if mid not in FEET else max(round(2 * max(c, f.width - c)) for c, f in zip(cxs, frames))
 fw += fw % 2
 strip = Image.new("RGBA", (fw * 4, fh), (0, 0, 0, 0))
 for k, f in enumerate(frames):
-    x = round(fw / 2 - (f.width / 2 if mid in FLY else feet_cx(f))); x = max(0, min(fw - f.width, x))
+    x = round(fw / 2 - cxs[k]); x = max(0, min(fw - f.width, x))
     strip.paste(f, (k * fw + x, fh - f.height), f)
 out = ROOT / "packages/client/public/assets/monstersC" / f"{mid}.png"
 strip.save(out)
