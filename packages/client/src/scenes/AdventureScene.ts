@@ -43,6 +43,8 @@ export const MAPS: Record<string, { key: string; spots: [number, number][]; clea
   // 鯨背港 map (art thread 2026-12-30): whale-back beach, gull pier, fluff alley, tug deck, bottle bay, seahorse ranch, the
   // fog-horn ship (boss); centres from the art line's clearings json. Chapter 5 itself is still off (CHAPTER5_ENABLED).
   ch5: { key: "bg_chapter5_map", spots: [[235, 619], [430, 515], [681, 362], [715, 566], [851, 443], [962, 358], [1174, 298]] },
+  // chapter 6 藥草溫泉鄉 (12/30 art): 手腳溫泉, 藥草坡, 繃帶診所, 蒸氣浴池, 藥鋪街, 候診長廊, boss 源泉神殿; chapter data not in yet
+  ch6: { key: "bg_chapter6_map", spots: [[300, 635], [270, 415], [440, 517], [825, 292], [885, 557], [485, 292], [1078, 285]] },
 };
 
 /** Chapters with finished content; later ones show "coming soon" (direction review 2026-12-27). */
