@@ -1317,8 +1317,8 @@
     {
       "id": "coinPurse",
       "file": "monstersC/coinPurse.png",
-      "frameWidth": 130,
-      "frameHeight": 127
+      "frameWidth": 198,
+      "frameHeight": 192
     },
     {
       "id": "eraserSlime",
