@@ -94,28 +94,5 @@
 2. B5（審稿 A1–A2 與介面）與 B7、B8（法律確認）同時進行。
 3. 封閉測試（小規模、邀請制）→ 依數據調整頭目難度與經濟。
 4. B3、B4、B6、B9 → 公開上線。
-EOF
-python3 - <<'EOF'
-p='/Users/test/Documents/lingo-duel/PROGRESS.md'; s=open(p).read()
-old='- [x] 存檔安全：'
-i=s.index(old); e=s.index('\n',i)+1
-s=s[:e]+'- [x] 上線前準備清單 docs/release-readiness.md：分「開發可自己做完」與「需小黑決定或出面」（登入方式、資料庫與部署、網域與商店帳號、配樂、母語審稿、商標、Flow 商用條款、兒童隱私——法律項目標明需法律專業人士確認）（2026-11-28）\n'+s[e:]
-s=s.replace('最後更新：2026-11-28 23:00','最後更新：2026-11-28 23:20')
-open(p,'w').write(s)
-EOF
-cd /Users/test/Documents/lingo-duel && git add docs/release-readiness.md PROGRESS.md && git commit -qm "docs: release readiness checklist (what dev can finish vs. what needs the owner)
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git push -q origin HEAD; C=$(git log --format=%h -1); echo $C
-cat >> 工作紀錄.md <<EOF
-
-## 2026-11-28 23:20 上線前準備清單
-- 做了什麼：寫 docs/release-readiness.md。先列現在已完成、已驗證的狀態，再分兩類：
-  - A. 開發可以自己做完的：正式登入畫面（伺服器已支援）、字庫分語言下載、螢幕閱讀器支援、冒險改伺服器開局（選用）、錯誤監控、最小營運後台、正式環境設定、備份還原演練、負載測試、字庫警告整理。
-  - B. 需要小黑決定或出面的：登入方式（B1）、資料庫與主機與部署（B2）、網域與商店帳號（B3）、配樂來源（B4）、母語者審稿（B5）、商標（B6）、Google Flow 產圖的商用條款（B7）、兒童隱私與年齡分流（B8）、付費與營運（B9）、客服（B10）。
-- 決定：只列方向與待辦，不做法律判斷；所有法律相關項目都標明「上線前需由法律專業人士確認」。建議順序：先 B1＋B2，審稿與法律確認同時進行，再封閉測試。
-- 需要小黑：看 B 類清單，決定先處理哪幾項。
-- 提交 $C。
-EOF
-tail -3 工作紀錄.md; grep -c "上線前準備清單 docs" PROGRESS.md; grep -c "^## " 工作紀錄.md; git add 工作紀錄.md && git commit -qm "Log: release readiness
-
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git push -q origin HEAD; git log --oneline -1
+> 2026-12-29 起以上線清單文件為準（Claude Doc「Wordmoor 首次上線清單」）；本檔是 11/28 的舊版，留作紀錄。

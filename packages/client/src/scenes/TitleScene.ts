@@ -90,6 +90,20 @@ export class TitleScene extends Phaser.Scene {
     start.container.setDepth(1e5);
     const login = button(this, W / 2, by + 64, bw * 0.7, 40, t("title.login"), () => this.openLogin(), 16);
     login.container.setDepth(1e5);
+    this.legalLinks();
+  }
+
+  /** Privacy policy and terms (launch checklist), in the two bottom corners: small, out of the buttons' way. */
+  private legalLinks(): void {
+    const W = this.scale.width, H = this.scale.height;
+    const link = (x: number, label: string, url: string, ox: number) => {
+      const l = text(this, x, H - 14, label, 14, { origin: [ox, 1], color: "#fff6dc" }).setStroke("#2b1d33", 4).setDepth(1e5);
+      // a 44 px tall target even though the words are small (supervision: phone taps >= 44)
+      const z = this.add.zone(ox === 0 ? x - 8 : x + 8 - (l.width + 16), H - 44, l.width + 16, 44).setOrigin(0).setDepth(1e5).setInteractive({ useHandCursor: true });
+      z.on("pointerup", () => window.open(url, "_blank", "noopener"));
+    };
+    link(14, t("title.privacy"), "legal/privacy.html", 0);
+    link(W - 14, t("title.terms"), "legal/terms.html", 1);
   }
 
   /**
@@ -133,6 +147,7 @@ export class TitleScene extends Phaser.Scene {
     const bw = Math.min(300, W - 60), by = portrait ? H - 150 : H - 112;
     button(this, W / 2, by, bw, 56, t("title.start"), () => this.start(), 22).container.setDepth(1e5);
     button(this, W / 2, by + 64, bw * 0.7, 40, t("title.login"), () => this.openLogin(), 16).container.setDepth(1e5);
+    this.legalLinks();
   }
 
   /** Continue the first-run steps (also used by tests); the age check comes first (design doc §1.1). */
