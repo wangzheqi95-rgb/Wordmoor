@@ -153,9 +153,9 @@ describe("adventure stages", () => {
       expect(ch.stages.map((s) => s.monster)).toEqual(["breadBun", "teapotSprite", "appleCaterpillar", "bentoMimic", "milkToastBunny", "jamCrow"]);
     });
 
-    it("chapter 5 is ready but stays out of the playable list until its art and boss exist", () => {
-      expect(CHAPTER5_ENABLED).toBe(false);
-      expect(CHAPTERS.map((c) => c.id)).not.toContain("ch5");
+    it("chapter 5 has its art and boss now, so it joins the chapter list (still locked in the client like 3 and 4)", () => {
+      expect(CHAPTER5_ENABLED).toBe(true);
+      expect(CHAPTERS.map((c) => c.id)).toContain("ch5");
       expect(CHAPTER5_DRAFT.requires).toBe("ch4");
       for (const lang of ["en", "ja", "es", "zh"] as const) {
         expect(CHAPTER5_DRAFT.words[lang]).toHaveLength(12);

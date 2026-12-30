@@ -34,12 +34,14 @@ const FIELD_BY_STAGE: Record<string, string> = {
   "3-1": "bg_battle_platform", "3-2": "bg_battle_bridge", "3-3": "bg_battle_bridge", "3-4": "bg_battle_platform", "3-5": "bg_battle_platform", "3-6": "bg_battle_bridge",
   // chapter 4 (12/30 art, supervision's pairing): the drying balcony for the sunflower, fox and drum; the tower stairs for the cloud, rabbit and owl
   "4-1": "bg_battle_stairs", "4-2": "bg_battle_balcony", "4-3": "bg_battle_stairs", "4-4": "bg_battle_balcony", "4-5": "bg_battle_balcony", "4-6": "bg_battle_stairs",
+  // chapter 5 (12/30 art, supervision's pairing): the pier for the crab, gull and bottle; the seahorse ranch for the fluff pack, tug and rancher
+  "5-1": "bg_battle_pier", "5-2": "bg_battle_pier", "5-3": "bg_battle_ranch", "5-4": "bg_battle_ranch", "5-5": "bg_battle_pier", "5-6": "bg_battle_ranch",
 };
 /** Boss field per chapter (the gate for chapter 1 and the menu's boss button). */
-const BOSS_FIELD_BY_CHAPTER: Record<string, string> = { ch1: "bg_battle_gate", ch2: "bg_battle_clocktower", ch3: "bg_battle_hall", ch4: "bg_battle_roof" };
+const BOSS_FIELD_BY_CHAPTER: Record<string, string> = { ch1: "bg_battle_gate", ch2: "bg_battle_clocktower", ch3: "bg_battle_hall", ch4: "bg_battle_roof", ch5: "bg_battle_deck" };
 const BOSS_FIELD = "bg_battle_gate";
 /** Move the monster sideways on a field (screen px, landscape / portrait): the clock tower's bell stands behind the boss spot. */
-const FIELD_OPP_DX: Record<string, [number, number]> = { bg_battle_clocktower: [-70, -24], bg_battle_stairs: [-90, -40] };
+const FIELD_OPP_DX: Record<string, [number, number]> = { bg_battle_clocktower: [-70, -24], bg_battle_stairs: [-90, -40], bg_battle_deck: [-70, -24] };
 /** Where each field picture is cut (1:1): landscape band top, portrait band bottom; feet land on its road. */
 const FIELD_CROP: Record<string, { top: number; bottom: number }> = {
   bg_battle_meadow: { top: 360, bottom: 728 },
@@ -56,6 +58,9 @@ const FIELD_CROP: Record<string, { top: number; bottom: number }> = {
   bg_battle_balcony: { top: 340, bottom: 880 },
   bg_battle_stairs: { top: 340, bottom: 880 },
   bg_battle_roof: { top: 300, bottom: 880 },
+  bg_battle_pier: { top: 340, bottom: 880 },
+  bg_battle_ranch: { top: 340, bottom: 880 },
+  bg_battle_deck: { top: 300, bottom: 880 },
   bg_battle_hill: { top: 420, bottom: 880 },
   bg_battle_snowfield: { top: 420, bottom: 880 },
   bg_battle_skytop: { top: 420, bottom: 880 },

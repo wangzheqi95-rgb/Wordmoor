@@ -627,6 +627,30 @@
       "frameHeight": 896
     },
     {
+      "key": "bg_battle_pier",
+      "kind": "background",
+      "file": "backgrounds/battle-pier.webp",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_ranch",
+      "kind": "background",
+      "file": "backgrounds/battle-ranch.webp",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_deck",
+      "kind": "background",
+      "file": "backgrounds/battle-deck.webp",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
       "key": "bg_chapter2_map",
       "kind": "background",
       "file": "backgrounds/chapter2-map.webp",
@@ -1241,6 +1265,13 @@
       "w": 76,
       "h": 140,
       "item": "weather_vane"
+    },
+    {
+      "id": "ship_wheel",
+      "file": "furnitureC/ship_wheel.png",
+      "w": 70,
+      "h": 120,
+      "item": "ship_wheel"
     }
   ],
   "avatarA": {

@@ -55,6 +55,11 @@ export const BOSSES: Record<string, BossSpec> = {
     id: "seasonKeeper", nameKey: "boss.seasonKeeper", sprite: "seasonKeeper",
     hp: 160, rounds: 12, bot: { rating: 1250, accuracy: 0.61, meanMs: 4200 }, frenzySpeed: 0.75, shieldFactor: 0.6, sealFactor: 0.8,
   },
+  // chapter 5 boss: the proposed entry from the draft (one more small step)
+  fogCaptain: {
+    id: "fogCaptain", nameKey: "boss.fogCaptain", sprite: "fogCaptain",
+    hp: 165, rounds: 12, bot: { rating: 1300, accuracy: 0.62, meanMs: 4100 }, frenzySpeed: 0.75, shieldFactor: 0.6, sealFactor: 0.8,
+  },
 };
 
 export type BossPhase = 1 | 2 | 3;

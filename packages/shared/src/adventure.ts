@@ -191,7 +191,7 @@ export const CHAPTER5_DRAFT: ChapterSpec = {
 };
 
 /** Chapter 5 joins CHAPTERS (and so the adventure map, rewards and server checks) only when this is true. */
-export const CHAPTER5_ENABLED = false;
+export const CHAPTER5_ENABLED = true;
 if (CHAPTER5_ENABLED) CHAPTERS.push(CHAPTER5_DRAFT);
 
 /** A chapter is open when it needs nothing, or the chapter it needs has its boss beaten. */
