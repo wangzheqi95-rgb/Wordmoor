@@ -1602,6 +1602,18 @@
       "file": "monstersC/fogCaptain.png",
       "frameWidth": 304,
       "frameHeight": 288
+    },
+    {
+      "id": "bubbleFrog",
+      "file": "monstersC/bubbleFrog.png",
+      "frameWidth": 300,
+      "frameHeight": 198
+    },
+    {
+      "id": "herbSprite",
+      "file": "monstersC/herbSprite.png",
+      "frameWidth": 256,
+      "frameHeight": 195
     }
   ],
   "avatarD": {
