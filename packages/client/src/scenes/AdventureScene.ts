@@ -134,7 +134,12 @@ export class AdventureScene extends Phaser.Scene {
       layer = this.add.container(0, portrait ? 56 : top + (bottom - top - mapH) / 2);
       if (!portrait) this.add.rectangle((W - mapW) / 2 - 1, layer.y - 1, mapW + 2, mapH + 2).setOrigin(0).setStrokeStyle(2, 0x2f2718);
       layer.add(this.add.image(0, 0, mapKey).setOrigin(0).setScale(sc));
-      layer.add(this.fogOver(mapW, mapH));
+      // the fog's drifting banks reach past the picture: clip them to the map (supervision 12/30: grey bands on the dark sides)
+      const fogC = this.fogOver(mapW, mapH);
+      layer.add(fogC);
+      const fogClip = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(0, 0, mapW, mapH);
+      fogC.setMask(fogClip.createGeometryMask());
+      const syncClip = () => fogClip.setPosition(layer!.x, layer!.y);
       this.mapView = portrait ? { x: 0, y: layer.y, w: W, h: Math.min(mapH, H - layer.y) } : { x: (W - mapW) / 2, y: layer.y, w: mapW, h: mapH };
       pts = map.spots.map(([x, y]) => ({ x: x * sc, y: y * sc }));
       if (map.clearing) this.cover = [map.clearing[0] * sc, map.clearing[1] * sc];
@@ -151,8 +156,10 @@ export class AdventureScene extends Phaser.Scene {
           const dx = ptr.position.x - ptr.prevPosition.x;
           this.dragged += Math.abs(dx);
           layer.x = Phaser.Math.Clamp(layer.x + dx, minX, 0);
+          syncClip();
         });
       } else layer.x = (W - mapW) / 2;
+      syncClip();
     } else {
       // placeholder: the town backdrop, dimmed, with a drawn path
       const te = sceneEntry(this, "town"), tk = te ? `scene_${te.name}` : "scene_town";
