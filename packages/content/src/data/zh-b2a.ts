@@ -79,7 +79,7 @@ lemma|reading|pos|cefr|zh-Hant|zh-Hans|en|ja|es|example|tags|status
 焦虑|jiāolǜ|adj|B2|||uneasy|不安な|angustiado|考试前我很焦虑。|topic:health|draft
 健身|jiànshēn|verb|B2|||work out|体を鍛える|entrenar|他每天去健身。|topic:health|draft
 减肥|jiǎnféi|verb|B2|||lose weight|減量する|adelgazar|她正在减肥。|topic:health|draft
-急救|jíjiù|noun|B2|||first aid|応急手当|primeros auxilios|我学过急救。|topic:health|draft
+急救|jíjiù|noun|B1|||first aid|応急手当|primeros auxilios|我学过急救。|topic:health|draft
 急诊|jízhěn|noun|B2|||emergency room|救急外来|urgencias|他被送去了急诊。|topic:health|draft
 住院|zhùyuàn|verb|B2|||be hospitalized|入院する|ingresar en el hospital|奶奶住院了。|topic:health;root:yuan|draft
 出院|chūyuàn|verb|B2|||leave hospital|退院する|recibir el alta|他明天出院。|topic:health;root:yuan|draft

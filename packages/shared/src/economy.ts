@@ -56,6 +56,7 @@ export const FURNITURE: readonly FurnitureItem[] = [
   { id: "travel_trunk", price: 0, rarity: "limited", size: { w: 1, h: 1 }, permanent: false, minLevel: 1, rewardOnly: true },
   { id: "weather_vane", price: 0, rarity: "limited", size: { w: 1, h: 1 }, permanent: false, minLevel: 1, rewardOnly: true },
   { id: "ship_wheel", price: 0, rarity: "limited", size: { w: 1, h: 1 }, permanent: false, minLevel: 1, rewardOnly: true },
+  { id: "hot_spring_bucket", price: 0, rarity: "limited", size: { w: 1, h: 1 }, permanent: false, minLevel: 1, rewardOnly: true },
 ];
 
 export const SHOP = {

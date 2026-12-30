@@ -900,7 +900,7 @@ stay in bed||phrase|A2|臥床|卧床|remain in bed because ill|寝ている|guar
 feel sick||phrase|A2|噁心|恶心|feel you may vomit|気持ちが悪い|tener náuseas|I feel sick on buses.|topic:health|draft
 catch a cold||phrase|A2|感冒|感冒|become ill with a cold|風邪をひく|resfriarse|Wear a coat or you will catch a cold.|topic:health|draft
 runny nose||phrase|A2|流鼻涕|流鼻涕|nose with liquid coming out|鼻水|mocos|I have a runny nose and a cough.|topic:health|draft
-jogging||noun|A2|慢跑|慢跑|running slowly for exercise|ジョギング|footing|Jogging is good for your heart.|topic:health|draft
+jogging||noun|A2|慢跑|慢跑|running slowly for exercise|ジョギング|footing|I go jogging to keep my heart healthy.|topic:health|draft
 yoga||noun|A2|瑜伽|瑜伽|exercise of stretching and breathing|ヨガ|yoga|My mother does yoga every morning.|topic:health|draft
 mask||noun|A2|口罩|口罩|cover for the nose and mouth|マスク|mascarilla|Wear a mask on the train.|topic:health|draft
 unhealthy||adj|A2|不健康|不健康|bad for your health|不健康な|poco saludable|Fast food is unhealthy.|topic:health|draft

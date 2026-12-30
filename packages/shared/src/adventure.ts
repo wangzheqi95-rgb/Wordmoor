@@ -194,6 +194,35 @@ export const CHAPTER5_DRAFT: ChapterSpec = {
 export const CHAPTER5_ENABLED = true;
 if (CHAPTER5_ENABLED) CHAPTERS.push(CHAPTER5_DRAFT);
 
+/**
+ * Chapter 6 藥草溫泉鄉 (body and health), words-line plan ch6-hotspring-a1.json (12/04, name words redone 12/29).
+ * Locked in the client like 3 to 5 (PLAYABLE_CHAPTERS); its monster art is being drawn (old art stands in until then).
+ */
+export const CHAPTER6: ChapterSpec = {
+  id: "ch6",
+  titleKey: "adv.ch6",
+  words: {
+    en: ["bath", "foot", "knee", "yoga", "stretching", "jogging", "plaster", "first aid", "eye drops", "massage", "body", "nose"],
+    ja: ["風呂", "足", "ひざ", "ヨガ", "ストレッチ", "ジョギング", "絆創膏", "応急手当", "目薬", "マッサージ", "体", "鼻"],
+    es: ["baño", "pie", "rodilla", "yoga", "estiramiento", "footing", "tirita", "primeros auxilios", "colirio", "masaje", "cuerpo", "nariz"],
+    zh: ["洗澡", "脚", "膝盖", "瑜伽", "拉伸", "慢跑", "创可贴", "急救", "眼药水", "按摩", "身体", "鼻子"],
+  },
+  stages: [
+    // ① 泡泡蛙 ② 藥草精 ③ 繃帶小木乃伊 ④ 蒸氣龜; mixed ①+② 藥丸蜂, ③+④ 體溫計鶴
+    { id: "6-1", monster: "bubbleFrog", hp: 110, bot: { rating: 1150, accuracy: 0.54, meanMs: 4200 }, newWords: [0, 1, 2] },
+    { id: "6-2", monster: "herbSprite", hp: 120, bot: { rating: 1180, accuracy: 0.56, meanMs: 4100 }, newWords: [3, 4, 5] },
+    { id: "6-3", monster: "bandageMummy", hp: 130, bot: { rating: 1210, accuracy: 0.58, meanMs: 4000 }, newWords: [6, 7, 8] },
+    { id: "6-4", monster: "steamTurtle", hp: 140, bot: { rating: 1240, accuracy: 0.6, meanMs: 3900 }, newWords: [9, 10, 11] },
+    { id: "6-5", monster: "pillBee", hp: 150, bot: { rating: 1270, accuracy: 0.62, meanMs: 3800 }, newWords: [], ownWords: [0, 1, 2, 3, 4, 5] },
+    { id: "6-6", monster: "thermoCrane", hp: 160, bot: { rating: 1300, accuracy: 0.64, meanMs: 3700 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
+  ],
+  boss: "hotspringSage",
+  rewardItem: "hot_spring_bucket",
+  levels: ["A1", "A2", "B1"],
+  requires: "ch5",
+};
+CHAPTERS.push(CHAPTER6);
+
 /** A chapter is open when it needs nothing, or the chapter it needs has its boss beaten. */
 export function chapterUnlocked(chapter: ChapterSpec, stars: Readonly<Record<string, number>>): boolean {
   // the earlier chapter's boss beaten at any fog tier (players placed above A1 start under deeper fog)

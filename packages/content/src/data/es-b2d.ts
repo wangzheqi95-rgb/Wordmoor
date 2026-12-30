@@ -39,7 +39,7 @@ hinchazón||noun|B2|腫脹|肿胀|swelling|腫れ||La hinchazón bajó con hielo
 esguince||noun|B2|扭傷|扭伤|sprain|捻挫||Tuvo un esguince jugando al baloncesto.|topic:health|draft
 fractura||noun|B2|骨折|骨折|fracture|骨折||La fractura tardó dos meses en curarse.|topic:health|draft
 venda||noun|B2|繃帶|绷带|bandage|包帯||Enrolla la venda con cuidado.|topic:health|draft
-tirita||noun|B2|創可貼|创可贴|adhesive plaster|絆創膏||Ponte una tirita en el dedo.|topic:health|draft
+tirita||noun|B1|創可貼|创可贴|adhesive plaster|絆創膏||Ponte una tirita en el dedo.|topic:health|draft
 jarabe||noun|B2|藥水|药水|syrup medicine|シロップ薬||El jarabe sabe a fresa.|topic:health|draft
 termómetro||noun|B2|溫度計|温度计|thermometer|体温計||Usa el termómetro para medir la fiebre.|topic:health|draft
 analgésico||noun|B2|止痛藥|止痛药|painkiller|鎮痛剤||Tomé un analgésico para el dolor de cabeza.|topic:health|draft
