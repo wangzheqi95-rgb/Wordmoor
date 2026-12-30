@@ -45,6 +45,7 @@ export class BootScene extends Phaser.Scene {
     // chapter boss marks on the adventure map (16x16, drawn x3; chapter 1 keeps its word label)
     this.load.image("bossicon_ch2", "assets/ui/bossicon-ch2.png");
     this.load.image("bossicon_ch3", "assets/ui/bossicon-ch3.png");
+    this.load.image("bossicon_ch4", "assets/ui/bossicon-ch4.png");
     if (manifest?.avatarA) {
       this.registry.set("avatarA", { frame: manifest.avatarA.frame, poses: manifest.avatarA.poses });
       this.load.image("ava_full", `assets/${manifest.avatarA.file}`);

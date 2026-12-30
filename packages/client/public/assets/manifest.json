@@ -587,6 +587,30 @@
       "frameHeight": 896
     },
     {
+      "key": "bg_battle_balcony",
+      "kind": "background",
+      "file": "backgrounds/battle-balcony.webp",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_stairs",
+      "kind": "background",
+      "file": "backgrounds/battle-stairs.webp",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
+      "key": "bg_battle_roof",
+      "kind": "background",
+      "file": "backgrounds/battle-roof.webp",
+      "provided": true,
+      "frameWidth": 1200,
+      "frameHeight": 896
+    },
+    {
       "key": "bg_battle_bridge",
       "kind": "background",
       "file": "backgrounds/battle-bridge.webp",
