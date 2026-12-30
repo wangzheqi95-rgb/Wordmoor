@@ -216,7 +216,7 @@ export const CHAPTER6: ChapterSpec = {
     { id: "6-5", monster: "pillBee", hp: 150, bot: { rating: 1270, accuracy: 0.62, meanMs: 3800 }, newWords: [], ownWords: [0, 1, 2, 3, 4, 5] },
     { id: "6-6", monster: "thermoCrane", hp: 160, bot: { rating: 1300, accuracy: 0.64, meanMs: 3700 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
   ],
-  boss: "hotspringSage",
+  boss: "capybaraSage",
   rewardItem: "hot_spring_bucket",
   levels: ["A1", "A2", "B1"],
   requires: "ch5",
