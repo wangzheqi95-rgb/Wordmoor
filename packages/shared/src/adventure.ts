@@ -107,7 +107,7 @@ export const CHAPTERS: ChapterSpec[] = [
     id: "ch3",
     titleKey: "adv.ch3",
     // 蝸牛鐵道 (transport and places), words-line plan ch3-snailrail-a1.json (12/04); redrawn monsters coming in one by one
-    // (車票蛾, 地圖卷軸怪, 橋龜 12/29, 錢包怪, 路燈精靈, 鐵軌蝸牛 12/30), old C monsters until then
+    // (車票蛾, 地圖卷軸怪, 橋龜 12/29, 錢包怪, 路燈精靈, 鐵軌蝸牛, 蝸牛站長 12/30), old C monsters until then
     words: {
       en: ["ticket", "train", "bus", "map", "street", "city", "bridge", "park", "hospital", "money", "shop", "airport"],
       ja: ["切符", "電車", "バス", "地図", "通り", "町", "橋", "公園", "病院", "お金", "店", "空港"],

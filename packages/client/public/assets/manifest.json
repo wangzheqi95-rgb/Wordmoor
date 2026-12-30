@@ -1401,8 +1401,8 @@
     {
       "id": "stationmaster",
       "file": "monstersC/stationmaster.png",
-      "frameWidth": 217,
-      "frameHeight": 204
+      "frameWidth": 312,
+      "frameHeight": 285
     },
     {
       "id": "stoneGolem",
