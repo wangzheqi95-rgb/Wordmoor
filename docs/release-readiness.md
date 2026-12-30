@@ -94,5 +94,5 @@
 2. B5（審稿 A1–A2 與介面）與 B7、B8（法律確認）同時進行。
 3. 封閉測試（小規模、邀請制）→ 依數據調整頭目難度與經濟。
 4. B3、B4、B6、B9 → 公開上線。
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" && git push -q origin HEAD; git log --oneline -1
+
 > 2026-12-29 起以上線清單文件為準（Claude Doc「Wordmoor 首次上線清單」）；本檔是 11/28 的舊版，留作紀錄。
