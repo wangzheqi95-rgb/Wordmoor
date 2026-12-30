@@ -689,6 +689,14 @@
       "provided": true,
       "frameWidth": 1376,
       "frameHeight": 768
+    },
+    {
+      "key": "bg_chapter5_map",
+      "kind": "background",
+      "file": "backgrounds/chapter5-map.webp",
+      "provided": true,
+      "frameWidth": 1376,
+      "frameHeight": 768
     }
   ],
   "sounds": {
