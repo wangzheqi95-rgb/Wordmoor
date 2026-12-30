@@ -175,13 +175,13 @@ export const CHAPTER5_DRAFT: ChapterSpec = {
     zh: ["海", "沙滩", "岛", "船", "游泳", "鸟", "狗", "猫", "兔子", "马", "牛", "动物"],
   },
   stages: [
-    // ① 寄居蟹 ② 海鷗 ③ 迷路毛球團 ④ 拖船海馬; mixed ①+② 漂流瓶精, ③+④ 海馬牧童
+    // ① 寄居蟹 ② 海鷗 ③ 迷路毛球團 ④ 拖船河馬; mixed ①+② 漂流瓶精, ③+④ 水獺牧童 (12/30 小黑: amphibious animals instead of seahorses)
     { id: "5-1", monster: "hermitCrab", hp: 100, bot: { rating: 1100, accuracy: 0.52, meanMs: 4300 }, newWords: [0, 1, 2] },
     { id: "5-2", monster: "seagull", hp: 110, bot: { rating: 1130, accuracy: 0.54, meanMs: 4200 }, newWords: [3, 4, 5] },
     { id: "5-3", monster: "fluffPack", hp: 120, bot: { rating: 1160, accuracy: 0.56, meanMs: 4100 }, newWords: [6, 7, 8] },
-    { id: "5-4", monster: "tugSeahorse", hp: 130, bot: { rating: 1190, accuracy: 0.58, meanMs: 4000 }, newWords: [9, 10, 11] },
+    { id: "5-4", monster: "tugHippo", hp: 130, bot: { rating: 1190, accuracy: 0.58, meanMs: 4000 }, newWords: [9, 10, 11] },
     { id: "5-5", monster: "bottleSprite", hp: 140, bot: { rating: 1220, accuracy: 0.6, meanMs: 3900 }, newWords: [], ownWords: [0, 1, 2, 3, 4, 5] },
-    { id: "5-6", monster: "seahorseRanch", hp: 150, bot: { rating: 1250, accuracy: 0.62, meanMs: 3800 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
+    { id: "5-6", monster: "otterRanch", hp: 150, bot: { rating: 1250, accuracy: 0.62, meanMs: 3800 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
   ],
   // proposed BOSSES entry: hp 165, bot { rating 1300, accuracy 0.62, meanMs 4100 }, same phase rules as the others
   boss: "fogCaptain",

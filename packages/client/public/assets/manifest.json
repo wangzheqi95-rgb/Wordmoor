@@ -1580,10 +1580,10 @@
       "frameHeight": 222
     },
     {
-      "id": "tugSeahorse",
-      "file": "monstersC/tugSeahorse.png",
-      "frameWidth": 174,
-      "frameHeight": 243
+      "id": "tugHippo",
+      "file": "monstersC/tugHippo.png",
+      "frameWidth": 262,
+      "frameHeight": 228
     },
     {
       "id": "bottleSprite",
@@ -1592,10 +1592,10 @@
       "frameHeight": 192
     },
     {
-      "id": "seahorseRanch",
-      "file": "monstersC/seahorseRanch.png",
-      "frameWidth": 304,
-      "frameHeight": 261
+      "id": "otterRanch",
+      "file": "monstersC/otterRanch.png",
+      "frameWidth": 204,
+      "frameHeight": 243
     },
     {
       "id": "fogCaptain",
@@ -1626,6 +1626,18 @@
       "file": "monstersC/steamTurtle.png",
       "frameWidth": 390,
       "frameHeight": 222
+    },
+    {
+      "id": "pillBee",
+      "file": "monstersC/pillBee.png",
+      "frameWidth": 220,
+      "frameHeight": 183
+    },
+    {
+      "id": "thermoCrane",
+      "file": "monstersC/thermoCrane.png",
+      "frameWidth": 286,
+      "frameHeight": 261
     }
   ],
   "avatarD": {
