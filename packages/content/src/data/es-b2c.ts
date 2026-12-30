@@ -216,7 +216,7 @@ tijeras||noun|B2|剪刀|剪刀|scissors|はさみ||Pásame las tijeras de la mes
 fregona||noun|B2|拖把|拖把|mop|モップ||Pasa la fregona por el pasillo.|topic:home|draft
 cubo||noun|B2|水桶|水桶|bucket|バケツ||Llena el cubo de agua.|topic:home|draft
 trapo||noun|B2|抹布|抹布|rag|雑巾||Limpia la mesa con un trapo.|topic:home|draft
-esponja||noun|B2|海綿|海绵|sponge|スポンジ||Lava los platos con la esponja.|topic:home|draft
+esponja||noun|B1|海綿|海绵|sponge|スポンジ||Lava los platos con la esponja.|topic:home|draft
 detergente||noun|B2|洗衣精|洗涤剂|detergent|洗剤||Se acabó el detergente de la lavadora.|topic:home|draft
 colador||noun|B2|濾網|滤网|strainer|ざる||Escurre la pasta con el colador.|topic:food|draft
 cucharón||noun|B2|湯勺|汤勺|ladle|おたま||Sirvió la sopa con un cucharón.|topic:food|draft

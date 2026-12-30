@@ -223,6 +223,35 @@ export const CHAPTER6: ChapterSpec = {
 };
 CHAPTERS.push(CHAPTER6);
 
+/**
+ * Chapter 7 茶杯屋村 (home and daily life), words-line plan ch7-teacupvillage-a1.json. Locked in the client like 3 to 6;
+ * its art is being drawn (old art stands in until then).
+ */
+export const CHAPTER7: ChapterSpec = {
+  id: "ch7",
+  titleKey: "adv.ch7",
+  words: {
+    en: ["armchair", "curtain", "bed", "sock", "shoe", "dress", "washing machine", "sponge", "towel", "broom", "attic", "lamp"],
+    ja: ["ひじ掛け椅子", "カーテン", "ベッド", "靴下", "靴", "ワンピース", "洗濯機", "スポンジ", "タオル", "ほうき", "屋根裏", "ランプ"],
+    es: ["sillón", "cortina", "cama", "calcetín", "zapato", "vestido", "lavadora", "esponja", "toalla", "escoba", "desván", "lámpara"],
+    zh: ["扶手椅", "窗帘", "床", "袜子", "鞋子", "连衣裙", "洗衣机", "海绵", "毛巾", "扫帚", "阁楼", "台灯"],
+  },
+  stages: [
+    // ① 茶杯貓 ② 襪子蛇 ③ 肥皂泡幽靈 ④ 掃把小鬼; mixed ①+② 鈕扣甲蟲, ③+④ 枕頭羊
+    { id: "7-1", monster: "teacupCat", hp: 120, bot: { rating: 1200, accuracy: 0.56, meanMs: 4100 }, newWords: [0, 1, 2] },
+    { id: "7-2", monster: "sockSnake", hp: 130, bot: { rating: 1230, accuracy: 0.58, meanMs: 4000 }, newWords: [3, 4, 5] },
+    { id: "7-3", monster: "soapGhost", hp: 140, bot: { rating: 1260, accuracy: 0.6, meanMs: 3900 }, newWords: [6, 7, 8] },
+    { id: "7-4", monster: "broomImp", hp: 150, bot: { rating: 1290, accuracy: 0.62, meanMs: 3800 }, newWords: [9, 10, 11] },
+    { id: "7-5", monster: "buttonBeetle", hp: 160, bot: { rating: 1320, accuracy: 0.64, meanMs: 3700 }, newWords: [], ownWords: [0, 1, 2, 3, 4, 5] },
+    { id: "7-6", monster: "pillowSheep", hp: 170, bot: { rating: 1350, accuracy: 0.66, meanMs: 3600 }, newWords: [], ownWords: [6, 7, 8, 9, 10, 11] },
+  ],
+  boss: "wardrobeKeeper",
+  rewardItem: "teacup_lamp",
+  levels: ["A1", "A2", "B1"],
+  requires: "ch6",
+};
+CHAPTERS.push(CHAPTER7);
+
 /** A chapter is open when it needs nothing, or the chapter it needs has its boss beaten. */
 export function chapterUnlocked(chapter: ChapterSpec, stars: Readonly<Record<string, number>>): boolean {
   // the earlier chapter's boss beaten at any fog tier (players placed above A1 start under deeper fog)

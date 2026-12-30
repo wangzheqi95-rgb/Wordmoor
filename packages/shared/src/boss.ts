@@ -65,6 +65,11 @@ export const BOSSES: Record<string, BossSpec> = {
     id: "hotspringSage", nameKey: "boss.hotspringSage", sprite: "hotspringSage",
     hp: 170, rounds: 12, bot: { rating: 1350, accuracy: 0.63, meanMs: 4000 }, frenzySpeed: 0.75, shieldFactor: 0.6, sealFactor: 0.8,
   },
+  // chapter 7 boss 衣櫃管家
+  wardrobeKeeper: {
+    id: "wardrobeKeeper", nameKey: "boss.wardrobeKeeper", sprite: "wardrobeKeeper",
+    hp: 175, rounds: 12, bot: { rating: 1400, accuracy: 0.64, meanMs: 3900 }, frenzySpeed: 0.75, shieldFactor: 0.6, sealFactor: 0.8,
+  },
 };
 
 export type BossPhase = 1 | 2 | 3;

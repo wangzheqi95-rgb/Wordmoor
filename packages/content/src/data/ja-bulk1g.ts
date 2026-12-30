@@ -390,7 +390,7 @@ Uターン|ゆーたーん|noun|B1|掉頭|掉头|U-turn||cambio de sentido|こ�
 プロペラ||noun|B2|螺旋槳|螺旋桨|propeller||hélice|プロペラが回り始めた。|topic:transport|draft
 路肩|ろかた|noun|C1|應急車道|应急车道|hard shoulder||arcén|路肩に車を止めた。|topic:transport|draft
 待避所|たいひしょ|noun|C1|路邊停車帶|路边停车带|lay-by||área de descanso|待避所で休憩した。|topic:transport|draft
-ランプ||noun|C1|匝道|匝道|slip road||vía de acceso|次のランプで降りる。|topic:transport|draft
+ランプ||noun|A2|檯燈|台灯|lamp||lámpara|部屋のランプをつける。|topic:home|draft
 インターチェンジ||noun|C1|互通式立交|互通式立交|interchange||enlace|インターチェンジで降りる。|topic:transport|draft
 走行距離計|そうこうきょりけい|noun|C1|里程錶|里程表|odometer||cuentakilómetros|走行距離計を確認した。|topic:transport|draft
 イグニッション||noun|C1|點火開關|点火开关|ignition||encendido|イグニッションにキーを差す。|topic:transport|draft

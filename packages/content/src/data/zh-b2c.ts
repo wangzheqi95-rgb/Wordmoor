@@ -40,7 +40,7 @@ lemma|reading|pos|cefr|zh-Hant|zh-Hans|en|ja|es|example|tags|status
 走廊|zǒuláng|noun|B2|||corridor|廊下|pasillo|走廊里很安静。|topic:home|draft
 车库|chēkù|noun|B2|||garage|車庫|garaje|车停在车库里。|topic:home|draft
 地毯|dìtǎn|noun|B2|||carpet|カーペット|alfombra|客厅铺着一块地毯。|topic:home|draft
-窗帘|chuānglián|noun|B2|||curtain|カーテン|cortina|请把窗帘拉上。|topic:home|draft
+窗帘|chuānglián|noun|B1|||curtain|カーテン|cortina|请把窗帘拉上。|topic:home|draft
 水龙头|shuǐlóngtóu|noun|B2|||faucet|蛇口|grifo|用完要关好水龙头。|topic:home|draft
 微波炉|wēibōlú|noun|B2|||microwave oven|電子レンジ|microondas|饭可以用微波炉热。|topic:home|draft
 吸尘器|xīchénqì|noun|B2|||vacuum cleaner|掃除機|aspiradora|妈妈用吸尘器打扫。|topic:home|draft
