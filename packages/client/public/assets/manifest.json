@@ -1614,6 +1614,18 @@
       "file": "monstersC/herbSprite.png",
       "frameWidth": 256,
       "frameHeight": 195
+    },
+    {
+      "id": "bandageMummy",
+      "file": "monstersC/bandageMummy.png",
+      "frameWidth": 300,
+      "frameHeight": 198
+    },
+    {
+      "id": "steamTurtle",
+      "file": "monstersC/steamTurtle.png",
+      "frameWidth": 390,
+      "frameHeight": 222
     }
   ],
   "avatarD": {
