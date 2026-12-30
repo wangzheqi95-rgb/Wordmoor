@@ -43,6 +43,7 @@ export class BootScene extends Phaser.Scene {
     // 16x16 pixel medal (art line 2026-12-27), replaces the text-map medal icon
     this.load.image("pxart_medal", "assets/ui/medal.png");
     // chapter boss marks on the adventure map (16x16, drawn x3; chapter 1 keeps its word label)
+    this.load.image("bossicon_ch1", "assets/ui/bossicon-ch1.png");
     this.load.image("bossicon_ch2", "assets/ui/bossicon-ch2.png");
     this.load.image("bossicon_ch3", "assets/ui/bossicon-ch3.png");
     this.load.image("bossicon_ch4", "assets/ui/bossicon-ch4.png");

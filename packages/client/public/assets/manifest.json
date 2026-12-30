@@ -1595,10 +1595,10 @@
       "frameHeight": 249
     },
     {
-      "id": "breakfastChef",
-      "file": "monstersC/breakfastChef.png",
-      "frameWidth": 288,
-      "frameHeight": 294
+      "id": "breadBearChef",
+      "file": "monstersC/breadBearChef.png",
+      "frameWidth": 348,
+      "frameHeight": 285
     },
     {
       "id": "hermitCrab",

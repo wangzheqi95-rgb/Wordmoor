@@ -69,7 +69,7 @@ export const CHAPTERS: ChapterSpec[] = [
       { id: "1-6", monster: "jamCrow", hp: 110, bot: { rating: 1050, accuracy: 0.52, meanMs: 4100 }, newWords: [], ownWords: [6, 7, 10, 5, 8, 9] },
     ],
     // boss: 早餐大廚 (breakfast chef), same 3-phase rules as the gatekeeper
-    boss: "breakfastChef",
+    boss: "breadBearChef",
     rewardItem: "harvest_basket",
     levels: ["A1"],
   },
