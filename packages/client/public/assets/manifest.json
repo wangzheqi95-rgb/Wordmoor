@@ -1683,6 +1683,12 @@
       "file": "monstersC/hotspringSage.png",
       "frameWidth": 382,
       "frameHeight": 279
+    },
+    {
+      "id": "teacupCat",
+      "file": "monstersC/teacupCat.png",
+      "frameWidth": 214,
+      "frameHeight": 192
     }
   ],
   "avatarD": {
