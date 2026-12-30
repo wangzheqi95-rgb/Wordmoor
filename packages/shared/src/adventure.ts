@@ -107,7 +107,7 @@ export const CHAPTERS: ChapterSpec[] = [
     id: "ch3",
     titleKey: "adv.ch3",
     // 蝸牛鐵道 (transport and places), words-line plan ch3-snailrail-a1.json (12/04); redrawn monsters coming in one by one
-    // (車票蛾, 地圖卷軸怪, 橋龜 12/29, 錢包怪, 路燈精靈 12/30), old C monsters until then
+    // (車票蛾, 地圖卷軸怪, 橋龜 12/29, 錢包怪, 路燈精靈, 鐵軌蝸牛 12/30), old C monsters until then
     words: {
       en: ["ticket", "train", "bus", "map", "street", "city", "bridge", "park", "hospital", "money", "shop", "airport"],
       ja: ["切符", "電車", "バス", "地図", "通り", "町", "橋", "公園", "病院", "お金", "店", "空港"],
@@ -115,7 +115,7 @@ export const CHAPTERS: ChapterSpec[] = [
       zh: ["车票", "火车", "公共汽车", "地图", "街", "城市", "桥", "公园", "医院", "钱", "商店", "机场"],
     },
     stages: [
-      // ① 車票蛾 (partner) ② 地圖卷軸怪 ③ 橋龜 ④ 錢包怪; mixed ①+② 路燈精靈, ③+④ 鐵軌蝸牛 (the bus snail stands in)
+      // ① 車票蛾 (partner) ② 地圖卷軸怪 ③ 橋龜 ④ 錢包怪; mixed ①+② 路燈精靈, ③+④ 鐵軌蝸牛 (id busSnail)
       { id: "3-1", monster: "ticketMoth", hp: 80, bot: { rating: 1000, accuracy: 0.48, meanMs: 4500 }, newWords: [0, 1, 2] },
       { id: "3-2", monster: "mapScroll", hp: 90, bot: { rating: 1030, accuracy: 0.5, meanMs: 4400 }, newWords: [3, 4, 5] },
       { id: "3-3", monster: "bridgeTurtle", hp: 100, bot: { rating: 1060, accuracy: 0.52, meanMs: 4300 }, newWords: [6, 7, 8] },
