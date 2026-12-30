@@ -1521,6 +1521,30 @@
       "file": "monstersC/breakfastChef.png",
       "frameWidth": 288,
       "frameHeight": 294
+    },
+    {
+      "id": "hermitCrab",
+      "file": "monstersC/hermitCrab.png",
+      "frameWidth": 246,
+      "frameHeight": 201
+    },
+    {
+      "id": "seagull",
+      "file": "monstersC/seagull.png",
+      "frameWidth": 244,
+      "frameHeight": 246
+    },
+    {
+      "id": "fluffPack",
+      "file": "monstersC/fluffPack.png",
+      "frameWidth": 210,
+      "frameHeight": 222
+    },
+    {
+      "id": "tugSeahorse",
+      "file": "monstersC/tugSeahorse.png",
+      "frameWidth": 174,
+      "frameHeight": 243
     }
   ],
   "avatarD": {
