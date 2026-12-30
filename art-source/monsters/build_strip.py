@@ -15,7 +15,7 @@ SRC = {"jamCrow": "ch1_jam_crow", "breakfastChef": "ch1_boss_breakfast_chef", "a
 # flying monsters: no feet, so the frame is centred on its whole width (art thread: anchor on the picture's bottom edge)
 FLY = {"ticketMoth"}
 # feet centre per frame (native px from the frame's left edge) where the bottom row also holds a staff or prop tip
-FEET = {"seasonKeeper": [46, 120, 46, 47], "fluffPack": [64.5, 59, 62, 65], "tugHippo": [33.5, 24, 31.5, 38.5], "otterRanch": [25.5, 30, 33.5, 20.5], "fogCaptain": [27, 40, 31, 26], "bubbleFrog": [31, 49.5, 28, 35.5], "herbSprite": [19.5, 42, 23.5, 23.5], "bandageMummy": [19, 49.5, 32, 29.5], "steamTurtle": [44.5, 64.5, 44.5, 64.5], "pillBee": [28, 36, 31, 32], "thermoCrane": [28, 41, 20, 40]}
+FEET = {"seasonKeeper": [46, 120, 46, 47], "fluffPack": [47, 43, 50, 46], "tugHippo": [33.5, 24, 31.5, 38.5], "otterRanch": [25.5, 30, 33.5, 20.5], "fogCaptain": [27, 40, 31, 26], "bubbleFrog": [31, 49.5, 28, 35.5], "herbSprite": [19.5, 42, 23.5, 23.5], "bandageMummy": [19, 49.5, 32, 29.5], "steamTurtle": [44.5, 64.5, 44.5, 64.5], "pillBee": [28, 36, 31, 32], "thermoCrane": [28, 41, 20, 40]}
 
 def split(img):
     a = img.getchannel("A"); cols = [any(a.getpixel((x, y)) for y in range(img.height)) for x in range(img.width)]

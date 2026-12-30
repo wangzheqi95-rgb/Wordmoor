@@ -1576,8 +1576,8 @@
     {
       "id": "fluffPack",
       "file": "monstersC/fluffPack.png",
-      "frameWidth": 394,
-      "frameHeight": 207
+      "frameWidth": 310,
+      "frameHeight": 177
     },
     {
       "id": "tugHippo",
