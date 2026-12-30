@@ -30,13 +30,13 @@ const FIELD_BY_STAGE: Record<string, string> = {
   "1-1": "bg_battle_market", "1-5": "bg_battle_market",
   // chapter 2 (12/29 art, supervision's pairing): campus for the bird, chalk, satchel and bell; the library for the eraser and abacus
   "2-1": "bg_battle_schoolyard", "2-2": "bg_battle_schoolyard", "2-3": "bg_battle_schoolyard", "2-4": "bg_battle_library", "2-5": "bg_battle_library", "2-6": "bg_battle_schoolyard",
-  // chapter 3 (art requested: docs/art-requests-chapter3.md); the meadow stands in until the pictures arrive
-  "3-1": "bg_battle_station", "3-2": "bg_battle_street", "3-3": "bg_battle_street", "3-4": "bg_battle_street", "3-5": "bg_battle_station", "3-6": "bg_battle_street",
+  // chapter 3 (12/30 art, supervision's pairing): the platform for the moth, wallet and lamp; the rail bridge for the map, turtle and snail
+  "3-1": "bg_battle_platform", "3-2": "bg_battle_bridge", "3-3": "bg_battle_bridge", "3-4": "bg_battle_platform", "3-5": "bg_battle_platform", "3-6": "bg_battle_bridge",
   // chapter 4 (art requested: docs/art-requests-chapter4.md); the meadow stands in until the pictures arrive
   "4-1": "bg_battle_hill", "4-2": "bg_battle_hill", "4-3": "bg_battle_hill", "4-4": "bg_battle_hill", "4-5": "bg_battle_snowfield", "4-6": "bg_battle_snowfield",
 };
 /** Boss field per chapter (the gate for chapter 1 and the menu's boss button). */
-const BOSS_FIELD_BY_CHAPTER: Record<string, string> = { ch1: "bg_battle_gate", ch2: "bg_battle_clocktower", ch3: "bg_battle_station", ch4: "bg_battle_skytop" };
+const BOSS_FIELD_BY_CHAPTER: Record<string, string> = { ch1: "bg_battle_gate", ch2: "bg_battle_clocktower", ch3: "bg_battle_hall", ch4: "bg_battle_skytop" };
 const BOSS_FIELD = "bg_battle_gate";
 /** Move the monster sideways on a field (screen px, landscape / portrait): the clock tower's bell stands behind the boss spot. */
 const FIELD_OPP_DX: Record<string, [number, number]> = { bg_battle_clocktower: [-70, -24] };
@@ -48,6 +48,9 @@ const FIELD_CROP: Record<string, { top: number; bottom: number }> = {
   bg_battle_schoolyard: { top: 340, bottom: 880 },
   bg_battle_library: { top: 360, bottom: 880 },
   bg_battle_clocktower: { top: 260, bottom: 880 },
+  bg_battle_platform: { top: 340, bottom: 880 },
+  bg_battle_bridge: { top: 340, bottom: 880 },
+  bg_battle_hall: { top: 300, bottom: 880 },
   bg_battle_station: { top: 420, bottom: 880 },
   bg_battle_street: { top: 420, bottom: 880 },
   bg_battle_hill: { top: 420, bottom: 880 },
