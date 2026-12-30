@@ -11,7 +11,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-SRC = {"jamCrow": "ch1_jam_crow", "breakfastChef": "ch1_boss_breakfast_chef", "appleCaterpillar": "ch1_apple_worm", "breadBun": "ch1_bread_bun", "pencilBird": "ch2_pencil_bird", "chalkSprite": "ch2_chalk_sprite", "schoolbagMimic": "ch2_satchel_mimic", "eraserSlime": "ch2_eraser_slime", "abacusCrab": "ch2_abacus_crab", "bellGolem": "ch2_bell_golem", "clockkeeper": "ch2_boss_clock_guard", "ticketMoth": "ch3_ticket_moth", "mapScroll": "ch3_map_scroll", "bridgeTurtle": "ch3_bridge_turtle", "coinPurse": "ch3_wallet_monster", "lampSprite": "ch3_lamp_sprite", "busSnail": "ch3_rail_snail", "stationmaster": "ch3_boss_snail_master", "rainCloud": "ch4_rain_cloud"}
+SRC = {"jamCrow": "ch1_jam_crow", "breakfastChef": "ch1_boss_breakfast_chef", "appleCaterpillar": "ch1_apple_worm", "breadBun": "ch1_bread_bun", "pencilBird": "ch2_pencil_bird", "chalkSprite": "ch2_chalk_sprite", "schoolbagMimic": "ch2_satchel_mimic", "eraserSlime": "ch2_eraser_slime", "abacusCrab": "ch2_abacus_crab", "bellGolem": "ch2_bell_golem", "clockkeeper": "ch2_boss_clock_guard", "ticketMoth": "ch3_ticket_moth", "mapScroll": "ch3_map_scroll", "bridgeTurtle": "ch3_bridge_turtle", "coinPurse": "ch3_wallet_monster", "lampSprite": "ch3_lamp_sprite", "busSnail": "ch3_rail_snail", "stationmaster": "ch3_boss_snail_master", "rainCloud": "ch4_rain_cloud", "sunflowerImp": "ch4_sunflower_imp"}
 # flying monsters: no feet, so the frame is centred on its whole width (art thread: anchor on the picture's bottom edge)
 FLY = {"ticketMoth"}
 

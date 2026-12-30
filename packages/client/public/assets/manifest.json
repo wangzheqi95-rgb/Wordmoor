@@ -1444,8 +1444,8 @@
     {
       "id": "sunflowerImp",
       "file": "monstersC/sunflowerImp.png",
-      "frameWidth": 160,
-      "frameHeight": 146
+      "frameWidth": 186,
+      "frameHeight": 192
     },
     {
       "id": "thunderDrum",
