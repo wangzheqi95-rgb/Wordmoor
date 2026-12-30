@@ -1695,6 +1695,12 @@
       "file": "monstersC/sockSnake.png",
       "frameWidth": 202,
       "frameHeight": 180
+    },
+    {
+      "id": "soapGhost",
+      "file": "monstersC/soapGhost.png",
+      "frameWidth": 196,
+      "frameHeight": 186
     }
   ],
   "avatarD": {
